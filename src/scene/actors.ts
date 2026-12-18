@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { getGhost, getNextGhost, getPlayer, getTurn, pointsEqual } from '../core/rules';
 import type { Direction, GameState } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
+import { createExplorer, createGhost } from './characters';
+import type { Character } from './characters';
 import { FLOOR_TOP, glowMaterial } from './helpers';
 import { Glide3, shortestAngle } from './tween';
 
@@ -12,87 +14,31 @@ const NUDGES: Readonly<Record<Direction, readonly [number, number]>> = {
   right: [1, 0],
 };
 
-const EYE_GEOMETRY = new THREE.SphereGeometry(0.027, 10, 8);
-const EYE_MATERIAL = new THREE.MeshBasicMaterial({ color: 0x1a1208 });
-const HALO_GEOMETRY = new THREE.RingGeometry(0.3, 0.36, 48);
+const HALO_GEOMETRY = new THREE.RingGeometry(0.36, 0.42, 48);
 const TRAIL_GEOMETRY = new THREE.PlaneGeometry(0.3, 0.3);
-
-interface FigureStyle {
-  readonly color: number;
-  readonly emissive: number;
-  readonly emissiveIntensity: number;
-  readonly opacity: number;
-  readonly halo: number;
-  readonly haloOpacity: number;
-  readonly eyes: boolean;
-}
+const GHOST_OPACITY = 0.6;
 
 interface Figure {
+  readonly character: Character;
   readonly group: THREE.Group;
-  /** The part that bobs and turns; the group itself only moves across the board. */
-  readonly body: THREE.Group;
-  readonly mat: THREE.MeshStandardMaterial;
   readonly halo: THREE.Mesh;
   readonly pos: Glide3;
-  readonly phase: number;
   yaw: number;
   yawTarget: number;
 }
 
-const PLAYER_STYLE: FigureStyle = {
-  color: 0xffb340,
-  emissive: 0xff7a00,
-  emissiveIntensity: 0.35,
-  opacity: 1,
-  halo: 0xffc46b,
-  haloOpacity: 0.7,
-  eyes: true,
-};
-const GHOST_STYLE: FigureStyle = {
-  color: 0xcdbcff,
-  emissive: 0x9a6bff,
-  emissiveIntensity: 0.9,
-  opacity: 0.55,
-  halo: 0xb7a1ff,
-  haloOpacity: 0.35,
-  eyes: true,
-};
-
-function createFigure(style: FigureStyle, moveTime: number, phase: number): Figure {
-  const solid = style.opacity >= 1;
-  const mat = new THREE.MeshStandardMaterial({
-    color: style.color,
-    emissive: style.emissive,
-    emissiveIntensity: style.emissiveIntensity,
-    roughness: 0.45,
-    transparent: !solid,
-    opacity: style.opacity,
-    depthWrite: solid,
-  });
-  const body = new THREE.Group();
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.24, 6, 16), mat);
-  torso.position.y = 0.46;
-  torso.castShadow = solid;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 16), mat);
-  head.position.y = 0.86;
-  head.castShadow = solid;
-  body.add(torso, head);
-  if (style.eyes) {
-    for (const x of [-0.055, 0.055]) {
-      const eye = new THREE.Mesh(EYE_GEOMETRY, EYE_MATERIAL);
-      eye.position.set(x, 0.885, 0.14);
-      body.add(eye);
-    }
-  }
-  const group = new THREE.Group();
-  group.add(body);
-  group.scale.setScalar(1.12);
-
-  const halo = new THREE.Mesh(HALO_GEOMETRY, glowMaterial(style.halo, style.haloOpacity));
+function createFigure(
+  character: Character,
+  haloColor: number,
+  haloOpacity: number,
+  moveTime: number,
+  scale: number,
+): Figure {
+  character.group.scale.setScalar(scale);
+  const halo = new THREE.Mesh(HALO_GEOMETRY, glowMaterial(haloColor, haloOpacity));
   halo.rotation.x = -Math.PI / 2;
   halo.position.y = FLOOR_TOP + 0.015;
-
-  return { group, body, mat, halo, pos: new Glide3(moveTime), phase, yaw: 0, yawTarget: 0 };
+  return { character, group: character.group, halo, pos: new Glide3(moveTime), yaw: 0, yawTarget: 0 };
 }
 
 /** The player, the echo three steps behind, its afterimages, the footprints and the next-step marker. */
@@ -107,12 +53,13 @@ export class Actors {
   private bumpTime = 1;
   private ghostFade = 1;
   private wasGhostVisible = false;
+  private step = 0;
 
   constructor(moveTime: number) {
-    this.player = createFigure(PLAYER_STYLE, moveTime, 0);
-    this.ghost = createFigure(GHOST_STYLE, moveTime, 1.9);
-    this.echoes = [0.2, 0.08].map((opacity, index) =>
-      createFigure({ ...GHOST_STYLE, opacity, haloOpacity: 0, eyes: false }, moveTime, 3 + index),
+    this.player = createFigure(createExplorer(), 0xffc46b, 0.7, moveTime, 1);
+    this.ghost = createFigure(createGhost(GHOST_OPACITY, true), 0xb7a1ff, 0.35, moveTime, 0.84);
+    this.echoes = [0.16, 0.06].map((opacity) =>
+      createFigure(createGhost(opacity, false), 0xb7a1ff, 0, moveTime, 0.7),
     );
     const playerLight = new THREE.PointLight(0xffb050, 2.2, 2.6);
     playerLight.position.y = 0.9;
@@ -158,6 +105,7 @@ export class Actors {
     const aside = together ? 0.22 : 0;
 
     if (animate) {
+      this.step += 1;
       this.player.pos.set(player.x + aside, 0, player.y - aside);
     } else {
       this.player.pos.snap(player.x + aside, 0, player.y - aside);
@@ -201,24 +149,22 @@ export class Actors {
     this.bumpTime = Math.min(1, this.bumpTime + dt / 0.24);
     const bumpScale = Math.sin(Math.PI * this.bumpTime);
     this.ghostFade = Math.min(1, this.ghostFade + dt / 0.45);
-    const flicker = 0.92 + 0.08 * Math.sin(time * 23) * Math.sin(time * 7.3);
+    const flicker = 0.94 + 0.06 * Math.sin(time * 23) * Math.sin(time * 7.3);
 
     for (const figure of [this.player, this.ghost, ...this.echoes]) {
       figure.pos.update(dt);
       const heading = figure.pos.heading();
       if (heading !== null) figure.yawTarget = heading;
       figure.yaw += shortestAngle(figure.yawTarget - figure.yaw) * Math.min(1, dt * 16);
-
-      const hop = figure.pos.moving ? Math.sin(figure.pos.progress * Math.PI) * 0.08 : 0;
-      figure.body.position.y = hop + Math.sin(time * 2.6 + figure.phase) * 0.012;
       figure.group.position.set(figure.pos.x.value, 0, figure.pos.z.value);
       figure.group.rotation.y = figure.yaw;
       figure.halo.position.set(figure.pos.x.value, FLOOR_TOP + 0.015, figure.pos.z.value);
+      figure.character.update(time, figure.pos.moving, figure.pos.progress, this.step);
     }
 
     this.player.group.position.addScaledVector(this.bump, bumpScale);
     this.player.halo.position.addScaledVector(this.bump, bumpScale);
-    this.ghost.mat.opacity = GHOST_STYLE.opacity * this.ghostFade * flicker;
+    this.ghost.character.setOpacity(this.ghostFade * flicker);
     this.preview.rotation.z = time * 0.8;
   }
 }
