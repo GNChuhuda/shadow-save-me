@@ -17,6 +17,7 @@ export const level01 = defineLevel({
     '###########',
   ],
   delay: 3,
+  theme: 'dusk-corridor',
   assistByDefault: true,
   initialFeedback:
     '直接从 A 冲向 B 行不通：途中有一道回声门。想办法让影子在你进入回声门的那一拍踩上 A。',

@@ -18,10 +18,11 @@ export interface GameElements {
   readonly persistentDoorLabel: HTMLElement | null;
   readonly undoButton: HTMLButtonElement;
   readonly assistButton: HTMLButtonElement;
+  readonly guideToggle: HTMLButtonElement;
+  readonly guide: HTMLElement;
+  readonly scene: HTMLElement;
+  readonly par: HTMLElement;
   readonly feedback: HTMLElement;
-  readonly ghostState: HTMLElement;
-  readonly playerState: HTMLElement;
-  readonly nextGhost: HTMLElement;
   readonly winOverlay: HTMLElement;
   readonly finalTurns: HTMLElement;
   readonly hintText: HTMLElement;
@@ -58,10 +59,11 @@ export function collectGameElements(root: ParentNode): GameElements {
     persistentDoorLabel: root.querySelector('[data-door-status]'),
     undoButton: required(root, '#undo'),
     assistButton: required(root, '#assist'),
+    guideToggle: required(root, '#guide-toggle'),
+    guide: required(root, '#guide'),
+    scene: required(root, '#scene'),
+    par: required(root, '#par'),
     feedback: required(root, '#feedback'),
-    ghostState: required(root, '#ghost-state'),
-    playerState: required(root, '#player-state'),
-    nextGhost: required(root, '#next-ghost'),
     winOverlay: required(root, '#win-overlay'),
     finalTurns: required(root, '#final-turns'),
     hintText: required(root, '#hint-text'),
@@ -168,9 +170,6 @@ export function renderGame(
   options: RenderOptions,
 ): void {
   const turn = getTurn(state);
-  const player = getPlayer(state);
-  const ghost = getGhost(state, level);
-  const nextGhost = getNextGhost(state, level);
   const doorOpen = isExitDoorOpen(state);
 
   elements.turn.textContent = String(turn);
@@ -198,13 +197,6 @@ export function renderGame(
   elements.undoButton.disabled = turn === 0 || state.won;
   elements.assistButton.textContent = options.assist ? '辅助显示：开' : '辅助显示：关';
   elements.assistButton.setAttribute('aria-pressed', String(options.assist));
-  elements.ghostState.textContent = ghost
-    ? `影子：(${ghost.x},${ghost.y})`
-    : '影子：尚未出现';
-  elements.playerState.textContent = `现在：(${player.x},${player.y})`;
-  elements.nextGhost.textContent = nextGhost
-    ? `下一拍影子：(${nextGhost.x},${nextGhost.y})`
-    : '下一拍影子：未出现';
 
   if (options.board) {
     elements.board.style.gridTemplateColumns = `repeat(${level.width}, minmax(0, 1fr))`;
@@ -219,7 +211,7 @@ export function renderGame(
     });
   }
 
-  elements.winOverlay.classList.toggle('show', state.won);
+  // The win card itself is timed by the session so the camera can reach the exit first.
   if (state.won) elements.finalTurns.textContent = String(turn);
 }
 

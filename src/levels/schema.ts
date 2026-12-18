@@ -1,5 +1,8 @@
 import type { Direction, Point } from '../core/types';
 
+/** Look-and-feel of a level's scene. Each id must exist in `src/scene/themes.ts`. */
+export type ThemeId = 'dusk-corridor' | 'twin-belfry';
+
 export interface InstantGateConfig {
   readonly tile: string;
   readonly ghostSwitch: string;
@@ -42,6 +45,7 @@ export interface LevelConfig {
   readonly description: string;
   readonly map: readonly string[];
   readonly delay: number;
+  readonly theme: ThemeId;
   /** Whether gate readiness is shown until the player toggles it themselves. */
   readonly assistByDefault: boolean;
   readonly initialFeedback: string;

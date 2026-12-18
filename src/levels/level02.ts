@@ -16,6 +16,7 @@ export const level02 = defineLevel({
     '###########',
   ],
   delay: 3,
+  theme: 'twin-belfry',
   assistByDefault: false,
   initialFeedback:
     'G 与 H 紧挨在一起：进入 G 时影子要在 A，紧接着进入 H 时影子要在 C。你需要提前写好一段连续的历史脚步。',

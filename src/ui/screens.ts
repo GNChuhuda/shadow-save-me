@@ -1,4 +1,5 @@
 import type { LevelDefinition } from '../levels/schema';
+import { getTheme } from '../scene/themes';
 
 export interface MenuCallbacks {
   readonly onStart: () => void;
@@ -31,10 +32,18 @@ function renderHud(level: LevelDefinition): string {
     : '';
 
   return `
-    <span class="pill">关卡 <b>${levelNumber(level)}</b> · ${level.title}</span>
-    <span class="pill">步数 <b id="turn">0</b></span>
-    ${instantGates}
-    ${persistentDoor}
+    <div class="hud-group">
+      <span class="pill">关卡 <b>${levelNumber(level)}</b> · ${level.title}<small>${getTheme(level.theme).title}</small></span>
+      <span class="pill">步数 <b id="turn">0</b><span class="par"> · 最短 <b id="par">–</b></span></span>
+      ${instantGates}
+      ${persistentDoor}
+    </div>
+    <div class="hud-actions">
+      <button class="chip" id="assist" aria-pressed="false">辅助显示：关</button>
+      <button class="chip" id="guide-toggle" aria-expanded="false" aria-controls="guide">玩法</button>
+      <button class="chip" id="game-levels">关卡选择</button>
+      <button class="chip" id="game-menu">主菜单</button>
+    </div>
   `;
 }
 
@@ -69,7 +78,7 @@ export function showMainMenu(root: HTMLElement, callbacks: MenuCallbacks): void 
     <main class="app screen-shell">
       <div class="topline">
         <span class="eyebrow">ECHO / TIME PUZZLE</span>
-        <span class="version">Vite + TypeScript</span>
+        <span class="version">第一章 · 时间回声</span>
       </div>
       <section class="panel menu-card" aria-labelledby="game-title">
         <p class="menu-kicker">单人行动 · 多时间线协作</p>
@@ -79,7 +88,7 @@ export function showMainMenu(root: HTMLElement, callbacks: MenuCallbacks): void 
           <button class="primary menu-primary" id="start-game">开始游戏</button>
           <button id="select-level">关卡选择</button>
         </div>
-        <p class="small menu-note">轻量级回合制空间解谜 · 每一步都可以慢慢思考</p>
+        <p class="small menu-note">回合制空间解谜 · 每一步都可以慢慢思考</p>
       </section>
     </main>
   `;
@@ -131,74 +140,56 @@ export function showLevelSelect(
   });
 }
 
+/**
+ * The game screen: a full-window scene with the interface floating on top of it.
+ * `#board` is only drawn when the 3D scene is unavailable.
+ */
 export function showGameScreen(
   root: HTMLElement,
   level: LevelDefinition,
   callbacks: GameScreenCallbacks,
 ): void {
   root.innerHTML = `
-    <main class="app">
-      <div class="topline game-topline">
-        <span class="eyebrow">ECHO / PUZZLE ${levelNumber(level)}</span>
-        <div class="screen-nav">
-          <button class="quiet-button" id="game-levels">关卡选择</button>
-          <button class="quiet-button" id="game-menu">主菜单</button>
+    <main class="app game">
+      <div class="scene" id="scene"></div>
+      <div id="board" class="board" role="grid"></div>
+      <header class="hud hud-top">
+        ${renderHud(level)}
+      </header>
+      <aside class="guide" id="guide" aria-label="关卡说明">
+        ${renderGuide(level)}
+      </aside>
+      <footer class="hud hud-bottom">
+        <div class="deadlock" id="deadlock" role="alert">
+          <span id="deadlock-text"></span>
+          <button id="rewind"></button>
         </div>
+        <p class="feedback" id="feedback" aria-live="polite"></p>
+        <div class="control-row">
+          <button id="undo" disabled>↶ 撤销</button>
+          <button id="reset">⟲ 重开</button>
+          <button id="hint">💡 提示</button>
+        </div>
+        <div class="hint" id="hint-text"></div>
+      </footer>
+      <div class="dpad" aria-label="触控方向键">
+        <button class="up" data-dir="up" aria-label="上">↑</button>
+        <button class="left" data-dir="left" aria-label="左">←</button>
+        <button class="wait" disabled title="本关不可等待，必须利用空间绕路">禁等</button>
+        <button class="right" data-dir="right" aria-label="右">→</button>
+        <button class="down" data-dir="down" aria-label="下">↓</button>
       </div>
-      <h1>三步后的<span>我</span></h1>
-      <p class="desc">${level.tagline}${level.description}</p>
-      <div class="main">
-        <section class="panel gamepanel" aria-label="游戏区域">
-          <div class="hud">
-            ${renderHud(level)}
+      <div id="win-overlay" class="win-overlay" aria-live="polite">
+        <div class="win-card">
+          <h2>✦ 时间同步成功</h2>
+          <p>${level.victoryText}</p>
+          <p class="win-stats">本关用了 <strong id="final-turns">0</strong> 步 · 最短 <span id="final-par">–</span> 步</p>
+          <div class="win-actions">
+            <button class="primary" id="win-next">下一关 →</button>
+            <button class="primary" id="win-restart">再玩一次 ↺</button>
+            <button id="win-levels">返回关卡选择</button>
           </div>
-          <div class="board-wrap">
-            <div id="board" class="board" role="grid"></div>
-            <div id="win-overlay" class="win-overlay" aria-live="polite">
-              <div class="win-card">
-                <h2>✦ 时间同步成功！</h2>
-                <p>${level.victoryText}<br />第 ${level.number} 关已完成，用了 <strong id="final-turns">0</strong> 步。</p>
-                <div class="win-actions">
-                  <button class="primary" id="win-restart">再玩一次 ↺</button>
-                  <button id="win-levels">返回关卡选择</button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="deadlock" id="deadlock" role="alert">
-            <span id="deadlock-text"></span>
-            <button id="rewind"></button>
-          </div>
-          <p class="feedback" id="feedback" aria-live="polite"></p>
-          <div class="timeline">
-            <div class="timeline-title">时间轨迹 · 每走一步，影子执行 ${level.delay} 步前的站位</div>
-            <div class="timecells">
-              <div class="timecell ghostcell" id="ghost-state">影子：未出现</div>
-              <span class="arr">→</span>
-              <div class="timecell live" id="player-state">现在：—</div>
-              <span class="arr">→</span>
-              <div class="timecell" id="next-ghost">下一拍影子：—</div>
-            </div>
-          </div>
-          <div class="control-row">
-            <button id="undo" disabled>↶ 撤销上一步</button>
-            <button id="reset">⟲ 重新开始</button>
-            <button id="hint">💡 提示</button>
-            <button id="assist" aria-pressed="false">辅助显示：关</button>
-          </div>
-          <div class="hint" id="hint-text"></div>
-          <div class="dpad" aria-label="触控方向键">
-            <button class="up" data-dir="up" aria-label="上">↑</button>
-            <button class="left" data-dir="left" aria-label="左">←</button>
-            <button class="wait" disabled title="本关不可等待，必须利用空间绕路">禁等</button>
-            <button class="right" data-dir="right" aria-label="右">→</button>
-            <button class="down" data-dir="down" aria-label="下">↓</button>
-          </div>
-          <p class="small control-help">键盘方向键 / WASD 移动 · Z 撤销 · R 重开 · 本关不可原地等待</p>
-        </section>
-        <aside class="panel instructions">
-          ${renderGuide(level)}
-        </aside>
+        </div>
       </div>
     </main>
   `;

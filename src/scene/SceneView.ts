@@ -1,0 +1,356 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { getPlayer } from '../core/rules';
+import type { Direction, GameState, StepResult } from '../core/types';
+import type { LevelDefinition } from '../levels/schema';
+import { Actors } from './actors';
+import { buildBoard } from './board';
+import { Effects } from './effects';
+import { disposeObject } from './helpers';
+import { DOOR_COLOR, ECHO_COLOR, EXIT_COLOR, GATE_COLORS, Props } from './props';
+import { getTheme } from './themes';
+import type { LevelTheme } from './themes';
+import { Glide, Glide3 } from './tween';
+
+// The camera looks at the board from a fixed three-quarter angle: a real 3D scene that still reads as a grid.
+const BASE_AZIMUTH = 0.484;
+const BASE_ELEVATION = 0.92;
+const FIELD_OF_VIEW = 32;
+
+const backgrounds = new Map<string, THREE.CanvasTexture>();
+
+function backgroundTexture(theme: LevelTheme): THREE.CanvasTexture {
+  const cached = backgrounds.get(theme.id);
+  if (cached) return cached;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const context = canvas.getContext('2d');
+  if (context) {
+    const gradient = context.createRadialGradient(150, 80, 20, 256, 300, 560);
+    const last = theme.background.length - 1;
+    theme.background.forEach((stop, index) => gradient.addColorStop(index / last, stop));
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 512, 512);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  backgrounds.set(theme.id, texture);
+  return texture;
+}
+
+export interface SyncOptions {
+  readonly assist: boolean;
+  /** Walk to the new positions instead of jumping to them. */
+  readonly animate: boolean;
+}
+
+/** Draws one level as a 2.5D scene. The game rules never depend on anything in this class. */
+export class SceneView {
+  /** Null when the browser cannot provide WebGL; the game then falls back to the flat CSS board. */
+  static create(): SceneView | null {
+    try {
+      return new SceneView();
+    } catch (error) {
+      console.warn('无法启动 3D 画面，改用平面棋盘。', error);
+      return null;
+    }
+  }
+
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 80);
+  private readonly composer: EffectComposer;
+  private readonly bloom: UnrealBloomPass;
+  private readonly hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 1);
+  private readonly sun = new THREE.DirectionalLight(0xffffff, 2);
+  private readonly clock = new THREE.Clock();
+  private readonly resizeObserver: ResizeObserver;
+  private readonly look = new Glide3(1.3);
+  private readonly zoom = new Glide(1, 1.4);
+  private readonly tilt = new Glide(0, 1.4);
+  private readonly scratch = new THREE.Vector3();
+  private readonly lowQuality: boolean;
+  private readonly moveTime: number;
+  private container: HTMLElement | null = null;
+  private level: LevelDefinition | null = null;
+  private levelRoot: THREE.Group | null = null;
+  private actors: Actors | null = null;
+  private props: Props | null = null;
+  private effects: Effects | null = null;
+  private state: GameState | null = null;
+  private assist = false;
+  private won = false;
+  private time = 0;
+  private shake = 0;
+  private pointerX = 0;
+  private pointerY = 0;
+  private parallaxX = 0;
+  private parallaxY = 0;
+
+  private constructor() {
+    this.lowQuality = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 800;
+    this.moveTime = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 0.2;
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.lowQuality ? 1.5 : 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.domElement.setAttribute('aria-hidden', 'true');
+
+    this.scene.add(this.hemi, this.sun, this.sun.target);
+    this.sun.castShadow = true;
+    const shadowSize = this.lowQuality ? 1024 : 2048;
+    this.sun.shadow.mapSize.set(shadowSize, shadowSize);
+    this.sun.shadow.bias = -0.0004;
+
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.45, 0.5, 0.85);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+  }
+
+  /** Puts the canvas inside the game screen and starts drawing. */
+  attach(container: HTMLElement): void {
+    this.container = container;
+    container.appendChild(this.renderer.domElement);
+    this.resizeObserver.observe(container);
+    window.addEventListener('pointermove', this.onPointerMove);
+    this.clock.start();
+    this.renderer.setAnimationLoop(this.frame);
+    this.resize();
+  }
+
+  detach(): void {
+    this.renderer.setAnimationLoop(null);
+    this.resizeObserver.disconnect();
+    window.removeEventListener('pointermove', this.onPointerMove);
+    this.container = null;
+  }
+
+  /** Rebuilds the whole scene for a level, including its theme, and plays the camera intro. */
+  loadLevel(level: LevelDefinition): void {
+    this.clearLevel();
+    this.level = level;
+    this.won = false;
+    this.state = null;
+    const theme = getTheme(level.theme);
+
+    const root = new THREE.Group();
+    this.levelRoot = root;
+    this.scene.add(root);
+    root.add(buildBoard(level, theme).group);
+    this.props = new Props(level);
+    root.add(this.props.group);
+    this.effects = new Effects(this.lowQuality);
+    this.effects.setAmbient(theme, level.width, level.height);
+    root.add(this.effects.group);
+    this.actors = new Actors(this.moveTime);
+    root.add(this.actors.group);
+
+    const center = new THREE.Vector3((level.width - 1) / 2, 0.2, (level.height - 1) / 2);
+    this.scene.background = backgroundTexture(theme);
+    this.scene.fog = new THREE.Fog(theme.fog, 20, 40);
+    this.hemi.color.set(theme.hemi.sky);
+    this.hemi.groundColor.set(theme.hemi.ground);
+    this.hemi.intensity = theme.hemi.intensity;
+    this.sun.color.set(theme.sun.color);
+    this.sun.intensity = theme.sun.intensity;
+    this.sun.position.set(
+      center.x + theme.sun.offset[0],
+      theme.sun.offset[1],
+      center.z + theme.sun.offset[2],
+    );
+    this.sun.target.position.copy(center);
+    const shadowHalfWidth = level.width / 2 + 2;
+    const shadowHalfHeight = level.height / 2 + 3;
+    Object.assign(this.sun.shadow.camera, {
+      left: -shadowHalfWidth,
+      right: shadowHalfWidth,
+      top: shadowHalfHeight,
+      bottom: -shadowHalfHeight,
+      near: 1,
+      far: 40,
+    });
+    this.sun.shadow.camera.updateProjectionMatrix();
+    this.bloom.strength = theme.bloom.strength;
+    this.bloom.radius = theme.bloom.radius;
+    this.bloom.threshold = theme.bloom.threshold;
+
+    // Intro: start high and far away, then settle in front of the board.
+    this.look.snap(center.x, center.y, center.z);
+    this.zoom.snap(1.5);
+    this.tilt.snap(0.3);
+    this.zoom.set(1);
+    this.tilt.set(0);
+  }
+
+  /** Makes the scene match the game state. Call after every move, undo, rewind or reset. */
+  sync(state: GameState, level: LevelDefinition, options: SyncOptions): void {
+    this.state = state;
+    this.assist = options.assist;
+    this.actors?.sync(state, level, options.animate);
+
+    if (state.won && !this.won) {
+      // Win: the camera drifts towards the exit while it flares.
+      this.won = true;
+      const exit = level.positions.exit;
+      this.zoom.set(0.62);
+      this.tilt.set(-0.06);
+      this.look.set(exit.x, 0.4, exit.y);
+      this.props?.celebrate();
+      this.effects?.ring(exit, EXIT_COLOR);
+      this.effects?.spark(exit, EXIT_COLOR);
+    } else if (!state.won && this.won) {
+      this.won = false;
+      this.props?.resetCelebration();
+      this.zoom.set(1);
+      this.tilt.set(0);
+      this.look.set((level.width - 1) / 2, 0.2, (level.height - 1) / 2);
+    }
+  }
+
+  /** One-off reactions to the result of a move. */
+  play(result: StepResult, direction: Direction, level: LevelDefinition): void {
+    if (!this.props || !this.effects) return;
+
+    switch (result.event) {
+      case 'wall-blocked':
+      case 'exit-door-blocked':
+        this.actors?.nudge(direction);
+        this.shake = 0.5;
+        break;
+      case 'echo-gate-blocked':
+        this.actors?.nudge(direction);
+        if (result.gate) this.props.blockGate(result.gate.tile);
+        this.shake = 0.6;
+        break;
+      case 'echo-gate-passed': {
+        const gate = result.gate
+          ? level.mechanics.instantGates.find((candidate) => candidate.tile === result.gate?.tile)
+          : undefined;
+        if (!gate) break;
+        const color = GATE_COLORS[gate.tile] ?? 0xb48cff;
+        this.props.passGate(gate.tile);
+        this.effects.ring(getPlayer(result.state), color);
+        // The gate lights up together with the switch the echo is standing on at that very moment.
+        this.effects.beam(level.positions.markers[gate.tile], level.positions.markers[gate.ghostSwitch], color);
+        break;
+      }
+      case 'door-unlocked': {
+        const door = level.mechanics.persistentDoor;
+        if (!door) break;
+        this.props.unlockDoor();
+        for (const tile of [door.ghostSwitch, door.playerSwitch]) {
+          this.effects.ring(level.positions.markers[tile], DOOR_COLOR);
+        }
+        // Both timelines meet: a line of light joins the echo's switch and the player's switch.
+        this.effects.beam(
+          level.positions.markers[door.ghostSwitch],
+          level.positions.markers[door.playerSwitch],
+          DOOR_COLOR,
+        );
+        break;
+      }
+      case 'ghost-appeared': {
+        const ghost = level.positions.start;
+        this.effects.ring(ghost, ECHO_COLOR);
+        this.effects.spark(ghost, ECHO_COLOR);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  private readonly onPointerMove = (event: PointerEvent): void => {
+    this.pointerX = (event.clientX / window.innerWidth) * 2 - 1;
+    this.pointerY = (event.clientY / window.innerHeight) * 2 - 1;
+  };
+
+  private readonly frame = (): void => {
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    this.time += dt;
+
+    this.zoom.update(dt);
+    this.tilt.update(dt);
+    this.look.update(dt);
+    // The scene leans very slightly towards the pointer so it feels alive without hurting readability.
+    this.parallaxX = THREE.MathUtils.damp(this.parallaxX, this.pointerX * 0.03, 4, dt);
+    this.parallaxY = THREE.MathUtils.damp(this.parallaxY, this.pointerY * 0.015, 4, dt);
+    this.shake = Math.max(0, this.shake - dt * 3);
+
+    this.actors?.update(dt, this.time);
+    if (this.state && this.level) this.props?.update(this.state, this.level, this.assist, this.time, dt);
+    this.effects?.update(dt, this.time);
+
+    this.placeCamera();
+    this.composer.render();
+  };
+
+  /** Distance at which the whole board fits the viewport, whatever its shape. */
+  private fitDistance(aspect: number): number {
+    if (!this.level) return 16;
+    const halfWidth = this.level.width / 2 + 0.5;
+    const halfHeight = this.level.height / 2 + 0.5;
+    const cosAzimuth = Math.cos(BASE_AZIMUTH);
+    const sinAzimuth = Math.sin(BASE_AZIMUTH);
+    const halfTan = Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2));
+    const across = halfWidth * cosAzimuth + halfHeight * sinAzimuth;
+    const deep = (halfWidth * sinAzimuth + halfHeight * cosAzimuth) * Math.sin(BASE_ELEVATION) + 1.0;
+    return Math.max(across / (halfTan * aspect), deep / halfTan);
+  }
+
+  private placeCamera(): void {
+    if (!this.level) return;
+    const width = this.container?.clientWidth || 1;
+    const height = this.container?.clientHeight || 1;
+    this.camera.aspect = width / height;
+
+    const distance = this.fitDistance(width / height) * this.zoom.value;
+    const azimuth = BASE_AZIMUTH + this.parallaxX;
+    const elevation = BASE_ELEVATION + this.tilt.value + this.parallaxY;
+    this.look.applyTo(this.scratch);
+    const look = this.scratch;
+    this.camera.position.set(
+      look.x + distance * Math.cos(elevation) * Math.sin(azimuth) + (Math.random() - 0.5) * 0.08 * this.shake,
+      look.y + distance * Math.sin(elevation),
+      look.z + distance * Math.cos(elevation) * Math.cos(azimuth),
+    );
+    this.camera.lookAt(look);
+    this.camera.updateProjectionMatrix();
+
+    const fog = this.scene.fog;
+    if (fog instanceof THREE.Fog) {
+      fog.near = distance * 1.1;
+      fog.far = distance * 1.9;
+    }
+  }
+
+  private resize(): void {
+    const width = this.container?.clientWidth ?? 0;
+    const height = this.container?.clientHeight ?? 0;
+    if (width === 0 || height === 0) return;
+    this.renderer.setSize(width, height, false);
+    this.composer.setSize(width, height);
+  }
+
+  private clearLevel(): void {
+    if (this.levelRoot) {
+      this.scene.remove(this.levelRoot);
+      disposeObject(this.levelRoot);
+    }
+    this.levelRoot = null;
+    this.actors = null;
+    this.props = null;
+    this.effects = null;
+  }
+}
