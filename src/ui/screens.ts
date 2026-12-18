@@ -1,5 +1,6 @@
 import type { LevelDefinition } from '../levels/schema';
 import { getTheme } from '../scene/themes';
+import type { LevelProgress } from './settings';
 
 export interface MenuCallbacks {
   readonly onStart: () => void;
@@ -40,6 +41,7 @@ function renderHud(level: LevelDefinition): string {
     </div>
     <div class="hud-actions">
       <button class="chip" id="assist" aria-pressed="false">辅助显示：关</button>
+      <button class="chip" id="sound" aria-pressed="false">声音：开</button>
       <button class="chip" id="guide-toggle" aria-expanded="false" aria-controls="guide">玩法</button>
       <button class="chip" id="game-levels">关卡选择</button>
       <button class="chip" id="game-menu">主菜单</button>
@@ -73,9 +75,16 @@ function renderGuide(level: LevelDefinition): string {
   `;
 }
 
+/** The 3D scene showing behind a menu, plus the shade that keeps the text readable. */
+const MENU_BACKDROP = `
+  <div class="scene backdrop" id="menu-scene"></div>
+  <div class="backdrop-shade" aria-hidden="true"></div>
+`;
+
 export function showMainMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
   root.innerHTML = `
-    <main class="app screen-shell">
+    <main class="app screen-shell menu">
+      ${MENU_BACKDROP}
       <div class="topline">
         <span class="eyebrow">ECHO / TIME PUZZLE</span>
         <span class="version">第一章 · 时间回声</span>
@@ -97,13 +106,23 @@ export function showMainMenu(root: HTMLElement, callbacks: MenuCallbacks): void 
   root.querySelector('#select-level')?.addEventListener('click', callbacks.onSelectLevel);
 }
 
+function renderProgress(progress: LevelProgress | undefined): string {
+  if (!progress?.completed) {
+    return '<span class="level-badge">未通关</span>';
+  }
+  const turns = progress.bestTurns === null ? '' : ` · 最少 ${progress.bestTurns} 步`;
+  return `<span class="level-badge done">✓ 已通关${turns}</span>`;
+}
+
 export function showLevelSelect(
   root: HTMLElement,
   levels: readonly LevelDefinition[],
   callbacks: LevelSelectCallbacks,
+  progress: Readonly<Record<string, LevelProgress>>,
 ): void {
   root.innerHTML = `
-    <main class="app screen-shell">
+    <main class="app screen-shell menu">
+      ${MENU_BACKDROP}
       <div class="topline">
         <span class="eyebrow">LEVEL SELECT</span>
         <button class="quiet-button" id="back-menu">← 主菜单</button>
@@ -118,8 +137,9 @@ export function showLevelSelect(
                 <button class="level-card" data-level-id="${level.id}">
                   <span class="level-number">${levelNumber(level)}</span>
                   <span class="level-copy">
-                    <strong>${level.title}</strong>
+                    <strong>${level.title}<small class="level-theme">${getTheme(level.theme).title}</small></strong>
                     <small>${level.tagline}</small>
+                    ${renderProgress(progress[level.id])}
                   </span>
                   <span class="level-arrow">→</span>
                 </button>
@@ -149,10 +169,16 @@ export function showGameScreen(
   level: LevelDefinition,
   callbacks: GameScreenCallbacks,
 ): void {
+  const theme = getTheme(level.theme);
   root.innerHTML = `
     <main class="app game">
       <div class="scene" id="scene"></div>
       <div id="board" class="board" role="grid"></div>
+      <div class="level-intro" aria-hidden="true">
+        <small>第 ${level.number} 关</small>
+        <strong>${level.title}</strong>
+        <span>${theme.title}</span>
+      </div>
       <header class="hud hud-top">
         ${renderHud(level)}
       </header>

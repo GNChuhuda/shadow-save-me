@@ -1,4 +1,5 @@
 import './styles.css';
+import { Sound } from './audio/sound';
 import { findLatestLiveTurn } from './core/deadlock';
 import { createInitialState, reset, rewindTo, step, undo } from './core/engine';
 import { getTurn } from './core/rules';
@@ -17,7 +18,12 @@ import {
   showFeedback,
   showHint,
 } from './ui/render';
-import { loadAssistOverride, saveAssistOverride } from './ui/settings';
+import {
+  loadAssistOverride,
+  loadProgress,
+  recordWin,
+  saveAssistOverride,
+} from './ui/settings';
 import { showGameScreen, showLevelSelect, showMainMenu } from './ui/screens';
 
 function getAppRoot(): HTMLElement {
@@ -41,6 +47,11 @@ let session: Session | null = null;
 let scene: SceneView | null = null;
 let sceneRequested = false;
 let removeGameControls: (() => void) | null = null;
+const sound = new Sound();
+
+// Browsers only allow sound after the player has pressed or clicked something.
+window.addEventListener('pointerdown', () => sound.unlock());
+window.addEventListener('keydown', () => sound.unlock());
 
 function openMenu(): void {
   leaveLevel();
@@ -48,22 +59,28 @@ function openMenu(): void {
     onStart: () => startLevel(levels[0].id),
     onSelectLevel: openLevelSelect,
   });
+  void showMenuScene();
 }
 
 function openLevelSelect(): void {
   leaveLevel();
-  showLevelSelect(root, levels, {
-    onBack: openMenu,
-    onSelect: startLevel,
-  });
+  showLevelSelect(
+    root,
+    levels,
+    { onBack: openMenu, onSelect: startLevel },
+    loadProgress(),
+  );
+  void showMenuScene();
 }
 
 /** Stops drawing and forgets the current level before another screen replaces it. */
 function leaveLevel(): void {
   removeGameControls?.();
   removeGameControls = null;
+  scene?.stopAttract();
   scene?.detach();
   session = null;
+  sound.setAmbience(null);
 }
 
 function startLevel(levelId: string): void {
@@ -79,7 +96,7 @@ function startLevel(levelId: string): void {
   void enterScene(level, mounted);
 }
 
-/** The 3D module is loaded on first use so the menus stay instant. */
+/** The 3D module is loaded once, the first time any screen wants it. */
 async function loadScene(): Promise<SceneView | null> {
   if (!sceneRequested) {
     sceneRequested = true;
@@ -93,12 +110,25 @@ async function loadScene(): Promise<SceneView | null> {
   return scene;
 }
 
+/** Behind the menus the first level quietly plays its own solution. */
+async function showMenuScene(): Promise<void> {
+  const view = await loadScene();
+  const container = root.querySelector<HTMLElement>('#menu-scene');
+  // The player may have moved on to another screen while the module was loading.
+  if (!view || !container) return;
+
+  view.startAttract(levels[0]);
+  view.attach(container);
+  root.querySelector('.app.menu')?.classList.add('has-scene');
+}
+
 async function enterScene(level: LevelDefinition, mounted: Session): Promise<void> {
   const view = await loadScene();
   if (!view) return;
   // The player may have left the level while the module was loading.
   if (session !== mounted) return;
 
+  view.stopAttract();
   view.loadLevel(level);
   view.attach(collectGameElements(root).scene);
   root.querySelector('.app.game')?.classList.add('has-scene');
@@ -116,6 +146,12 @@ function mountLevel(level: LevelDefinition): Session {
 
   elements.par.textContent = par === null ? '–' : String(par);
   root.querySelector('#final-par')!.textContent = par === null ? '–' : String(par);
+  sound.setAmbience(level.theme);
+
+  const syncSoundButton = (): void => {
+    elements.soundButton.textContent = sound.isMuted ? '声音：关' : '声音：开';
+    elements.soundButton.setAttribute('aria-pressed', String(!sound.isMuted));
+  };
 
   const nextLevel = levels.find((candidate) => candidate.number === level.number + 1);
   const nextButton = root.querySelector<HTMLButtonElement>('#win-next');
@@ -146,18 +182,45 @@ function mountLevel(level: LevelDefinition): Session {
   };
 
   const move = (direction: Direction): void => {
+    const wasWon = state.won;
     const result = step(state, direction, level);
     state = result.state;
     redraw(true);
     view?.play(result, direction, level);
     const feedback = feedbackForEvent(result, state, level, { assist });
     showFeedback(elements, feedback.message, feedback.success);
+
+    switch (result.event) {
+      case 'won':
+        sound.play('win');
+        if (!wasWon) recordWin(level.id, getTurn(state));
+        break;
+      case 'door-unlocked':
+        sound.play('unlock');
+        break;
+      case 'echo-gate-passed':
+        sound.play('gate');
+        break;
+      case 'ghost-appeared':
+        sound.play('echo');
+        break;
+      case 'wall-blocked':
+      case 'exit-door-blocked':
+      case 'echo-gate-blocked':
+        sound.play('blocked');
+        break;
+      case 'already-won':
+        break;
+      default:
+        sound.play('step');
+    }
   };
 
   const undoMove = (): void => {
     if (getTurn(state) === 0 || state.won) return;
     state = undo(state);
     redraw(true);
+    sound.play('undo');
     showFeedback(elements, '已撤销一步。留意地面上的标记圈，那是影子下一步的位置。');
   };
 
@@ -166,6 +229,7 @@ function mountLevel(level: LevelDefinition): Session {
     if (turn === undefined) return;
     state = rewindTo(state, Number(turn));
     redraw(true);
+    sound.play('undo');
     showFeedback(elements, `已回溯到第 ${getTurn(state)} 步，影子也回到了当时的站位。`);
   };
 
@@ -174,18 +238,21 @@ function mountLevel(level: LevelDefinition): Session {
     hintIndex = -1;
     redraw(false);
     resetHint(elements);
+    sound.play('undo');
     showFeedback(elements, initialFeedback(level));
   };
 
   const revealHint = (): void => {
     hintIndex = Math.min(level.hints.length - 1, hintIndex + 1);
     showHint(elements, level, hintIndex);
+    sound.play('tap');
   };
 
   const toggleAssist = (): void => {
     assist = !assist;
     saveAssistOverride(assist);
     redraw(false);
+    sound.play('tap');
     showFeedback(
       elements,
       assist
@@ -194,12 +261,20 @@ function mountLevel(level: LevelDefinition): Session {
     );
   };
 
+  const toggleSound = (): void => {
+    sound.setMuted(!sound.isMuted);
+    syncSoundButton();
+    sound.play('tap');
+  };
+
   const toggleGuide = (): void => {
     const open = !elements.guide.classList.contains('open');
     elements.guide.classList.toggle('open', open);
     elements.guideToggle.setAttribute('aria-expanded', String(open));
+    sound.play('tap');
   };
 
+  syncSoundButton();
   redraw(false);
   showFeedback(elements, initialFeedback(level));
   removeGameControls = bindGameControls(root, {
@@ -215,6 +290,7 @@ function mountLevel(level: LevelDefinition): Session {
     onWinRestart: resetLevel,
   });
   elements.assistButton.addEventListener('click', toggleAssist);
+  elements.soundButton.addEventListener('click', toggleSound);
   elements.guideToggle.addEventListener('click', toggleGuide);
   elements.rewindButton.addEventListener('click', rewindMove);
   nextButton?.addEventListener('click', () => {

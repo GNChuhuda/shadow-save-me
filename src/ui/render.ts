@@ -18,6 +18,7 @@ export interface GameElements {
   readonly persistentDoorLabel: HTMLElement | null;
   readonly undoButton: HTMLButtonElement;
   readonly assistButton: HTMLButtonElement;
+  readonly soundButton: HTMLButtonElement;
   readonly guideToggle: HTMLButtonElement;
   readonly guide: HTMLElement;
   readonly scene: HTMLElement;
@@ -59,6 +60,7 @@ export function collectGameElements(root: ParentNode): GameElements {
     persistentDoorLabel: root.querySelector('[data-door-status]'),
     undoButton: required(root, '#undo'),
     assistButton: required(root, '#assist'),
+    soundButton: required(root, '#sound'),
     guideToggle: required(root, '#guide-toggle'),
     guide: required(root, '#guide'),
     scene: required(root, '#scene'),

@@ -69,6 +69,27 @@ h1 span { color: #b9aaff; }
 .scene { position: absolute; inset: 0; }
 .scene canvas { display: block; width: 100%; height: 100%; }
 
+/* Menus sit on top of the scene playing behind them. */
+.scene.backdrop { position: fixed; }
+.app.menu > .topline, .app.menu > .panel { position: relative; z-index: 2; }
+.backdrop-shade { display: none; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, #0b132499 0%, #0b1324cc 86%); }
+.app.menu.has-scene .backdrop-shade { display: block; }
+.level-theme { margin-left: 10px; font-size: 12px; font-weight: 600; color: #8fa3c4; }
+.level-badge { justify-self: start; margin-top: 4px; padding: 2px 9px; border-radius: 100px; font-size: 11px; font-weight: 800; color: #9eb0ca; border: 1px solid #3a4d70; background: #15223a; }
+.level-badge.done { color: #9cf0d1; border-color: #2f8b77; background: #123c37; }
+
+/* The level's name appears over the scene for a moment when it opens. */
+.level-intro { position: absolute; inset: 0; z-index: 8; display: grid; place-content: center; gap: 2px; text-align: center; pointer-events: none; color: #fff; text-shadow: 0 4px 30px #000, 0 0 60px #000; animation: level-intro 2.8s ease forwards; }
+.level-intro small { letter-spacing: .3em; font-size: 13px; color: #c3d3ea; }
+.level-intro strong { font-size: clamp(30px, 5vw, 54px); letter-spacing: .1em; margin: 4px 0; }
+.level-intro span { font-size: 15px; color: var(--purple); letter-spacing: .24em; }
+@keyframes level-intro {
+  0% { opacity: 0; transform: translateY(12px); }
+  16% { opacity: 1; transform: none; }
+  70% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+
 /* The flat board is only shown when the browser cannot run the 3D scene. */
 .board { display: none; }
 .app.game:not(.has-scene) .board {

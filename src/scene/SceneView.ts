@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { createInitialState, step } from '../core/engine';
 import { getPlayer } from '../core/rules';
 import type { Direction, GameState, StepResult } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
@@ -90,6 +91,12 @@ export class SceneView {
   private pointerY = 0;
   private parallaxX = 0;
   private parallaxY = 0;
+  private attract: {
+    readonly level: LevelDefinition;
+    state: GameState;
+    index: number;
+    wait: number;
+  } | null = null;
 
   private constructor() {
     this.lowQuality = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 800;
@@ -139,6 +146,7 @@ export class SceneView {
   /** Rebuilds the whole scene for a level, including its theme, and plays the camera intro. */
   loadLevel(level: LevelDefinition): void {
     this.clearLevel();
+    this.attract = null;
     this.level = level;
     this.won = false;
     this.state = null;
@@ -191,6 +199,41 @@ export class SceneView {
     this.tilt.snap(0.3);
     this.zoom.set(1);
     this.tilt.set(0);
+  }
+
+  /** Lets the scene play a level's solution by itself, for example behind the main menu. */
+  startAttract(level: LevelDefinition): void {
+    this.loadLevel(level);
+    this.attract = { level, state: createInitialState(level), index: 0, wait: 1.4 };
+  }
+
+  stopAttract(): void {
+    this.attract = null;
+  }
+
+  private updateAttract(dt: number): void {
+    const attract = this.attract;
+    if (!attract) return;
+
+    attract.wait -= dt;
+    if (attract.wait > 0) return;
+
+    if (attract.index >= attract.level.verifiedRoute.length) {
+      // The solution is finished: linger on the exit, then start over.
+      attract.state = createInitialState(attract.level);
+      attract.index = 0;
+      attract.wait = 2.8;
+      this.sync(attract.state, attract.level, { assist: false, animate: false });
+      return;
+    }
+
+    const direction = attract.level.verifiedRoute[attract.index];
+    const result = step(attract.state, direction, attract.level);
+    attract.state = result.state;
+    attract.index += 1;
+    attract.wait = 0.9;
+    this.sync(result.state, attract.level, { assist: false, animate: true });
+    this.play(result, direction, attract.level);
   }
 
   /** Makes the scene match the game state. Call after every move, undo, rewind or reset. */
@@ -280,6 +323,7 @@ export class SceneView {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.time += dt;
 
+    this.updateAttract(dt);
     this.zoom.update(dt);
     this.tilt.update(dt);
     this.look.update(dt);
