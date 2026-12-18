@@ -1,7 +1,21 @@
 import type { InstantGateConfig, LevelDefinition } from '../levels/schema';
-import type { GameState, Point } from './types';
+import type { Direction, GameState, Point } from './types';
 
 export type BlockReason = 'wall' | 'echo-gate' | 'exit-door' | null;
+
+export const directions: readonly Direction[] = ['up', 'down', 'left', 'right'];
+
+/**
+ * Two states with the same key behave identically from now on: the future only
+ * depends on the last `delay` positions and on whether the exit door is open.
+ */
+export function getStateKey(state: GameState, level: LevelDefinition): string {
+  const recent = state.path
+    .slice(-level.delay)
+    .map(({ x, y }) => `${x},${y}`)
+    .join(';');
+  return `${state.doorUnlockedAt === null ? 'locked' : 'open'}|${recent}`;
+}
 
 export function pointsEqual(
   left: Point | null | undefined,

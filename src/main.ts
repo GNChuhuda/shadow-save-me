@@ -1,19 +1,21 @@
 import './styles.css';
-import { createInitialState, reset, step, undo } from './core/engine';
+import { findLatestLiveTurn } from './core/deadlock';
+import { createInitialState, reset, rewindTo, step, undo } from './core/engine';
 import { getTurn } from './core/rules';
 import type { Direction, GameState } from './core/types';
 import { getLevel, levels } from './levels';
 import type { LevelDefinition } from './levels/schema';
 import { bindGameControls } from './ui/controls';
+import { feedbackForEvent, initialFeedback } from './ui/feedback';
 import {
   collectGameElements,
-  feedbackForEvent,
-  initialFeedback,
   renderGame,
   resetHint,
+  showDeadEnd,
   showFeedback,
   showHint,
 } from './ui/render';
+import { loadAssistOverride, saveAssistOverride } from './ui/settings';
 import { showGameScreen, showLevelSelect, showMainMenu } from './ui/screens';
 
 function getAppRoot(): HTMLElement {
@@ -63,14 +65,19 @@ function mountLevel(level: LevelDefinition): void {
   const elements = collectGameElements(root);
   let state: GameState = createInitialState(level);
   let hintIndex = -1;
+  // The player's own choice wins; otherwise each level decides how much help to show.
+  let assist = loadAssistOverride() ?? level.assistByDefault;
 
-  const redraw = (): void => renderGame(elements, state, level);
+  const redraw = (): void => {
+    renderGame(elements, state, level, { assist, board: true });
+    showDeadEnd(elements, findLatestLiveTurn(state, level));
+  };
 
   const move = (direction: Direction): void => {
     const result = step(state, direction, level);
     state = result.state;
     redraw();
-    const feedback = feedbackForEvent(result, state, level);
+    const feedback = feedbackForEvent(result, state, level, { assist });
     showFeedback(elements, feedback.message, feedback.success);
   };
 
@@ -78,7 +85,15 @@ function mountLevel(level: LevelDefinition): void {
     if (getTurn(state) === 0 || state.won) return;
     state = undo(state);
     redraw();
-    showFeedback(elements, '已撤销一步。观察紫色的下一拍预览，重新规划当前行动。');
+    showFeedback(elements, '已撤销一步。观察影子的下一步标记，重新规划当前行动。');
+  };
+
+  const rewindMove = (): void => {
+    const turn = elements.rewindButton.dataset.turn;
+    if (turn === undefined) return;
+    state = rewindTo(state, Number(turn));
+    redraw();
+    showFeedback(elements, `已回溯到第 ${getTurn(state)} 步，影子也回到了当时的站位。`);
   };
 
   const resetLevel = (): void => {
@@ -92,6 +107,18 @@ function mountLevel(level: LevelDefinition): void {
   const revealHint = (): void => {
     hintIndex = Math.min(level.hints.length - 1, hintIndex + 1);
     showHint(elements, level, hintIndex);
+  };
+
+  const toggleAssist = (): void => {
+    assist = !assist;
+    saveAssistOverride(assist);
+    redraw();
+    showFeedback(
+      elements,
+      assist
+        ? '辅助显示已开启：门在下一次移动后可以穿过时会亮起。'
+        : '辅助显示已关闭：需要自己判断门的开启时机。',
+    );
   };
 
   redraw();
@@ -108,6 +135,8 @@ function mountLevel(level: LevelDefinition): void {
       ),
     onWinRestart: resetLevel,
   });
+  elements.assistButton.addEventListener('click', toggleAssist);
+  elements.rewindButton.addEventListener('click', rewindMove);
 }
 
 openMenu();

@@ -42,6 +42,8 @@ export interface LevelConfig {
   readonly description: string;
   readonly map: readonly string[];
   readonly delay: number;
+  /** Whether gate readiness is shown until the player toggles it themselves. */
+  readonly assistByDefault: boolean;
   readonly initialFeedback: string;
   readonly victoryText: string;
   readonly guide: LevelGuide;

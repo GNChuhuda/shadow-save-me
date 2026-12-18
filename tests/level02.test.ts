@@ -10,7 +10,7 @@ import {
 import { findShortestSolution } from '../src/core/solver';
 import type { Direction, GameState } from '../src/core/types';
 import { level02 } from '../src/levels/level02';
-import { feedbackForEvent } from '../src/ui/render';
+import { feedbackForEvent } from '../src/ui/feedback';
 
 function follow(
   route: readonly Direction[],

@@ -165,6 +165,10 @@ export function showGameScreen(
               </div>
             </div>
           </div>
+          <div class="deadlock" id="deadlock" role="alert">
+            <span id="deadlock-text"></span>
+            <button id="rewind"></button>
+          </div>
           <p class="feedback" id="feedback" aria-live="polite"></p>
           <div class="timeline">
             <div class="timeline-title">时间轨迹 · 每走一步，影子执行 ${level.delay} 步前的站位</div>
@@ -180,6 +184,7 @@ export function showGameScreen(
             <button id="undo" disabled>↶ 撤销上一步</button>
             <button id="reset">⟲ 重新开始</button>
             <button id="hint">💡 提示</button>
+            <button id="assist" aria-pressed="false">辅助显示：关</button>
           </div>
           <div class="hint" id="hint-text"></div>
           <div class="dpad" aria-label="触控方向键">

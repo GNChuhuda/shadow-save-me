@@ -77,6 +77,9 @@ h1 span { color: #b9aaff; }
 .win-actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .feedback { font-size: 13px; color: #c0d1ea; line-height: 1.65; min-height: 45px; margin: 13px 0 10px; padding: 9px 12px; border: 1px solid #32435f; background: #17263d; border-radius: 9px; }
 .feedback.success { color: #9cf0d1; border-color: #297d6e; background: #133c39; }
+.deadlock { display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 13px 0 0; padding: 10px 12px; border: 1px solid #b8863f; background: #3a2a14; border-radius: 9px; color: #ffe2b0; font-size: 13px; line-height: 1.6; }
+.deadlock.show { display: flex; }
+.deadlock button { flex: 0 0 auto; border-color: #e0a855; background: #6b4a1c; color: #fff3d6; white-space: nowrap; }
 .control-row { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 10px; }
 button { cursor: pointer; border: 1px solid #516485; border-radius: 10px; background: #253956; color: #ecf2ff; padding: 11px 15px; font-size: 13px; font-weight: 750; transition: transform .12s, background .12s; touch-action: manipulation; }
 button:hover { background: #324c71; }

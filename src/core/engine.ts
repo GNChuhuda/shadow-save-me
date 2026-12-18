@@ -121,21 +121,24 @@ export function step(
   return { state: nextState, moved: true, event: 'moved' };
 }
 
-export function undo(state: GameState): GameState {
-  if (getTurn(state) === 0) return state;
-
-  const path = state.path.slice(0, -1);
-  const turnAfterUndo = path.length - 1;
+/** The state as it was after `turn` valid moves, with the win cleared. */
+export function rewindTo(state: GameState, turn: number): GameState {
+  const path = state.path.slice(0, turn + 1);
 
   return {
     ...state,
     path,
     doorUnlockedAt:
-      state.doorUnlockedAt !== null && turnAfterUndo < state.doorUnlockedAt
+      state.doorUnlockedAt !== null && turn < state.doorUnlockedAt
         ? null
         : state.doorUnlockedAt,
     won: false,
   };
+}
+
+export function undo(state: GameState): GameState {
+  const turn = getTurn(state);
+  return turn === 0 ? state : rewindTo(state, turn - 1);
 }
 
 export function reset(level: LevelDefinition): GameState {

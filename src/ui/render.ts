@@ -1,15 +1,15 @@
-import type { LevelDefinition } from '../levels/schema';
 import {
   getGhost,
   getInstantGate,
   getNextGhost,
   getPlayer,
   getTurn,
-  isInstantGateReady,
   isExitDoorOpen,
+  isInstantGateReady,
   pointsEqual,
 } from '../core/rules';
-import type { GameState, Point, StepResult } from '../core/types';
+import type { GameState, Point } from '../core/types';
+import type { LevelDefinition } from '../levels/schema';
 
 export interface GameElements {
   readonly board: HTMLElement;
@@ -17,6 +17,7 @@ export interface GameElements {
   readonly instantGateLabels: ReadonlyMap<string, HTMLElement>;
   readonly persistentDoorLabel: HTMLElement | null;
   readonly undoButton: HTMLButtonElement;
+  readonly assistButton: HTMLButtonElement;
   readonly feedback: HTMLElement;
   readonly ghostState: HTMLElement;
   readonly playerState: HTMLElement;
@@ -25,6 +26,16 @@ export interface GameElements {
   readonly finalTurns: HTMLElement;
   readonly hintText: HTMLElement;
   readonly hintButton: HTMLButtonElement;
+  readonly deadlock: HTMLElement;
+  readonly deadlockText: HTMLElement;
+  readonly rewindButton: HTMLButtonElement;
+}
+
+export interface RenderOptions {
+  /** Reveal whether a gate lines up for the next step, on the board and in the status bar. */
+  readonly assist: boolean;
+  /** Draw the CSS tile grid. Off while the 3D scene draws the board instead. */
+  readonly board: boolean;
 }
 
 function required<T extends Element>(root: ParentNode, selector: string): T {
@@ -46,6 +57,7 @@ export function collectGameElements(root: ParentNode): GameElements {
     instantGateLabels,
     persistentDoorLabel: root.querySelector('[data-door-status]'),
     undoButton: required(root, '#undo'),
+    assistButton: required(root, '#assist'),
     feedback: required(root, '#feedback'),
     ghostState: required(root, '#ghost-state'),
     playerState: required(root, '#player-state'),
@@ -54,6 +66,9 @@ export function collectGameElements(root: ParentNode): GameElements {
     finalTurns: required(root, '#final-turns'),
     hintText: required(root, '#hint-text'),
     hintButton: required(root, '#hint'),
+    deadlock: required(root, '#deadlock'),
+    deadlockText: required(root, '#deadlock-text'),
+    rewindButton: required(root, '#rewind'),
   };
 }
 
@@ -69,14 +84,15 @@ function createTile(
   point: Point,
   state: GameState,
   level: LevelDefinition,
+  assist: boolean,
 ): HTMLElement {
   const player = getPlayer(state);
   const ghost = getGhost(state, level);
   const preview = getNextGhost(state, level);
   const instantGate = getInstantGate(level, cell);
-  const instantGateReady = instantGate
-    ? isInstantGateReady(state, level, instantGate.tile)
-    : false;
+  const instantGateReady = Boolean(
+    assist && instantGate && isInstantGateReady(state, level, instantGate.tile),
+  );
   const doorOpen = isExitDoorOpen(state);
   const ghostSwitches = new Set(
     level.mechanics.instantGates.map((gate) => gate.ghostSwitch),
@@ -117,16 +133,17 @@ function createTile(
   ) {
     const symbol = document.createElement('span');
     symbol.className = 'symbol';
-    symbol.textContent =
-      instantGate
-        ? instantGateReady
+    symbol.textContent = instantGate
+      ? instantGateReady
+        ? '◈'
+        : assist
+          ? '⌛'
+          : '◇'
+      : cell === persistentDoor?.tile
+        ? doorOpen
           ? '◈'
-          : '⌛'
-        : cell === persistentDoor?.tile
-          ? doorOpen
-            ? '◈'
-            : '▥'
-          : '✦';
+          : '▥'
+        : '✦';
     tile.append(symbol);
   }
 
@@ -148,6 +165,7 @@ export function renderGame(
   elements: GameElements,
   state: GameState,
   level: LevelDefinition,
+  options: RenderOptions,
 ): void {
   const turn = getTurn(state);
   const player = getPlayer(state);
@@ -159,7 +177,8 @@ export function renderGame(
   level.mechanics.instantGates.forEach((gate) => {
     const label = elements.instantGateLabels.get(gate.tile);
     if (!label) return;
-    const ready = isInstantGateReady(state, level, gate.tile);
+    label.hidden = !options.assist;
+    const ready = Boolean(options.assist) && isInstantGateReady(state, level, gate.tile);
     label.textContent =
       level.mechanics.instantGates.length === 1
         ? ready
@@ -177,6 +196,8 @@ export function renderGame(
     elements.persistentDoorLabel.className = `pill${doorOpen ? ' open' : ''}`;
   }
   elements.undoButton.disabled = turn === 0 || state.won;
+  elements.assistButton.textContent = options.assist ? '辅助显示：开' : '辅助显示：关';
+  elements.assistButton.setAttribute('aria-pressed', String(options.assist));
   elements.ghostState.textContent = ghost
     ? `影子：(${ghost.x},${ghost.y})`
     : '影子：尚未出现';
@@ -185,16 +206,18 @@ export function renderGame(
     ? `下一拍影子：(${nextGhost.x},${nextGhost.y})`
     : '下一拍影子：未出现';
 
-  elements.board.style.gridTemplateColumns = `repeat(${level.width}, minmax(0, 1fr))`;
-  elements.board.style.aspectRatio = `${level.width} / ${level.height}`;
-  elements.board.setAttribute('aria-label', `${level.width}列${level.height}行迷宫棋盘`);
-  elements.board.replaceChildren();
+  if (options.board) {
+    elements.board.style.gridTemplateColumns = `repeat(${level.width}, minmax(0, 1fr))`;
+    elements.board.style.aspectRatio = `${level.width} / ${level.height}`;
+    elements.board.setAttribute('aria-label', `${level.width}列${level.height}行迷宫棋盘`);
+    elements.board.replaceChildren();
 
-  level.map.forEach((row, y) => {
-    [...row].forEach((cell, x) => {
-      elements.board.append(createTile(cell, { x, y }, state, level));
+    level.map.forEach((row, y) => {
+      [...row].forEach((cell, x) => {
+        elements.board.append(createTile(cell, { x, y }, state, level, options.assist));
+      });
     });
-  });
+  }
 
   elements.winOverlay.classList.toggle('show', state.won);
   if (state.won) elements.finalTurns.textContent = String(turn);
@@ -209,70 +232,15 @@ export function showFeedback(
   elements.feedback.className = `feedback${success ? ' success' : ''}`;
 }
 
-export function initialFeedback(level: LevelDefinition): string {
-  return level.initialFeedback;
-}
+/** Warns that the level can no longer be won from here and offers the latest turn that still can. */
+export function showDeadEnd(elements: GameElements, liveTurn: number | null): void {
+  elements.deadlock.classList.toggle('show', liveTurn !== null);
+  if (liveTurn === null) return;
 
-export function feedbackForEvent(
-  result: StepResult,
-  state: GameState,
-  level: LevelDefinition,
-): { readonly message: string; readonly success: boolean } {
-  const gate = result.gate
-    ? getInstantGate(level, result.gate.tile)
-    : undefined;
-
-  switch (result.event) {
-    case 'already-won':
-      return {
-        message: `第 ${level.number} 关已经完成。可以再玩一次，或返回关卡选择。`,
-        success: true,
-      };
-    case 'wall-blocked':
-      return { message: '前面是墙壁。换一条路线，想想怎样用空间绕路来调整影子的时间。', success: false };
-    case 'echo-gate-blocked':
-      return {
-        message:
-          gate?.blockedMessage ??
-          '⌛ 回声门拒绝通行：这一步结束时，影子没有站在对应开关上。',
-        success: false,
-      };
-    case 'exit-door-blocked':
-      return { message: '出口门还锁着：只有影子在 A、你站在 B 的同一回合，它才会永久开启。', success: false };
-    case 'door-unlocked':
-      return { message: '✦ 双线同步成功！影子在 A，你在 B，出口门 D 已永久解锁！', success: true };
-    case 'won':
-      return {
-        message: `通关！共走了 ${getTurn(state)} 步。你完成了“${level.title}”的时间同步。`,
-        success: true,
-      };
-    case 'echo-gate-passed':
-      return {
-        message: gate?.passedMessage ?? '✦ 成功穿过回声门！',
-        success: true,
-      };
-    case 'ghost-appeared':
-      return {
-        message: `影子出现了！紫色虚线圈是影子下一步的位置。它每一拍都在复现你 ${level.delay} 步前的站位。`,
-        success: false,
-      };
-    case 'standing-on-a':
-      return { message: '你站到了 A。直接向右冲门时，影子不一定已到 A；试试通过走动来让两条时间线对齐。', success: false };
-    case 'standing-on-b-without-ghost':
-      return { message: '你在 B，但影子没在 A。需要让两个位置在同一回合满足条件。', success: false };
-    case 'moved':
-      const readyGates = level.mechanics.instantGates.filter((candidate) =>
-        isInstantGateReady(state, level, candidate.tile),
-      );
-      return {
-        message: `第 ${getTurn(state)} 步：${
-          readyGates.length > 0
-            ? `提示：${readyGates.map((candidate) => candidate.tile).join('、')} 门的下一步条件已经对齐。`
-            : '请留意影子的下一步位置，提前设计空间路线。'
-        }`,
-        success: false,
-      };
-  }
+  elements.deadlockText.textContent =
+    '⌛ 时间线已断裂：从这里继续下去已无法通关，但还来得及回头。';
+  elements.rewindButton.textContent = `↶ 回溯到第 ${liveTurn} 步`;
+  elements.rewindButton.dataset.turn = String(liveTurn);
 }
 
 export function showHint(
