@@ -7,6 +7,7 @@ export type SoundName =
   | 'gate'
   | 'unlock'
   | 'echo'
+  | 'collapse'
   | 'win'
   | 'undo'
   | 'tap';
@@ -36,6 +37,12 @@ const TONES: Readonly<Record<SoundName, readonly Tone[]>> = {
     delay: index * 0.08,
   })),
   echo: [{ frequency: 520, to: 1040, duration: 0.45, gain: 0.05 }],
+  // A slab letting go: a low sweep with a short rattle on top.
+  collapse: [
+    { frequency: 140, to: 42, duration: 0.6, gain: 0.14, type: 'sawtooth' },
+    { frequency: 330, to: 210, duration: 0.12, gain: 0.05, type: 'square' },
+    { frequency: 260, to: 170, duration: 0.1, gain: 0.04, type: 'square', delay: 0.13 },
+  ],
   win: [523, 659, 784, 1047].map((frequency, index) => ({
     frequency,
     duration: 0.9,
@@ -50,6 +57,8 @@ const TONES: Readonly<Record<SoundName, readonly Tone[]>> = {
 const AMBIENCE: Readonly<Record<ThemeId, readonly number[]>> = {
   'dusk-corridor': [110, 165],
   'twin-belfry': [98, 147, 588],
+  'crumbling-halls': [104, 156],
+  'sunken-maze': [87, 131, 494],
 };
 
 interface Ambience {

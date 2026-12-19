@@ -6,10 +6,12 @@ import {
   getPlayer,
   getTile,
   getTurn,
+  isCollapsed,
+  isFragileTile,
   pointsEqual,
   shouldUnlockExitDoor,
 } from './rules';
-import type { Direction, GameState, Point, StepResult } from './types';
+import type { Direction, GameState, MoveEvent, Point, StepResult } from './types';
 
 const directionVectors: Record<Direction, Point> = {
   up: { x: 0, y: -1 },
@@ -47,6 +49,9 @@ export function step(
   if (blockReason === 'wall') {
     return { state, moved: false, event: 'wall-blocked' };
   }
+  if (blockReason === 'collapsed') {
+    return { state, moved: false, event: 'floor-blocked' };
+  }
   if (blockReason === 'echo-gate') {
     const gate = getInstantGate(level, getTile(level, destination) ?? '');
     return {
@@ -68,6 +73,19 @@ export function step(
     ...state,
     path: [...state.path, destination],
   };
+  // The echo has just moved onto the tile the player left `delay` turns ago.
+  const echoTile = getGhost(nextState, level);
+  const collapsed =
+    echoTile && isFragileTile(level, echoTile) && !isCollapsed(state, level, echoTile)
+      ? [echoTile]
+      : undefined;
+  const finish = (event: MoveEvent, extra: Partial<StepResult> = {}): StepResult => ({
+    state: nextState,
+    moved: true,
+    event,
+    ...(collapsed ? { collapsed } : {}),
+    ...extra,
+  });
 
   if (nextState.doorUnlockedAt === null && shouldUnlockExitDoor(nextState, level)) {
     nextState = {
@@ -81,28 +99,25 @@ export function step(
     (!level.mechanics.persistentDoor || nextState.doorUnlockedAt !== null)
   ) {
     nextState = { ...nextState, won: true };
-    return { state: nextState, moved: true, event: 'won' };
+    return finish('won');
   }
 
   if (nextState.doorUnlockedAt === getTurn(nextState)) {
-    return { state: nextState, moved: true, event: 'door-unlocked' };
+    return finish('door-unlocked');
   }
   if (instantGate) {
-    return {
-      state: nextState,
-      moved: true,
-      event: 'echo-gate-passed',
-      gate: {
-        tile: instantGate.tile,
-        ghostSwitch: instantGate.ghostSwitch,
-      },
-    };
+    return finish('echo-gate-passed', {
+      gate: { tile: instantGate.tile, ghostSwitch: instantGate.ghostSwitch },
+    });
   }
   if (getTurn(nextState) === level.delay) {
-    return { state: nextState, moved: true, event: 'ghost-appeared' };
+    return finish('ghost-appeared');
   }
-  if (pointsEqual(getPlayer(nextState), level.positions.markers.A)) {
-    return { state: nextState, moved: true, event: 'standing-on-a' };
+  const switchTile = level.mechanics.instantGates.find((gate) =>
+    pointsEqual(destination, level.positions.markers[gate.ghostSwitch]),
+  )?.ghostSwitch;
+  if (switchTile) {
+    return finish('standing-on-a', { switchTile });
   }
   if (
     level.mechanics.persistentDoor &&
@@ -115,10 +130,10 @@ export function step(
       level.positions.markers[level.mechanics.persistentDoor.ghostSwitch],
     )
   ) {
-    return { state: nextState, moved: true, event: 'standing-on-b-without-ghost' };
+    return finish('standing-on-b-without-ghost');
   }
 
-  return { state: nextState, moved: true, event: 'moved' };
+  return finish('moved');
 }
 
 /** The state as it was after `turn` valid moves, with the win cleared. */

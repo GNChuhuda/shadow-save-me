@@ -1,20 +1,68 @@
 import type { InstantGateConfig, LevelDefinition } from '../levels/schema';
 import type { Direction, GameState, Point } from './types';
 
-export type BlockReason = 'wall' | 'echo-gate' | 'exit-door' | null;
+export type BlockReason = 'wall' | 'echo-gate' | 'exit-door' | 'collapsed' | null;
 
 export const directions: readonly Direction[] = ['up', 'down', 'left', 'right'];
 
+// Slot of each fragile tile on its level's grid; -1 for every other tile.
+const fragileSlots = new WeakMap<LevelDefinition, Int16Array>();
+
+function getFragileSlots(level: LevelDefinition): Int16Array {
+  let slots = fragileSlots.get(level);
+  if (slots === undefined) {
+    slots = new Int16Array(level.width * level.height).fill(-1);
+    level.fragile.forEach((tile, index) => {
+      slots![tile.y * level.width + tile.x] = index;
+    });
+    fragileSlots.set(level, slots);
+  }
+  return slots;
+}
+
+function fragileSlotAt(level: LevelDefinition, point: Point): number {
+  if (point.x < 0 || point.y < 0 || point.x >= level.width || point.y >= level.height) return -1;
+  return getFragileSlots(level)[point.y * level.width + point.x];
+}
+
+export function isFragileTile(level: LevelDefinition, point: Point): boolean {
+  return fragileSlotAt(level, point) >= 0;
+}
+
+/**
+ * Which fragile tiles have collapsed: one bit per entry of `level.fragile`.
+ * A tile collapses in the turn the echo steps on it, i.e. `delay` turns after
+ * the player was last there, and stays closed for the rest of the attempt.
+ */
+export function getCollapsedMask(state: GameState, level: LevelDefinition): number {
+  let mask = 0;
+  const last = getTurn(state) - level.delay;
+  for (let index = 0; index <= last; index += 1) {
+    const slot = fragileSlotAt(level, state.path[index]);
+    if (slot >= 0) mask |= 1 << slot;
+  }
+  return mask;
+}
+
+export function isCollapsed(state: GameState, level: LevelDefinition, point: Point): boolean {
+  const slot = fragileSlotAt(level, point);
+  return slot >= 0 && (getCollapsedMask(state, level) & (1 << slot)) !== 0;
+}
+
 /**
  * Two states with the same key behave identically from now on: the future only
- * depends on the last `delay` positions and on whether the exit door is open.
+ * depends on the last `delay` positions, on whether the exit door is open and
+ * on which fragile tiles have collapsed.
  */
 export function getStateKey(state: GameState, level: LevelDefinition): string {
   const recent = state.path
     .slice(-level.delay)
     .map(({ x, y }) => `${x},${y}`)
     .join(';');
-  return `${state.doorUnlockedAt === null ? 'locked' : 'open'}|${recent}`;
+  const door = state.doorUnlockedAt === null ? 'locked' : 'open';
+  return level.fragile.length === 0
+    ? `${door}|${recent}`
+    : `${door}|${getCollapsedMask(state, level)}|${recent}`;
 }
 
 export function pointsEqual(
@@ -80,6 +128,13 @@ export function getBlockReason(
   const tile = getTile(level, destination);
 
   if (!tile || tile === '#') return 'wall';
+  // A fragile tile closes in the very step the echo arrives on it.
+  if (
+    isCollapsed(state, level, destination) ||
+    (isFragileTile(level, destination) && pointsEqual(destination, getNextGhost(state, level)))
+  ) {
+    return 'collapsed';
+  }
   if (getInstantGate(level, tile) && !isInstantGateReady(state, level, tile)) {
     return 'echo-gate';
   }

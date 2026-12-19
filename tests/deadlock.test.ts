@@ -5,6 +5,8 @@ import { getTurn } from '../src/core/rules';
 import type { Direction, GameState } from '../src/core/types';
 import { level01 } from '../src/levels/level01';
 import { level02 } from '../src/levels/level02';
+import { level03 } from '../src/levels/level03';
+import { level04 } from '../src/levels/level04';
 import type { LevelDefinition } from '../src/levels/schema';
 
 function follow(
@@ -70,5 +72,52 @@ describe('死局检测', () => {
 
     expect(rewindTo(unlocked, 6)).toEqual(stepByStep);
     expect(rewindTo(unlocked, 0)).toEqual(createInitialState(level01));
+  });
+
+  it('第三关：在易碎岔路里走得太深，回头路被影子踩塌后就是死局', () => {
+    const entrance = follow([...level03.verifiedRoute.slice(0, 10), 'right', 'up'], level03);
+    const oneStepIn = follow(['right'], level03, entrance);
+    expect(isDeadEnd(oneStepIn, level03)).toBe(false);
+
+    const trapped = follow(['right', 'right', 'up'], level03, oneStepIn);
+    expect(getTurn(trapped)).toBe(16);
+    expect(isDeadEnd(trapped, level03)).toBe(true);
+    expect(findLatestLiveTurn(trapped, level03)).toBe(14);
+  });
+
+  it('第三关：通关路线上的每一步都不是死局', () => {
+    let state = createInitialState(level03);
+    for (const direction of level03.verifiedRoute) {
+      state = step(state, direction, level03).state;
+      expect(isDeadEnd(state, level03)).toBe(false);
+    }
+  });
+
+  it('第四关：先穿过 I 才想起出口门，就被关在了出口门外', () => {
+    const atB = follow(level04.verifiedRoute.slice(0, 21), level04);
+    expect(isDeadEnd(atB, level04)).toBe(false);
+
+    // Standing on the gate itself you may still turn back; one step further is too late.
+    const onGate = follow(['right', 'right', 'right'], level04, atB);
+    expect(isDeadEnd(onGate, level04)).toBe(false);
+
+    const pastI = follow(['up'], level04, onGate);
+    expect(getTurn(pastI)).toBe(25);
+    expect(pastI.doorUnlockedAt).toBeNull();
+    expect(isDeadEnd(pastI, level04)).toBe(true);
+    expect(findLatestLiveTurn(pastI, level04)).toBe(24);
+  });
+
+  it('第四关：把 B 旁边的易碎地板用来穿行，出口门就再也打不开了', () => {
+    const junction = follow(level04.verifiedRoute.slice(0, 17), level04);
+    const through: readonly Direction[] = ['right', 'right', 'up', 'up'];
+    const onB = follow(through, level04, junction);
+    expect(isDeadEnd(onB, level04)).toBe(false);
+
+    const wasted = follow(['left'], level04, onB);
+    expect(getTurn(wasted)).toBe(22);
+    expect(wasted.doorUnlockedAt).toBeNull();
+    expect(isDeadEnd(wasted, level04)).toBe(true);
+    expect(findLatestLiveTurn(wasted, level04)).toBe(21);
   });
 });

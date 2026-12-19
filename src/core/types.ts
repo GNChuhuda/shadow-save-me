@@ -15,6 +15,7 @@ export interface GameState {
 export type MoveEvent =
   | 'already-won'
   | 'wall-blocked'
+  | 'floor-blocked'
   | 'echo-gate-blocked'
   | 'exit-door-blocked'
   | 'moved'
@@ -33,4 +34,8 @@ export interface StepResult {
     readonly tile: string;
     readonly ghostSwitch: string;
   };
+  /** Fragile tiles that collapsed during this step because the echo stepped on them. */
+  readonly collapsed?: readonly Point[];
+  /** The echo gate's switch the player just stepped on. */
+  readonly switchTile?: string;
 }

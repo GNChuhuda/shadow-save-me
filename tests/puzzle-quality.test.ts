@@ -43,26 +43,59 @@ function reachableStates(level: LevelDefinition): GameState[] {
   return states;
 }
 
-/** Independent of the detector: search for any winning sequence within `limit` moves. */
-function canWin(state: GameState, level: LevelDefinition, limit: number): boolean {
-  const seen = new Set<string>();
-  let frontier: GameState[] = [state];
-  for (let depth = 0; depth < limit; depth += 1) {
-    const next: GameState[] = [];
-    for (const current of frontier) {
+/**
+ * Independent of the detector: the legal moves between the reachable states, turned into a lookup
+ * table so a plain breadth-first search can start from every state without calling the engine again.
+ */
+class MoveGraph {
+  private readonly index = new Map<string, number>();
+  /** For each state, the states one legal move leads to. Moves that win at once are not included. */
+  private readonly successors: number[][] = [];
+  /** For each state, whether some legal move wins on the spot. */
+  private readonly wins: boolean[] = [];
+
+  constructor(level: LevelDefinition, states: readonly GameState[]) {
+    states.forEach((state, position) => this.index.set(getStateKey(state, level), position));
+    for (const state of states) {
+      const next: number[] = [];
+      let wins = false;
       for (const direction of directions) {
-        const result = step(current, direction, level);
+        const result = step(state, direction, level);
         if (!result.moved) continue;
-        if (result.state.won) return true;
-        const key = getStateKey(result.state, level);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        next.push(result.state);
+        if (result.state.won) {
+          wins = true;
+          continue;
+        }
+        const target = this.index.get(getStateKey(result.state, level));
+        // Every successor of a reachable state is reachable too, so the index always has it.
+        if (target !== undefined) next.push(target);
       }
+      this.successors.push(next);
+      this.wins.push(wins);
     }
-    frontier = next;
   }
-  return false;
+
+  /** Whether some sequence of at most `limit` moves wins, starting from state number `start`. */
+  canWin(start: number, limit: number): boolean {
+    const seen = new Uint8Array(this.wins.length);
+    let frontier = [start];
+    seen[start] = 1;
+    // The frontier holds the states reached after `depth` moves; a winning move from there takes one more.
+    for (let depth = 0; depth < limit; depth += 1) {
+      const next: number[] = [];
+      for (const current of frontier) {
+        if (this.wins[current]) return true;
+        for (const target of this.successors[current]) {
+          if (seen[target]) continue;
+          seen[target] = 1;
+          next.push(target);
+        }
+      }
+      if (next.length === 0) return false;
+      frontier = next;
+    }
+    return false;
+  }
 }
 
 /** Share of random button-mashing runs that stumble into a win. */
@@ -93,10 +126,11 @@ describe('关卡质量门槛', () => {
       });
 
       it('死局检测与暴力搜索在每个可达局面上一致', () => {
+        const graph = new MoveGraph(level, states);
         const limit = solution!.turns + 20;
-        for (const state of states) {
-          expect(isDeadEnd(state, level)).toBe(!canWin(state, level, limit));
-        }
+        states.forEach((state, position) => {
+          expect(isDeadEnd(state, level)).toBe(!graph.canWin(position, limit));
+        });
       });
 
       it('不看画面乱按很难通关', () => {

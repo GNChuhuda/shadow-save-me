@@ -4,7 +4,9 @@ import {
   getNextGhost,
   getPlayer,
   getTurn,
+  isCollapsed,
   isExitDoorOpen,
+  isFragileTile,
   isInstantGateReady,
   pointsEqual,
 } from '../core/rules';
@@ -83,6 +85,11 @@ function createActor(kind: 'player' | 'ghost', both: boolean): HTMLElement {
   return actor;
 }
 
+/** A fragile tile the echo is about to step on in the very next move; it closes in that step. */
+function isAboutToCollapse(state: GameState, level: LevelDefinition, point: Point): boolean {
+  return isFragileTile(level, point) && pointsEqual(point, getNextGhost(state, level));
+}
+
 function createTile(
   cell: string,
   point: Point,
@@ -106,10 +113,16 @@ function createTile(
   const classes = ['tile'];
 
   if (cell === '#') classes.push('wall');
+  if (cell === '*') classes.push('fragile');
+  if (isCollapsed(state, level, point)) classes.push('collapsed');
+  else if (isAboutToCollapse(state, level, point)) classes.push('closing');
   if (ghostSwitches.has(cell)) {
     classes.push('switch-ghost', `switch-${cell.toLowerCase()}`);
   }
-  if (cell === persistentDoor?.playerSwitch) classes.push('switch-b');
+  if (cell === persistentDoor?.playerSwitch) {
+    classes.push(`switch-${cell.toLowerCase()}`);
+    if (cell === 'B') classes.push('switch-b');
+  }
   if (instantGate) {
     classes.push('echo-gate', `gate-${cell.toLowerCase()}`);
     if (instantGateReady) classes.push('ready');

@@ -4,6 +4,8 @@ import { isInstantGateReady } from '../src/core/rules';
 import type { Direction, GameState } from '../src/core/types';
 import { level01 } from '../src/levels/level01';
 import { level02 } from '../src/levels/level02';
+import { level03 } from '../src/levels/level03';
+import { level04 } from '../src/levels/level04';
 import type { LevelDefinition } from '../src/levels/schema';
 import { feedbackForEvent } from '../src/ui/feedback';
 
@@ -54,5 +56,39 @@ describe('反馈文字与辅助显示', () => {
     expect(alwaysVisible(level02)).not.toContain('两条');
     expect(alwaysVisible(level01)).not.toContain('绕路');
     expect(level02.hints[2]).toContain('↓ ↓ → → ↑');
+  });
+
+  it('影子踩塌地板会如实告知，不依赖辅助显示', () => {
+    const before = follow(level03.verifiedRoute.slice(0, 10), level03);
+    const collapse = step(before, 'down', level03);
+
+    expect(collapse.collapsed).toHaveLength(1);
+    for (const assist of [false, true]) {
+      const feedback = feedbackForEvent(collapse, collapse.state, level03, { assist });
+      expect(feedback.message).toContain('踩塌');
+      expect(feedback.message).toContain('已走 11 步');
+    }
+  });
+
+  it('被塌陷挡住时说明原因，并提示这一步没有计入回合', () => {
+    const beside = follow(
+      [...level03.verifiedRoute.slice(0, 11), 'up', 'left'],
+      level03,
+    );
+    const blocked = step(beside, 'up', level03);
+    const feedback = feedbackForEvent(blocked, beside, level03);
+
+    expect(feedback.message).toContain('踩塌');
+    expect(feedback.message).toContain('未计入回合');
+    expect(feedback.success).toBe(false);
+  });
+
+  it('出口门的提示文字跟随本关实际使用的开关', () => {
+    const junction = follow(level04.verifiedRoute.slice(0, 17), level04);
+    const onF = step(junction, 'right', level04);
+    const feedback = feedbackForEvent(onF, onF.state, level04);
+
+    expect(feedback.message).toContain('F');
+    expect(feedback.message).toContain('B');
   });
 });

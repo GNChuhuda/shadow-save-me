@@ -1,7 +1,7 @@
 import type { Direction, Point } from '../core/types';
 
 /** Look-and-feel of a level's scene. Each id must exist in `src/scene/themes.ts`. */
-export type ThemeId = 'dusk-corridor' | 'twin-belfry';
+export type ThemeId = 'dusk-corridor' | 'twin-belfry' | 'crumbling-halls' | 'sunken-maze';
 
 export interface InstantGateConfig {
   readonly tile: string;
@@ -11,7 +11,7 @@ export interface InstantGateConfig {
 }
 
 export interface GuideLegendItem {
-  readonly kind: 'player' | 'ghost' | 'a' | 'b' | 'c';
+  readonly kind: 'player' | 'ghost' | 'a' | 'b' | 'c' | 'f' | 'fragile';
   readonly label: string;
 }
 
@@ -64,6 +64,8 @@ export interface LevelDefinition extends LevelConfig {
     readonly exit: Point;
     readonly markers: Readonly<Record<string, Point>>;
   };
+  /** The `*` tiles: floor that collapses once the echo has stepped on it. */
+  readonly fragile: readonly Point[];
 }
 
 function findUniqueTile(map: readonly string[], tile: string): Point {
@@ -108,7 +110,7 @@ export function defineLevel(config: LevelConfig): LevelDefinition {
         ]
       : []),
   ]);
-  const allowedTiles = new Set(['#', '.', ...markerTiles]);
+  const allowedTiles = new Set(['#', '.', '*', ...markerTiles]);
   const unknownTile = config.map
     .flatMap((row) => [...row])
     .find((tile) => !allowedTiles.has(tile));
@@ -124,6 +126,13 @@ export function defineLevel(config: LevelConfig): LevelDefinition {
     [...markerTiles].map((tile) => [tile, findUniqueTile(config.map, tile)]),
   );
 
+  const fragile: Point[] = [];
+  config.map.forEach((row, y) => {
+    [...row].forEach((cell, x) => {
+      if (cell === '*') fragile.push({ x, y });
+    });
+  });
+
   return {
     ...config,
     map: [...config.map],
@@ -134,5 +143,6 @@ export function defineLevel(config: LevelConfig): LevelDefinition {
       exit: markers[config.mechanics.exit.tile],
       markers,
     },
+    fragile,
   };
 }

@@ -9,6 +9,7 @@ import type { Direction, GameState, StepResult } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { Actors } from './actors';
 import { buildBoard } from './board';
+import type { Board } from './board';
 import { Effects } from './effects';
 import { disposeObject } from './helpers';
 import { DOOR_COLOR, ECHO_COLOR, EXIT_COLOR, GATE_COLORS, Props } from './props';
@@ -20,6 +21,7 @@ import { Glide, Glide3 } from './tween';
 const BASE_AZIMUTH = 0.484;
 const BASE_ELEVATION = 0.92;
 const FIELD_OF_VIEW = 32;
+const DUST_COLOR = 0xd8c9a8;
 
 const backgrounds = new Map<string, THREE.CanvasTexture>();
 
@@ -79,6 +81,7 @@ export class SceneView {
   private container: HTMLElement | null = null;
   private level: LevelDefinition | null = null;
   private levelRoot: THREE.Group | null = null;
+  private board: Board | null = null;
   private actors: Actors | null = null;
   private props: Props | null = null;
   private effects: Effects | null = null;
@@ -155,7 +158,8 @@ export class SceneView {
     const root = new THREE.Group();
     this.levelRoot = root;
     this.scene.add(root);
-    root.add(buildBoard(level, theme).group);
+    this.board = buildBoard(level, theme);
+    root.add(this.board.group);
     this.props = new Props(level);
     root.add(this.props.group);
     this.effects = new Effects(this.lowQuality);
@@ -241,6 +245,7 @@ export class SceneView {
     this.state = state;
     this.assist = options.assist;
     this.actors?.sync(state, level, options.animate);
+    this.board?.sync(state, level, options.animate);
 
     if (state.won && !this.won) {
       // Win: the camera drifts towards the exit while it flares.
@@ -312,6 +317,13 @@ export class SceneView {
       default:
         break;
     }
+
+    // The echo has stepped on fragile floor: dust rises as the slab drops out of sight.
+    for (const tile of result.collapsed ?? []) {
+      this.effects.spark(tile, DUST_COLOR);
+      this.effects.ring(tile, DUST_COLOR);
+      this.shake = Math.max(this.shake, 0.35);
+    }
   }
 
   private readonly onPointerMove = (event: PointerEvent): void => {
@@ -333,7 +345,10 @@ export class SceneView {
     this.shake = Math.max(0, this.shake - dt * 3);
 
     this.actors?.update(dt, this.time);
-    if (this.state && this.level) this.props?.update(this.state, this.level, this.assist, this.time, dt);
+    if (this.state && this.level) {
+      this.props?.update(this.state, this.level, this.assist, this.time, dt);
+      this.board?.update(this.state, this.level, this.time, dt);
+    }
     this.effects?.update(dt, this.time);
 
     this.placeCamera();
@@ -393,6 +408,7 @@ export class SceneView {
       disposeObject(this.levelRoot);
     }
     this.levelRoot = null;
+    this.board = null;
     this.actors = null;
     this.props = null;
     this.effects = null;

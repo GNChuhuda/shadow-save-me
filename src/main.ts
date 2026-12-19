@@ -214,6 +214,8 @@ function mountLevel(level: LevelDefinition): Session {
       default:
         sound.play('step');
     }
+
+    if (result.collapsed) sound.play('collapse');
   };
 
   const undoMove = (): void => {

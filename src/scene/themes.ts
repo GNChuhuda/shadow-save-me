@@ -32,6 +32,8 @@ export interface LevelTheme {
   /** Glowing strips inlaid between two named tiles. */
   readonly inlays: readonly (readonly [string, string])[];
   readonly inlayColor: string;
+  /** Fragile floor: the cracked tile, the cracks drawn on it and the hole left after it collapses. */
+  readonly fragile: { readonly color: string; readonly crack: string; readonly hole: string };
 }
 
 export const THEMES: Readonly<Record<ThemeId, LevelTheme>> = {
@@ -50,6 +52,7 @@ export const THEMES: Readonly<Record<ThemeId, LevelTheme>> = {
     bloom: { strength: 0.42, radius: 0.5, threshold: 0.86 },
     inlays: [],
     inlayColor: '#ffffff',
+    fragile: { color: '#7a6f99', crack: '#0b1120', hole: '#05070f' },
   },
   // Level 2: twin bell towers under moonlight. Cold stone, falling light, two tracks that must line up.
   'twin-belfry': {
@@ -69,6 +72,41 @@ export const THEMES: Readonly<Record<ThemeId, LevelTheme>> = {
       ['G', 'H'],
     ],
     inlayColor: '#a8ecff',
+    fragile: { color: '#7f93a8', crack: '#08131b', hole: '#040a0f' },
+  },
+  // Level 3: moss-grown ruins where the floor gives way behind the echo. Soft green light, drifting spores.
+  'crumbling-halls': {
+    id: 'crumbling-halls',
+    title: '苔庭遗迹',
+    background: ['#274a3c', '#12261d', '#060d09'],
+    fog: '#12261d',
+    hemi: { sky: '#c4f0d2', ground: '#1b1a10', intensity: 0.95 },
+    sun: { color: '#ffe2b3', intensity: 2.5, offset: [6, 12, 5] },
+    floor: { color: '#46584a', variance: 0.04 },
+    wall: { color: '#56654e', border: [0.36, 0.56], inner: [0.24, 0.4] },
+    slab: '#0a130d',
+    particles: { kind: 'motes', color: '#d6ffb4', count: 240, speed: 0.06, size: 0.05 },
+    bloom: { strength: 0.42, radius: 0.5, threshold: 0.86 },
+    inlays: [],
+    inlayColor: '#d6ffb4',
+    fragile: { color: '#8f8465', crack: '#17150f', hole: '#050805' },
+  },
+  // Level 4: a maze sunk in violet dusk. Cold light from the left, falling motes, cracked pale flagstones.
+  'sunken-maze': {
+    id: 'sunken-maze',
+    title: '沉没迷宫',
+    background: ['#2b2452', '#120f2b', '#05040e'],
+    fog: '#120f2b',
+    hemi: { sky: '#b3aaff', ground: '#0b0a18', intensity: 0.85 },
+    sun: { color: '#d4c8ff', intensity: 2.1, offset: [-7, 13, 4] },
+    floor: { color: '#2e2b52', variance: 0.03 },
+    wall: { color: '#6c6890', border: [0.42, 0.66], inner: [0.3, 0.5] },
+    slab: '#07060f',
+    particles: { kind: 'falling', color: '#cbbcff', count: 240, speed: 0.22, size: 0.055 },
+    bloom: { strength: 0.5, radius: 0.6, threshold: 0.84 },
+    inlays: [],
+    inlayColor: '#cbbcff',
+    fragile: { color: '#8b84b8', crack: '#0a0816', hole: '#030208' },
   },
 };
 

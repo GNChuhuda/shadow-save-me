@@ -5,8 +5,13 @@ import type { LevelDefinition } from '../levels/schema';
 import { FLOOR_TOP, glowMaterial, makeLabel } from './helpers';
 
 // Colours follow the design document so every level reads the same way.
-export const SWITCH_COLORS: Readonly<Record<string, number>> = { A: 0x64e0cc, B: 0xff9eaa, C: 0x7eb8ff };
-export const GATE_COLORS: Readonly<Record<string, number>> = { G: 0xb48cff, H: 0x78aaf2 };
+export const SWITCH_COLORS: Readonly<Record<string, number>> = {
+  A: 0x64e0cc,
+  B: 0xff9eaa,
+  C: 0x7eb8ff,
+  F: 0xffe08a,
+};
+export const GATE_COLORS: Readonly<Record<string, number>> = { G: 0xb48cff, H: 0x78aaf2, I: 0xff86c8 };
 export const DOOR_COLOR = 0xffc46b;
 export const EXIT_COLOR = 0x6fffd0;
 export const ECHO_COLOR = 0xb7a1ff;
@@ -68,6 +73,13 @@ export class Props {
       const cell = level.map[y]?.[x];
       return cell !== undefined && cell !== '#';
     };
+    // A larger board is seen from further away, so its letters grow to stay readable.
+    const labelScale = Math.max(1, Math.max(level.width, level.height) / 11);
+    const letter = (text: string, color: number): THREE.Sprite => {
+      const label = makeLabel(text, cssColor(color));
+      label.scale.multiplyScalar(labelScale);
+      return label;
+    };
     const doorConfig = level.mechanics.persistentDoor;
 
     const switchKinds = new Map<string, boolean>();
@@ -83,6 +95,7 @@ export class Props {
           tileName,
           SWITCH_COLORS[tileName] ?? 0xffffff,
           playerSwitch,
+          labelScale,
         ),
       );
     }
@@ -92,7 +105,7 @@ export class Props {
       const color = GATE_COLORS[gate.tile] ?? 0xb48cff;
       const frame = this.buildFrame(color, walkable(tile.x - 1, tile.y) || walkable(tile.x + 1, tile.y));
       frame.group.position.set(tile.x, 0, tile.y);
-      const label = makeLabel(gate.tile, cssColor(color));
+      const label = letter(gate.tile, color);
       label.position.y = FLOOR_TOP + FRAME_HEIGHT + 0.5;
       frame.group.add(label);
       this.group.add(frame.group);
@@ -110,7 +123,7 @@ export class Props {
       const tile = level.positions.markers[doorConfig.tile];
       const frame = this.buildFrame(DOOR_COLOR, walkable(tile.x - 1, tile.y) || walkable(tile.x + 1, tile.y));
       frame.group.position.set(tile.x, 0, tile.y);
-      const label = makeLabel(doorConfig.tile, cssColor(DOOR_COLOR));
+      const label = letter(doorConfig.tile, DOOR_COLOR);
       label.position.y = FLOOR_TOP + FRAME_HEIGHT + 0.5;
       frame.group.add(label);
       this.group.add(frame.group);
@@ -141,7 +154,7 @@ export class Props {
     beam.position.y = FLOOR_TOP + 1.1;
     const light = new THREE.PointLight(EXIT_COLOR, 2, 4);
     light.position.y = FLOOR_TOP + 0.8;
-    const label = makeLabel('✦', cssColor(EXIT_COLOR));
+    const label = letter('✦', EXIT_COLOR);
     label.position.y = FLOOR_TOP + 2.1;
     exitGroup.add(ring, halo, beam, light, label);
     exitGroup.position.set(exitTile.x, 0, exitTile.y);
@@ -149,7 +162,7 @@ export class Props {
     this.exit = { halo, beam: beam.material as THREE.MeshBasicMaterial, light, celebrating: false };
   }
 
-  private buildPad(tile: Point, tileName: string, color: number, playerSwitch: boolean): Pad {
+  private buildPad(tile: Point, tileName: string, color: number, playerSwitch: boolean, labelScale: number): Pad {
     const group = new THREE.Group();
     const pad = new THREE.Mesh(
       new THREE.CylinderGeometry(0.34, 0.38, 0.07, 40),
@@ -162,6 +175,7 @@ export class Props {
     const light = new THREE.PointLight(color, 0.5, 2);
     light.position.y = FLOOR_TOP + 0.5;
     const label = makeLabel(tileName, cssColor(color));
+    label.scale.multiplyScalar(labelScale);
     label.position.y = FLOOR_TOP + 0.78;
     group.add(pad, ring, light, label);
     group.position.set(tile.x, 0, tile.y);

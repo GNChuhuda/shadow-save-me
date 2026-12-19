@@ -25,6 +25,7 @@ export function feedbackForEvent(
   const gate = result.gate
     ? getInstantGate(level, result.gate.tile)
     : undefined;
+  const door = level.mechanics.persistentDoor;
 
   switch (result.event) {
     case 'already-won':
@@ -41,10 +42,21 @@ export function feedbackForEvent(
           '⌛ 回声门拒绝通行：这一步结束时，影子没有站在对应开关上。',
         success: false,
       };
+    case 'floor-blocked':
+      return {
+        message: '这块地板已经被影子踩塌，不能再通行。此步未计入回合。',
+        success: false,
+      };
     case 'exit-door-blocked':
-      return { message: '出口门还锁着：只有影子在 A、你站在 B 的同一回合，它才会永久开启。', success: false };
+      return {
+        message: `出口门还锁着：只有影子在 ${door?.ghostSwitch ?? 'A'}、你站在 ${door?.playerSwitch ?? 'B'} 的同一回合，它才会永久开启。`,
+        success: false,
+      };
     case 'door-unlocked':
-      return { message: '✦ 双线同步成功！影子在 A，你在 B，出口门 D 已永久解锁！', success: true };
+      return {
+        message: `✦ 双线同步成功！影子在 ${door?.ghostSwitch ?? 'A'}，你在 ${door?.playerSwitch ?? 'B'}，出口门 ${door?.tile ?? 'D'} 已永久解锁！`,
+        success: true,
+      };
     case 'won':
       return {
         message: `通关！共走了 ${getTurn(state)} 步。你完成了“${level.title}”的时间同步。`,
@@ -61,11 +73,24 @@ export function feedbackForEvent(
         success: false,
       };
     case 'standing-on-a':
-      return { message: `你站到了 A。影子要 ${level.delay} 步后才会跟到这里，留意它下一步会出现在哪。`, success: false };
+      return {
+        message: `你站到了 ${result.switchTile ?? 'A'}。影子要 ${level.delay} 步后才会跟到这里，留意它下一步会出现在哪。`,
+        success: false,
+      };
     case 'standing-on-b-without-ghost':
-      return { message: '你在 B，但影子没在 A。需要让两个位置在同一回合满足条件。', success: false };
+      return {
+        message: `你在 ${door?.playerSwitch ?? 'B'}，但影子没在 ${door?.ghostSwitch ?? 'A'}。需要让两个位置在同一回合满足条件。`,
+        success: false,
+      };
     case 'moved': {
       const turn = getTurn(state);
+      // A collapse changes the map for good, so it is always reported, assist or not.
+      if (result.collapsed) {
+        return {
+          message: `已走 ${turn} 步。影子踩塌了一块易碎地板，那里不能再通行了。`,
+          success: false,
+        };
+      }
       if (!options.assist) {
         return { message: `已走 ${turn} 步。`, success: false };
       }
