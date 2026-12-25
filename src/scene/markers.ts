@@ -1,0 +1,120 @@
+import { Vector3, type Camera } from 'three';
+import { getGhost, getPlayer } from '../core/rules';
+import type { GameState, Point } from '../core/types';
+import type { LevelDefinition } from '../levels/schema';
+import { getMechanisms, mechanismMark } from '../ui/mechanisms';
+import { FLOOR_TOP } from './helpers';
+
+interface Label {
+  node: HTMLElement;
+  line: HTMLElement;
+  anchor: Vector3;
+  pad: boolean;
+  x: number;
+  y: number;
+  width: number;
+}
+
+/** Project sharp, fixed-size text after bloom. A leader keeps each label tied to its tile. */
+export class BoardLabels {
+  private readonly root = document.createElement('div');
+  private readonly labels: Label[] = [];
+  private readonly point = new Vector3();
+  private actors: Point[] = [];
+
+  constructor(level: LevelDefinition, container: HTMLElement) {
+    this.root.className = 'board-labels';
+    this.root.setAttribute('aria-hidden', 'true');
+    const { gates, pads, door } = getMechanisms(level);
+    // Place gates first so adjacent pads can move away from their frames.
+    const names = [...gates.keys(), ...(door ? [door.tile] : []), ...pads.keys()];
+    for (const tile of names) {
+      const { x, y } = level.positions.markers[tile];
+      const pad = pads.has(tile);
+      const node = document.createElement('div');
+      node.className = 'board-label';
+      node.innerHTML = mechanismMark(level, tile);
+      const line = document.createElement('i');
+      line.style.backgroundColor = (pads.get(tile) ?? gates.get(tile) ?? door)!.color;
+      node.prepend(line);
+      this.root.append(node);
+      this.labels.push({
+        node, line, pad, anchor: new Vector3(x, FLOOR_TOP + (pad ? 0.1 : 1.3), y),
+        x: 0, y: 0, width: 0,
+      });
+    }
+    container.append(this.root);
+  }
+
+  sync(state: GameState, level: LevelDefinition): void {
+    const ghost = getGhost(state, level);
+    this.actors = ghost ? [getPlayer(state), ghost] : [getPlayer(state)];
+  }
+
+  update(camera: Camera, width: number, height: number, won: boolean): void {
+    if (this.root.hidden !== won) this.root.hidden = won;
+    if (won) return;
+    const small = Math.min(width, height) < 480;
+    this.root.classList.toggle('compact', small);
+    const halfHeight = small ? 10 : 12;
+    const focalLength = height * camera.projectionMatrix.elements[5] / 2;
+
+    for (const label of this.labels) {
+      const p = this.point.copy(label.anchor).project(camera);
+      const x = (p.x + 1) * width / 2;
+      const y = (1 - p.y) * height / 2;
+      p.copy(label.anchor);
+      p.y = FLOOR_TOP + 1.55;
+      p.project(camera);
+      label.width = label.pad ? (small ? 32 : 41) : (small ? 19 : 24);
+      label.x = x;
+      label.y = (1 - p.y) * height / 2 - halfHeight;
+
+      // Move neighbouring labels apart horizontally first. The resulting position
+      // determines whether a label would cover an actor's head on a narrow board.
+      for (const other of this.labels) {
+        if (label === other) break;
+        const dx = label.x - other.x;
+        const dy = label.y - other.y;
+        const gap = (label.width + other.width) / 2 + 4;
+        if (Math.abs(dy) < halfHeight * 2 + 4 && Math.abs(dx) < gap && Math.abs(dx) > Math.abs(dy)) {
+          label.x = other.x + Math.sign(dx) * gap;
+        }
+      }
+
+      let occupied = false;
+      for (const actor of this.actors) {
+        if (actor.x === label.anchor.x && actor.y === label.anchor.z) occupied = true;
+        p.set(actor.x, FLOOR_TOP + 0.6, actor.y);
+        const size = focalLength / camera.position.distanceTo(p);
+        p.project(camera);
+        const dx = (p.x + 1) * width / 2 - label.x;
+        const head = (1 - p.y) * height / 2 - size * 0.58;
+        if (Math.abs(dx) < label.width / 2 + size * 0.44 &&
+            label.y + halfHeight > head && label.y - halfHeight < head + size) {
+          label.y = head - halfHeight - 2;
+        }
+      }
+
+      // The only remaining adjustment is upwards, away from the floor.
+      for (const other of this.labels) {
+        if (label === other) break;
+        const gap = 2 * halfHeight + 4;
+        if (Math.abs(label.x - other.x) < (label.width + other.width) / 2 + 3 &&
+            Math.abs(label.y - other.y) < gap) {
+          label.y = other.y - gap;
+        }
+      }
+      label.y = Math.max(halfHeight + 3, label.y);
+      const dx = x - label.x;
+      const dy = y - label.y;
+      label.node.style.transform = `translate(${Math.round(label.x)}px, ${Math.round(label.y)}px)`;
+      if (label.line.hidden !== occupied) label.line.hidden = occupied;
+      label.line.style.transform = `rotate(${Math.atan2(-dx, dy)}rad) scaleY(${Math.hypot(dx, dy)})`;
+    }
+  }
+
+  remove(): void {
+    this.root.remove();
+  }
+}

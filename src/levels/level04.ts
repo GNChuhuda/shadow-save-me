@@ -4,8 +4,8 @@ export const level04 = defineLevel({
   id: 'level04',
   number: 4,
   title: '二次回响',
-  tagline: '出口门要的不是你一个人到位，而是两段脚步的再次重合。',
-  description: '迷宫更深，岔路更多。出口门 D 在等待你和影子再一次同时站上两个机关。',
+  tagline: '你和影子各踩一个开关，同时开门。',
+  description: '影子踩 B、你踩 F，同时到位就能打开 D。',
   map: [
     '###############',
     '#S#.#####...#E#',
@@ -22,28 +22,17 @@ export const level04 = defineLevel({
   delay: 3,
   theme: 'sunken-maze',
   assistByDefault: false,
-  initialFeedback:
-    '这一关的出口门 D 有两个条件：同一回合里影子站在 B，而你站在 F。B 旁边的易碎地板只能用一次，先想好拿它做什么。',
+  initialFeedback: '影子踩 B、你踩 F，同时开 D。',
   victoryText: '你让影子两次来到 B：第一次为你们打开了出口门，第二次送你穿过最后一道回声门。',
   guide: {
     steps: [
-      '出口门 <b class="door-text">D</b> 会永久打开，条件是<b>同一回合</b>里影子站在 <b class="b-text">B</b>，而你站在 <b class="f-text">F</b>。',
-      '回声门 <b class="i-text">I</b> 同样认 <b class="b-text">B</b>：进入 I 时，影子必须站在 B。也就是说，这一关你需要影子两次站上 B。',
-      '易碎地板被影子踩过就会消失。先穿过 I 再去打开 D，就会被关在 I 的另一侧。',
+      '影子踩 <b class="b-text">B</b>、你踩 <b class="f-text">F</b>，<b>同时到位</b>就能永久打开 <b class="door-text">D</b>。',
+      '<b class="b-text">B</b> 也控制 <b class="i-text">I</b>。你进 I 的那一步，影子也要踩在 B 上。',
+      '影子踩上裂纹时，地板就会塌陷。',
     ],
-    legend: [
-      { kind: 'player', label: '当前的你' },
-      { kind: 'ghost', label: '过去的你' },
-      { kind: 'a', label: 'G 对应开关 A' },
-      { kind: 'c', label: 'H 对应开关 C' },
-      { kind: 'b', label: 'B：I 的开关，也是 D 的影子开关' },
-      { kind: 'f', label: 'F：D 的玩家开关' },
-      { kind: 'fragile', label: '易碎地板' },
-    ],
-    detailTitle: '顺序很重要',
-    detail:
-      '从 B 到 F 必须正好走三步，影子才会在你站上 F 的那一回合到达 B。B 旁边的易碎地板只能通行一次，用掉之后，B 只能从另一侧再进入。如果先穿过了 I 才想起 D，死局提示会帮你回到还来得及的那一步。',
-    goal: '小目标：求解器验证最短通关路线为 36 步。',
+    detailTitle: '怎样同时到位？',
+    detail: '你踩过 B 后，再走正好三步到 F。此时影子刚好到 B。',
+    goal: '最短 36 步',
   },
   mechanics: {
     allowWait: false,
@@ -51,23 +40,20 @@ export const level04 = defineLevel({
       {
         tile: 'G',
         ghostSwitch: 'A',
-        blockedMessage:
-          '⌛ G 门拒绝通行：这一步结束时，影子必须恰好位于 A。此步未计入回合。',
-        passedMessage: '✦ 已穿过 G！前面有多条岔路，留意带裂纹的易碎地板。',
+        blockedMessage: '进 G 时，影子要踩在 A 上。这步不计数。',
+        passedMessage: '已过 G。影子会踩塌带裂纹的地板。',
       },
       {
         tile: 'H',
         ghostSwitch: 'C',
-        blockedMessage:
-          '⌛ H 门拒绝通行：这一步结束时，影子必须恰好位于 C。此步未计入回合。',
-        passedMessage: '✦ 已穿过 H！再往前就是开关 B 和出口门 D 的所在。',
+        blockedMessage: '进 H 时，影子要踩在 C 上。这步不计数。',
+        passedMessage: '已过 H。影子踩 B、你踩 F，同时开 D。',
       },
       {
         tile: 'I',
         ghostSwitch: 'B',
-        blockedMessage:
-          '⌛ I 门拒绝通行：这一步结束时，影子必须恰好位于 B。此步未计入回合。',
-        passedMessage: '✦ 已穿过 I！出口门 D 就在上方，前提是它已经打开。',
+        blockedMessage: '进 I 时，影子要踩在 B 上。这步不计数。',
+        passedMessage: '已过 I，出口门 D 在上方。',
       },
     ],
     persistentDoor: {

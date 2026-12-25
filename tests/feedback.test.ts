@@ -40,6 +40,13 @@ describe('反馈文字与辅助显示', () => {
     expect(feedback.message).toContain('对齐');
   });
 
+  it('重回 A 时，辅助优先提示眼前的 G 通行机会', () => {
+    const before = follow(level01.verifiedRoute.slice(0, 4), level01);
+    const onA = step(before, 'down', level01);
+    expect(feedbackForEvent(onA, onA.state, level01, { assist: true }).message).toContain('下一步影子踩 A，可进 G');
+    expect(feedbackForEvent(onA, onA.state, level01, { assist: false }).message).not.toContain('下一步');
+  });
+
   it('关卡里常驻显示的文字不直接点破解法，答案留给提示系统', () => {
     const alwaysVisible = (level: LevelDefinition): string =>
       [
@@ -90,5 +97,21 @@ describe('反馈文字与辅助显示', () => {
 
     expect(feedback.message).toContain('F');
     expect(feedback.message).toContain('B');
+  });
+
+  it('第四关提示区分两人的位置，并说明共同开启 D', () => {
+    expect(level04.initialFeedback).toMatch(/影子踩 B.*你踩 F.*同时.*D/);
+    const beforeB = follow(level04.verifiedRoute.slice(0, 20), level04);
+    const onB = step(beforeB, 'right', level04);
+    const feedback = feedbackForEvent(onB, onB.state, level04);
+    expect(feedback.message).toMatch(/影子踩 B.*进 I.*同时踩 F 开 D/);
+  });
+
+  it('第四关永久开门后再踩 F，不再提示影子缺席', () => {
+    const afterUnlock = follow(level04.verifiedRoute.slice(0, 25), level04);
+    const backToF = step(afterUnlock, 'right', level04);
+    const feedback = feedbackForEvent(backToF, backToF.state, level04);
+    expect(feedback.message).toContain('D 已永久开启');
+    expect(feedback.success).toBe(true);
   });
 });

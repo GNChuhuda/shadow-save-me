@@ -1,4 +1,11 @@
-import { getInstantGate, getTurn, isInstantGateReady } from '../core/rules';
+import {
+  getInstantGate,
+  getPlayer,
+  getTile,
+  getTurn,
+  isExitDoorOpen,
+  isInstantGateReady,
+} from '../core/rules';
 import type { GameState, StepResult } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 
@@ -30,36 +37,40 @@ export function feedbackForEvent(
   switch (result.event) {
     case 'already-won':
       return {
-        message: `第 ${level.number} 关已经完成。可以再玩一次，或返回关卡选择。`,
+        message: `第 ${level.number} 关已完成。`,
         success: true,
       };
     case 'wall-blocked':
-      return { message: '前面是墙壁。换一条路线，想想怎样用空间绕路来调整影子的时间。', success: false };
+      return { message: '前面是墙，这步不计数。', success: false };
     case 'echo-gate-blocked':
       return {
         message:
           gate?.blockedMessage ??
-          '⌛ 回声门拒绝通行：这一步结束时，影子没有站在对应开关上。',
+          '进门时，影子要踩在对应开关上。',
         success: false,
       };
     case 'floor-blocked':
       return {
-        message: '这块地板已经被影子踩塌，不能再通行。此步未计入回合。',
+        message: '影子踩塌了这块地板。此步未计入回合。',
         success: false,
       };
     case 'exit-door-blocked':
       return {
-        message: `出口门还锁着：只有影子在 ${door?.ghostSwitch ?? 'A'}、你站在 ${door?.playerSwitch ?? 'B'} 的同一回合，它才会永久开启。`,
+        message: door
+          ? `影子踩 ${door.ghostSwitch}、你踩 ${door.playerSwitch}，同时开 ${door.tile}。`
+          : '出口门还锁着。',
         success: false,
       };
     case 'door-unlocked':
       return {
-        message: `✦ 双线同步成功！影子在 ${door?.ghostSwitch ?? 'A'}，你在 ${door?.playerSwitch ?? 'B'}，出口门 ${door?.tile ?? 'D'} 已永久解锁！`,
+        message: door
+          ? `影子踩 ${door.ghostSwitch}、你踩 ${door.playerSwitch}，${door.tile} 已永久开启！`
+          : '出口门已永久开启！',
         success: true,
       };
     case 'won':
       return {
-        message: `通关！共走了 ${getTurn(state)} 步。你完成了“${level.title}”的时间同步。`,
+        message: `通关！共走了 ${getTurn(state)} 步。`,
         success: true,
       };
     case 'echo-gate-passed':
@@ -68,18 +79,33 @@ export function feedbackForEvent(
         success: true,
       };
     case 'ghost-appeared':
+    case 'standing-on-a': {
+      // The echo often appears on the same turn the player first reaches a switch.
+      const tile = result.switchTile ?? getTile(level, getPlayer(state));
+      const target = level.mechanics.instantGates.find((gate) => gate.ghostSwitch === tile);
+      if (!target) return { message: '影子出现了！光圈标出它的下一步。', success: false };
+      if (options.assist && isInstantGateReady(state, level, target.tile)) {
+        return { message: `下一步影子踩 ${tile}，可进 ${target.tile}。`, success: true };
+      }
+      if (door && tile === door.ghostSwitch && !isExitDoorOpen(state)) {
+        return {
+          message: `${level.delay} 步后影子踩 ${tile}，你可进 ${target.tile}，或同时踩 ${door.playerSwitch} 开 ${door.tile}。`,
+          success: false,
+        };
+      }
       return {
-        message: `影子出现了！标记圈是影子下一步的位置。它每一拍都在复现你 ${level.delay} 步前的站位。`,
+        message: `${level.delay} 步后影子踩 ${tile}，那一步可进 ${target.tile}。`,
         success: false,
       };
-    case 'standing-on-a':
-      return {
-        message: `你站到了 ${result.switchTile ?? 'A'}。影子要 ${level.delay} 步后才会跟到这里，留意它下一步会出现在哪。`,
-        success: false,
-      };
+    }
     case 'standing-on-b-without-ghost':
+      if (door && isExitDoorOpen(state)) {
+        return { message: `${door.tile} 已永久开启。`, success: true };
+      }
       return {
-        message: `你在 ${door?.playerSwitch ?? 'B'}，但影子没在 ${door?.ghostSwitch ?? 'A'}。需要让两个位置在同一回合满足条件。`,
+        message: door
+          ? `你已踩到 ${door.playerSwitch}。影子要同时踩 ${door.ghostSwitch} 才能开 ${door.tile}。`
+          : '还需要影子同时踩住另一个开关。',
         success: false,
       };
     case 'moved': {
@@ -87,7 +113,7 @@ export function feedbackForEvent(
       // A collapse changes the map for good, so it is always reported, assist or not.
       if (result.collapsed) {
         return {
-          message: `已走 ${turn} 步。影子踩塌了一块易碎地板，那里不能再通行了。`,
+          message: `已走 ${turn} 步。影子踩塌了一块地板。`,
           success: false,
         };
       }
@@ -100,7 +126,7 @@ export function feedbackForEvent(
       return {
         message:
           readyGates.length > 0
-            ? `第 ${turn} 步：${readyGates.map((candidate) => candidate.tile).join('、')} 门的下一步条件已经对齐。`
+            ? `${readyGates.map((candidate) => candidate.tile).join('、')} 门将在下一步对齐。`
             : `已走 ${turn} 步。`,
         success: false,
       };

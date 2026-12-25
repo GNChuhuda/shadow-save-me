@@ -4,7 +4,7 @@ export const level03 = defineLevel({
   id: 'level03',
   number: 3,
   title: '易碎的来路',
-  tagline: '影子走过的地方会塌陷，走过的路不一定还在。',
+  tagline: '影子踏上裂纹，身后的路就会塌陷。',
   description: '三道回声门分散在岔路之间，带裂纹的地板一旦被影子踩过就永远消失。',
   map: [
     '#############',
@@ -20,27 +20,17 @@ export const level03 = defineLevel({
   delay: 3,
   theme: 'crumbling-halls',
   assistByDefault: false,
-  initialFeedback:
-    '本关有三道回声门。带裂纹的格子是易碎地板：影子踩上去时它会塌陷，之后不能再走。',
+  initialFeedback: '小心裂纹！你走过三步后，影子会踩塌那块地板。',
   victoryText: '你让影子在身后踩塌了来路，也赶在它到来之前从 B 抽身而退。',
   guide: {
     steps: [
-      '易碎地板（带裂纹的格子）被你踩上时不会有事；<b>三步后影子踩上去</b>，它就会塌陷，之后谁也不能再走。',
-      '三道回声门各认一个开关：进入 <b class="echo-text">G</b> 时影子要在 <b class="a-text">A</b>，进入 <b class="h-text">H</b> 时影子要在 <b class="c-text">C</b>，进入 <b class="i-text">I</b> 时影子要在 <b class="b-text">B</b>。',
-      '在影子到达某块易碎地板之前，你还有两回合的余地可以原路折返。走进岔路前，先想好怎么回来。',
+      '你进门的那一步，影子要踩在<b>同色开关</b>上。',
+      '你可以踩过裂纹。<b>三步后</b>影子踩上去，地板就会塌陷。',
+      '要原路折返，得在影子到达前的<b>两步内</b>返回。',
     ],
-    legend: [
-      { kind: 'player', label: '当前的你' },
-      { kind: 'ghost', label: '过去的你' },
-      { kind: 'a', label: 'G 对应开关 A' },
-      { kind: 'c', label: 'H 对应开关 C' },
-      { kind: 'b', label: 'I 对应开关 B' },
-      { kind: 'fragile', label: '易碎地板' },
-    ],
-    detailTitle: '塌陷的时机',
-    detail:
-      '影子踩上易碎地板的那一回合起，这块地板就不能再进入。所以经过一块易碎地板后，你最多只有两步的余地可以原路返回；再久一些，回去的路就没了。走不通时可以撤销，或者使用死局提示里的回溯按钮。',
-    goal: '小目标：求解器验证最短通关路线为 24 步。',
+    detailTitle: '来路塌了怎么办？',
+    detail: '撤销能恢复地板。遇到死局，可以直接回溯到还能通关的那一步。',
+    goal: '最短 24 步',
   },
   mechanics: {
     allowWait: false,
@@ -48,25 +38,20 @@ export const level03 = defineLevel({
       {
         tile: 'G',
         ghostSwitch: 'A',
-        blockedMessage:
-          '⌛ G 门拒绝通行：这一步结束时，影子必须恰好位于 A。此步未计入回合。',
-        passedMessage:
-          '✦ 已穿过 G！前面带裂纹的地板是易碎地板，先走上去看看会发生什么。',
+        blockedMessage: '进 G 时，影子要踩在 A 上。这步不计数。',
+        passedMessage: '已过 G。影子会踩塌带裂纹的地板。',
       },
       {
         tile: 'H',
         ghostSwitch: 'C',
-        blockedMessage:
-          '⌛ H 门拒绝通行：这一步结束时，影子必须恰好位于 C。此步未计入回合。',
-        passedMessage:
-          '✦ 已穿过 H！通往 C 的那块易碎地板马上会塌掉，来路已经回不去了。',
+        blockedMessage: '进 H 时，影子要踩在 C 上。这步不计数。',
+        passedMessage: '已过 H。进 I 时，影子要踩在 B 上。',
       },
       {
         tile: 'I',
         ghostSwitch: 'B',
-        blockedMessage:
-          '⌛ I 门拒绝通行：这一步结束时，影子必须恰好位于 B。此步未计入回合。',
-        passedMessage: '✦ 已穿过 I！出口就在左边。',
+        blockedMessage: '进 I 时，影子要踩在 B 上。这步不计数。',
+        passedMessage: '已过 I，出口在左边。',
       },
     ],
     exit: {

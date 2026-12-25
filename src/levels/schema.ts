@@ -10,14 +10,8 @@ export interface InstantGateConfig {
   readonly passedMessage: string;
 }
 
-export interface GuideLegendItem {
-  readonly kind: 'player' | 'ghost' | 'a' | 'b' | 'c' | 'f' | 'fragile';
-  readonly label: string;
-}
-
 export interface LevelGuide {
   readonly steps: readonly string[];
-  readonly legend: readonly GuideLegendItem[];
   readonly detailTitle: string;
   readonly detail: string;
   readonly goal: string;

@@ -1,23 +1,20 @@
 import {
   getGhost,
-  getInstantGate,
   getNextGhost,
   getPlayer,
   getTurn,
   isCollapsed,
-  isExitDoorOpen,
   isFragileTile,
-  isInstantGateReady,
   pointsEqual,
 } from '../core/rules';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
+import { getMechanisms, getMechanismState, mechanismMark } from './mechanisms';
 
 export interface GameElements {
   readonly board: HTMLElement;
   readonly turn: HTMLElement;
-  readonly instantGateLabels: ReadonlyMap<string, HTMLElement>;
-  readonly persistentDoorLabel: HTMLElement | null;
+  readonly key: HTMLElement;
   readonly undoButton: HTMLButtonElement;
   readonly assistButton: HTMLButtonElement;
   readonly soundButton: HTMLButtonElement;
@@ -49,17 +46,10 @@ function required<T extends Element>(root: ParentNode, selector: string): T {
 }
 
 export function collectGameElements(root: ParentNode): GameElements {
-  const instantGateLabels = new Map<string, HTMLElement>();
-  root.querySelectorAll<HTMLElement>('[data-gate-status]').forEach((element) => {
-    const tile = element.dataset.gateStatus;
-    if (tile) instantGateLabels.set(tile, element);
-  });
-
   return {
     board: required(root, '#board'),
     turn: required(root, '#turn'),
-    instantGateLabels,
-    persistentDoorLabel: root.querySelector('[data-door-status]'),
+    key: required(root, '.mechanism-key'),
     undoButton: required(root, '#undo'),
     assistButton: required(root, '#assist'),
     soundButton: required(root, '#sound'),
@@ -95,20 +85,14 @@ function createTile(
   point: Point,
   state: GameState,
   level: LevelDefinition,
-  assist: boolean,
+  status: ReturnType<typeof getMechanismState>,
 ): HTMLElement {
   const player = getPlayer(state);
   const ghost = getGhost(state, level);
   const preview = getNextGhost(state, level);
-  const instantGate = getInstantGate(level, cell);
-  const instantGateReady = Boolean(
-    assist && instantGate && isInstantGateReady(state, level, instantGate.tile),
-  );
-  const doorOpen = isExitDoorOpen(state);
-  const ghostSwitches = new Set(
-    level.mechanics.instantGates.map((gate) => gate.ghostSwitch),
-  );
-  const persistentDoor = level.mechanics.persistentDoor;
+  const { pads, gates, door } = getMechanisms(level);
+  const pad = pads.get(cell);
+  const gate = gates.get(cell) ?? (cell === door?.tile ? door : undefined);
   const tile = document.createElement('div');
   const classes = ['tile'];
 
@@ -116,51 +100,22 @@ function createTile(
   if (cell === '*') classes.push('fragile');
   if (isCollapsed(state, level, point)) classes.push('collapsed');
   else if (isAboutToCollapse(state, level, point)) classes.push('closing');
-  if (ghostSwitches.has(cell)) {
-    classes.push('switch-ghost', `switch-${cell.toLowerCase()}`);
-  }
-  if (cell === persistentDoor?.playerSwitch) {
-    classes.push(`switch-${cell.toLowerCase()}`);
-    if (cell === 'B') classes.push('switch-b');
-  }
-  if (instantGate) {
-    classes.push('echo-gate', `gate-${cell.toLowerCase()}`);
-    if (instantGateReady) classes.push('ready');
-  }
-  if (cell === persistentDoor?.tile) {
-    classes.push('door');
-    if (doorOpen) classes.push('opened');
+  if (pad || gate) {
+    classes.push(pad ? 'switch' : 'gate');
+    tile.style.setProperty('--ink', (pad ?? gate)!.color);
+    tile.innerHTML = mechanismMark(level, cell);
+    if (status.pressed.has(cell)) classes.push('pressed');
+    if (status.ready.has(cell) || (cell === door?.tile && status.unlocked)) classes.push('ready');
   }
   if (cell === level.mechanics.exit.tile) classes.push('exit');
   tile.className = classes.join(' ');
   tile.dataset.symbol = cell;
   tile.setAttribute('role', 'gridcell');
 
-  if (ghostSwitches.has(cell) || cell === persistentDoor?.playerSwitch) {
-    const label = document.createElement('span');
-    label.className = 'tile-label';
-    label.textContent = cell;
-    tile.append(label);
-  }
-
-  if (
-    instantGate ||
-    cell === persistentDoor?.tile ||
-    cell === level.mechanics.exit.tile
-  ) {
+  if (cell === level.mechanics.exit.tile) {
     const symbol = document.createElement('span');
     symbol.className = 'symbol';
-    symbol.textContent = instantGate
-      ? instantGateReady
-        ? '◈'
-        : assist
-          ? '⌛'
-          : '◇'
-      : cell === persistentDoor?.tile
-        ? doorOpen
-          ? '◈'
-          : '▥'
-        : '✦';
+    symbol.textContent = '✦';
     tile.append(symbol);
   }
 
@@ -185,29 +140,33 @@ export function renderGame(
   options: RenderOptions,
 ): void {
   const turn = getTurn(state);
-  const doorOpen = isExitDoorOpen(state);
+  const status = getMechanismState(level, state, options.assist);
 
   elements.turn.textContent = String(turn);
-  level.mechanics.instantGates.forEach((gate) => {
-    const label = elements.instantGateLabels.get(gate.tile);
-    if (!label) return;
-    label.hidden = !options.assist;
-    const ready = Boolean(options.assist) && isInstantGateReady(state, level, gate.tile);
-    label.textContent =
-      level.mechanics.instantGates.length === 1
-        ? ready
-          ? '✦ 下一步可穿过回声门'
-          : '⌛ 回声门等待影子'
-        : ready
-          ? `✦ ${gate.tile} 门下一步就绪`
-          : `⌛ ${gate.tile} 门等待 ${gate.ghostSwitch}`;
-    label.className = `pill${ready ? ' open' : ''}`;
+  const door = level.mechanics.persistentDoor;
+  for (const root of [elements.key, elements.scene]) {
+    root.querySelectorAll<HTMLElement>('[data-pad]').forEach((mark) => {
+      const pressed = status.pressed.has(mark.dataset.pad!);
+      mark.classList.toggle('pressed', pressed);
+      mark.setAttribute('aria-label', `${mark.textContent?.trim()} ${pressed ? '已到位' : '未到位'}`);
+    });
+    root.querySelectorAll<HTMLElement>('[data-gate]').forEach((mark) => {
+      const tile = mark.dataset.gate!;
+      mark.classList.toggle('ready', status.ready.has(tile));
+      mark.classList.toggle('unlocked', tile === door?.tile && status.unlocked);
+    });
+  }
+  elements.key.querySelectorAll<HTMLElement>('[data-pair]').forEach((pair) => {
+    const ready = status.ready.has(pair.dataset.pair!);
+    pair.classList.toggle('ready', ready);
+    pair.title = ready ? '下一步对齐' : '';
   });
-  if (elements.persistentDoorLabel) {
-    elements.persistentDoorLabel.textContent = doorOpen
-      ? '✓ 出口门已解锁'
-      : '🔒 出口门未开启';
-    elements.persistentDoorLabel.className = `pill${doorOpen ? ' open' : ''}`;
+  if (door) {
+    const duo = required<HTMLElement>(elements.key, '.duo');
+    duo.classList.toggle('unlocked', status.unlocked);
+    const label = required<HTMLElement>(duo, '.door-state');
+    const text = status.unlocked ? '已开' : '未开';
+    if (label.textContent !== text) label.textContent = text;
   }
   elements.undoButton.disabled = turn === 0 || state.won;
   elements.assistButton.textContent = options.assist ? '辅助显示：开' : '辅助显示：关';
@@ -215,13 +174,15 @@ export function renderGame(
 
   if (options.board) {
     elements.board.style.gridTemplateColumns = `repeat(${level.width}, minmax(0, 1fr))`;
+    elements.board.style.gridTemplateRows = `repeat(${level.height}, minmax(0, 1fr))`;
     elements.board.style.aspectRatio = `${level.width} / ${level.height}`;
+    elements.board.style.setProperty('--ratio', String(level.width / level.height));
     elements.board.setAttribute('aria-label', `${level.width}列${level.height}行迷宫棋盘`);
     elements.board.replaceChildren();
 
     level.map.forEach((row, y) => {
       [...row].forEach((cell, x) => {
-        elements.board.append(createTile(cell, { x, y }, state, level, options.assist));
+        elements.board.append(createTile(cell, { x, y }, state, level, status));
       });
     });
   }
@@ -244,8 +205,7 @@ export function showDeadEnd(elements: GameElements, liveTurn: number | null): vo
   elements.deadlock.classList.toggle('show', liveTurn !== null);
   if (liveTurn === null) return;
 
-  elements.deadlockText.textContent =
-    '⌛ 时间线已断裂：从这里继续下去已无法通关，但还来得及回头。';
+  elements.deadlockText.textContent = '前方已无解，可以回溯。';
   elements.rewindButton.textContent = `↶ 回溯到第 ${liveTurn} 步`;
   elements.rewindButton.dataset.turn = String(liveTurn);
 }

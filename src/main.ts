@@ -223,7 +223,7 @@ function mountLevel(level: LevelDefinition): Session {
     state = undo(state);
     redraw(true);
     sound.play('undo');
-    showFeedback(elements, '已撤销一步。留意地面上的标记圈，那是影子下一步的位置。');
+    showFeedback(elements, '已撤销一步。');
   };
 
   const rewindMove = (): void => {
@@ -232,7 +232,7 @@ function mountLevel(level: LevelDefinition): Session {
     state = rewindTo(state, Number(turn));
     redraw(true);
     sound.play('undo');
-    showFeedback(elements, `已回溯到第 ${getTurn(state)} 步，影子也回到了当时的站位。`);
+    showFeedback(elements, `已回到第 ${getTurn(state)} 步。`);
   };
 
   const resetLevel = (): void => {
@@ -258,8 +258,8 @@ function mountLevel(level: LevelDefinition): Session {
     showFeedback(
       elements,
       assist
-        ? '辅助显示已开启：门在下一次移动后可以穿过时会亮起。'
-        : '辅助显示已关闭：需要自己判断门的开启时机。',
+        ? '下一步满足条件的门会亮起。'
+        : '已关闭下一步预告，开关配对仍可见。',
     );
   };
 
@@ -287,7 +287,7 @@ function mountLevel(level: LevelDefinition): Session {
     onWait: () =>
       showFeedback(
         elements,
-        '本关不能原地等待。时间只在移动时前进，请用空间路线调整影子到达开关的时机。',
+        '不能原地等待。移动一格才算一步。',
       ),
     onWinRestart: resetLevel,
   });

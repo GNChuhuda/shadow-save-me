@@ -7,12 +7,14 @@ import { createInitialState, step } from '../core/engine';
 import { getPlayer } from '../core/rules';
 import type { Direction, GameState, StepResult } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
+import { getMechanisms } from '../ui/mechanisms';
 import { Actors } from './actors';
 import { buildBoard } from './board';
 import type { Board } from './board';
 import { Effects } from './effects';
 import { disposeObject } from './helpers';
-import { DOOR_COLOR, ECHO_COLOR, EXIT_COLOR, GATE_COLORS, Props } from './props';
+import { BoardLabels } from './markers';
+import { DOOR_COLOR, ECHO_COLOR, EXIT_COLOR, Props } from './props';
 import { getTheme } from './themes';
 import type { LevelTheme } from './themes';
 import { Glide, Glide3 } from './tween';
@@ -65,7 +67,7 @@ export class SceneView {
 
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 80);
+  private readonly camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 200);
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
   private readonly hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 1);
@@ -81,6 +83,7 @@ export class SceneView {
   private container: HTMLElement | null = null;
   private level: LevelDefinition | null = null;
   private levelRoot: THREE.Group | null = null;
+  private labels: BoardLabels | null = null;
   private board: Board | null = null;
   private actors: Actors | null = null;
   private props: Props | null = null;
@@ -132,6 +135,7 @@ export class SceneView {
   attach(container: HTMLElement): void {
     this.container = container;
     container.appendChild(this.renderer.domElement);
+    if (this.level && !this.attract) this.labels = new BoardLabels(this.level, container);
     this.resizeObserver.observe(container);
     window.addEventListener('pointermove', this.onPointerMove);
     this.clock.start();
@@ -141,6 +145,8 @@ export class SceneView {
 
   detach(): void {
     this.renderer.setAnimationLoop(null);
+    this.labels?.remove();
+    this.labels = null;
     this.resizeObserver.disconnect();
     window.removeEventListener('pointermove', this.onPointerMove);
     this.container = null;
@@ -198,7 +204,8 @@ export class SceneView {
     this.bloom.threshold = theme.bloom.threshold;
 
     // Intro: start high and far away, then settle in front of the board.
-    this.look.snap(center.x, center.y, center.z);
+    // Offset the focus to allow for the nearer, larger edge of the board.
+    this.look.snap(center.x, center.y - level.height * 0.055, center.z);
     this.zoom.snap(1.5);
     this.tilt.snap(0.3);
     this.zoom.set(1);
@@ -244,6 +251,7 @@ export class SceneView {
   sync(state: GameState, level: LevelDefinition, options: SyncOptions): void {
     this.state = state;
     this.assist = options.assist;
+    this.labels?.sync(state, level);
     this.actors?.sync(state, level, options.animate);
     this.board?.sync(state, level, options.animate);
 
@@ -262,7 +270,7 @@ export class SceneView {
       this.props?.resetCelebration();
       this.zoom.set(1);
       this.tilt.set(0);
-      this.look.set((level.width - 1) / 2, 0.2, (level.height - 1) / 2);
+      this.look.set((level.width - 1) / 2, 0.2 - level.height * 0.055, (level.height - 1) / 2);
     }
   }
 
@@ -282,15 +290,15 @@ export class SceneView {
         this.shake = 0.6;
         break;
       case 'echo-gate-passed': {
-        const gate = result.gate
-          ? level.mechanics.instantGates.find((candidate) => candidate.tile === result.gate?.tile)
-          : undefined;
+        const tile = result.gate?.tile;
+        if (!tile) break;
+        const gate = getMechanisms(level).gates.get(tile);
         if (!gate) break;
-        const color = GATE_COLORS[gate.tile] ?? 0xb48cff;
-        this.props.passGate(gate.tile);
+        const color = new THREE.Color(gate.color).getHex();
+        this.props.passGate(tile);
         this.effects.ring(getPlayer(result.state), color);
         // The gate lights up together with the switch the echo is standing on at that very moment.
-        this.effects.beam(level.positions.markers[gate.tile], level.positions.markers[gate.ghostSwitch], color);
+        this.effects.beam(level.positions.markers[tile], level.positions.markers[gate.ghostSwitch], color);
         break;
       }
       case 'door-unlocked': {
@@ -386,6 +394,11 @@ export class SceneView {
     );
     this.camera.lookAt(look);
     this.camera.updateProjectionMatrix();
+
+    if (this.labels) {
+      this.camera.updateMatrixWorld();
+      this.labels.update(this.camera, width, height, this.won);
+    }
 
     const fog = this.scene.fog;
     if (fog instanceof THREE.Fog) {

@@ -2,25 +2,16 @@ import * as THREE from 'three';
 import { getGhost, getPlayer, isExitDoorOpen, isInstantGateReady, pointsEqual } from '../core/rules';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
+import { doorColor, getMechanisms } from '../ui/mechanisms';
 import { FLOOR_TOP, glowMaterial, makeLabel } from './helpers';
 
-// Colours follow the design document so every level reads the same way.
-export const SWITCH_COLORS: Readonly<Record<string, number>> = {
-  A: 0x64e0cc,
-  B: 0xff9eaa,
-  C: 0x7eb8ff,
-  F: 0xffe08a,
-};
-export const GATE_COLORS: Readonly<Record<string, number>> = { G: 0xb48cff, H: 0x78aaf2, I: 0xff86c8 };
-export const DOOR_COLOR = 0xffc46b;
+export const DOOR_COLOR = new THREE.Color(doorColor).getHex();
 export const EXIT_COLOR = 0x6fffd0;
 export const ECHO_COLOR = 0xb7a1ff;
 const BLOCKED_COLOR = new THREE.Color(0xff5a6e);
 const WHITE = new THREE.Color(0xffffff);
 const BARRIER_OPACITY = 0.3;
 const FRAME_HEIGHT = 1.3;
-
-const cssColor = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
 
 interface Pad {
   readonly group: THREE.Group;
@@ -73,43 +64,17 @@ export class Props {
       const cell = level.map[y]?.[x];
       return cell !== undefined && cell !== '#';
     };
-    // A larger board is seen from further away, so its letters grow to stay readable.
-    const labelScale = Math.max(1, Math.max(level.width, level.height) / 11);
-    const letter = (text: string, color: number): THREE.Sprite => {
-      const label = makeLabel(text, cssColor(color));
-      label.scale.multiplyScalar(labelScale);
-      return label;
-    };
-    const doorConfig = level.mechanics.persistentDoor;
-
-    const switchKinds = new Map<string, boolean>();
-    for (const gate of level.mechanics.instantGates) switchKinds.set(gate.ghostSwitch, false);
-    if (doorConfig) {
-      switchKinds.set(doorConfig.ghostSwitch, false);
-      switchKinds.set(doorConfig.playerSwitch, true);
-    }
-    for (const [tileName, playerSwitch] of switchKinds) {
-      this.pads.push(
-        this.buildPad(
-          level.positions.markers[tileName],
-          tileName,
-          SWITCH_COLORS[tileName] ?? 0xffffff,
-          playerSwitch,
-          labelScale,
-        ),
-      );
+    const { pads, gates, door: doorConfig } = getMechanisms(level);
+    for (const [name, { role, color }] of pads) {
+      this.pads.push(this.buildPad(level.positions.markers[name], color, role === 'player'));
     }
 
-    for (const gate of level.mechanics.instantGates) {
-      const tile = level.positions.markers[gate.tile];
-      const color = GATE_COLORS[gate.tile] ?? 0xb48cff;
+    for (const [name, { color }] of gates) {
+      const tile = level.positions.markers[name];
       const frame = this.buildFrame(color, walkable(tile.x - 1, tile.y) || walkable(tile.x + 1, tile.y));
       frame.group.position.set(tile.x, 0, tile.y);
-      const label = letter(gate.tile, color);
-      label.position.y = FLOOR_TOP + FRAME_HEIGHT + 0.5;
-      frame.group.add(label);
       this.group.add(frame.group);
-      this.gates.set(gate.tile, {
+      this.gates.set(name, {
         tile,
         base: new THREE.Color(color),
         barrier: frame.barrier,
@@ -123,9 +88,6 @@ export class Props {
       const tile = level.positions.markers[doorConfig.tile];
       const frame = this.buildFrame(DOOR_COLOR, walkable(tile.x - 1, tile.y) || walkable(tile.x + 1, tile.y));
       frame.group.position.set(tile.x, 0, tile.y);
-      const label = letter(doorConfig.tile, DOOR_COLOR);
-      label.position.y = FLOOR_TOP + FRAME_HEIGHT + 0.5;
-      frame.group.add(label);
       this.group.add(frame.group);
       this.door = { barrier: frame.barrier, light: frame.light, flash: 0 };
     } else {
@@ -154,7 +116,8 @@ export class Props {
     beam.position.y = FLOOR_TOP + 1.1;
     const light = new THREE.PointLight(EXIT_COLOR, 2, 4);
     light.position.y = FLOOR_TOP + 0.8;
-    const label = letter('✦', EXIT_COLOR);
+    const label = makeLabel('✦', '#6fffd0');
+    label.scale.multiplyScalar(Math.max(1, Math.max(level.width, level.height) / 11));
     label.position.y = FLOOR_TOP + 2.1;
     exitGroup.add(ring, halo, beam, light, label);
     exitGroup.position.set(exitTile.x, 0, exitTile.y);
@@ -162,7 +125,7 @@ export class Props {
     this.exit = { halo, beam: beam.material as THREE.MeshBasicMaterial, light, celebrating: false };
   }
 
-  private buildPad(tile: Point, tileName: string, color: number, playerSwitch: boolean, labelScale: number): Pad {
+  private buildPad(tile: Point, color: string, playerSwitch: boolean): Pad {
     const group = new THREE.Group();
     const pad = new THREE.Mesh(
       new THREE.CylinderGeometry(0.34, 0.38, 0.07, 40),
@@ -174,10 +137,7 @@ export class Props {
     ring.position.y = FLOOR_TOP + 0.012;
     const light = new THREE.PointLight(color, 0.5, 2);
     light.position.y = FLOOR_TOP + 0.5;
-    const label = makeLabel(tileName, cssColor(color));
-    label.scale.multiplyScalar(labelScale);
-    label.position.y = FLOOR_TOP + 0.78;
-    group.add(pad, ring, light, label);
+    group.add(pad, ring, light);
     group.position.set(tile.x, 0, tile.y);
     this.group.add(group);
     return {
@@ -192,7 +152,7 @@ export class Props {
   }
 
   /** Two pillars, a lintel and a film of light across the tile. `alongX` is the corridor's direction. */
-  private buildFrame(color: number, alongX: boolean): Frame {
+  private buildFrame(color: THREE.ColorRepresentation, alongX: boolean): Frame {
     const group = new THREE.Group();
     const frameMaterial = new THREE.MeshStandardMaterial({
       color: 0x3d3956,

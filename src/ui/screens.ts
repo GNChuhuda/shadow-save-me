@@ -1,5 +1,6 @@
 import type { LevelDefinition } from '../levels/schema';
 import { getTheme } from '../scene/themes';
+import { mechanismKey } from './mechanisms';
 import type { LevelProgress } from './settings';
 
 export interface MenuCallbacks {
@@ -22,22 +23,10 @@ function levelNumber(level: LevelDefinition): string {
 }
 
 function renderHud(level: LevelDefinition): string {
-  const instantGates = level.mechanics.instantGates
-    .map(
-      (gate) =>
-        `<span class="pill" data-gate-status="${gate.tile}">⌛ ${gate.tile} 门等待 ${gate.ghostSwitch}</span>`,
-    )
-    .join('');
-  const persistentDoor = level.mechanics.persistentDoor
-    ? '<span class="pill" data-door-status>🔒 出口门未开启</span>'
-    : '';
-
   return `
     <div class="hud-group">
       <span class="pill">关卡 <b>${levelNumber(level)}</b> · ${level.title}<small>${getTheme(level.theme).title}</small></span>
       <span class="pill">步数 <b id="turn">0</b><span class="par"> · 最短 <b id="par">–</b></span></span>
-      ${instantGates}
-      ${persistentDoor}
     </div>
     <div class="hud-actions">
       <button class="chip" id="assist" aria-pressed="false">辅助显示：关</button>
@@ -46,6 +35,7 @@ function renderHud(level: LevelDefinition): string {
       <button class="chip" id="game-levels">关卡选择</button>
       <button class="chip" id="game-menu">主菜单</button>
     </div>
+    ${mechanismKey(level)}
   `;
 }
 
@@ -56,17 +46,10 @@ function renderGuide(level: LevelDefinition): string {
         `<div class="step"><span class="num">${index + 1}</span><span>${step}</span></div>`,
     )
     .join('');
-  const legend = level.guide.legend
-    .map(
-      (item) =>
-        `<div><i class="dot ${item.kind}"></i>${item.label}</div>`,
-    )
-    .join('');
-
   return `
     <h2>第${level.number}关：${level.title}</h2>
+    <div class="role-key"><span>影</span>影子<span>我</span>玩家</div>
     ${steps}
-    <div class="legend">${legend}</div>
     <div class="keyboard">
       <h3>${level.guide.detailTitle}</h3>
       <p>${level.guide.detail}</p>
@@ -129,7 +112,7 @@ export function showLevelSelect(
       </div>
       <section class="panel select-panel" aria-labelledby="select-title">
         <h1 id="select-title">选择<span>关卡</span></h1>
-        <p class="desc">共 ${levels.length} 个经过自动化验证的时间分身谜题。</p>
+        <p class="desc">共 ${levels.length} 关 · 影子会跟着你三步前的脚印走。</p>
         <div class="level-list">
           ${levels
             .map(
@@ -172,8 +155,10 @@ export function showGameScreen(
   const theme = getTheme(level.theme);
   root.innerHTML = `
     <main class="app game">
-      <div class="scene" id="scene"></div>
-      <div id="board" class="board" role="grid"></div>
+      <div class="playfield">
+        <div class="scene" id="scene"></div>
+        <div id="board" class="board" role="grid"></div>
+      </div>
       <div class="level-intro" aria-hidden="true">
         <small>第 ${level.number} 关</small>
         <strong>${level.title}</strong>

@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { createInitialState, step, undo } from '../src/core/engine';
+import { levels } from '../src/levels';
+import { level01 } from '../src/levels/level01';
+import { level04 } from '../src/levels/level04';
+import type { LevelDefinition } from '../src/levels/schema';
+import { getMechanisms, getMechanismState } from '../src/ui/mechanisms';
+
+function after(level: LevelDefinition, turns: number) {
+  return level.verifiedRoute.slice(0, turns).reduce(
+    (state, direction) => step(state, direction, level).state,
+    createInitialState(level),
+  );
+}
+
+describe('机关配对与站位显示', () => {
+  it('每关的回声门与对应影子开关同色，同关的不同门可用颜色区分', () => {
+    for (const level of levels) {
+      const { pads, gates, door } = getMechanisms(level);
+      const colors = new Set<string>();
+      expect(gates.size).toBe(level.mechanics.instantGates.length);
+      for (const { tile, ghostSwitch } of level.mechanics.instantGates) {
+        const gate = gates.get(tile);
+        expect(gate?.ghostSwitch).toBe(ghostSwitch);
+        expect(gate?.color).toBeTruthy();
+        expect(pads.get(ghostSwitch)).toMatchObject({ role: 'ghost', color: gate?.color });
+        if (gate) colors.add(gate.color);
+      }
+      expect(colors.size).toBe(gates.size);
+      if (door) expect(colors.has(door.color)).toBe(false);
+    }
+  });
+
+  it('第一关 B 属于玩家，第四关 B 是 I 和 D 共用的影子开关', () => {
+    const first = getMechanisms(level01);
+    expect(first.door).toMatchObject({ tile: 'D', ghostSwitch: 'A', playerSwitch: 'B' });
+    expect(first.pads.get('B')).toMatchObject({ role: 'player', color: first.door?.color });
+
+    const fourth = getMechanisms(level04);
+    expect(fourth.door).toMatchObject({ tile: 'D', ghostSwitch: 'B', playerSwitch: 'F' });
+    expect(fourth.gates.get('I')?.ghostSwitch).toBe('B');
+    expect(fourth.pads.get('B')?.role).toBe('ghost');
+    expect(fourth.pads.get('F')).toMatchObject({ role: 'player', color: fourth.door?.color });
+  });
+
+  it('辅助只预告下一步可通行的门，不把预测当作实际站位', () => {
+    const before = after(level01, 5);
+    const preview = getMechanismState(level01, before, true);
+    const normal = getMechanismState(level01, before, false);
+    expect(preview.ready.has('G')).toBe(true);
+    expect(normal.ready.size).toBe(0);
+    expect(preview.pressed).toEqual(normal.pressed);
+    expect(preview.pressed.has('A')).toBe(false);
+    expect(getMechanismState(level01, after(level01, 6), false).pressed.has('A')).toBe(true);
+  });
+
+  it('第四关玩家站 B 不点亮开关，玩家单踩 F 或影子单踩 B 均不开 D', () => {
+    const playerOnB = after(level04, 21);
+    expect(getMechanismState(level04, playerOnB, false).pressed.has('B')).toBe(false);
+
+    const playerOnF = step(after(level04, 17), 'right', level04).state;
+    const routeToI = ['right', 'right', 'right'] as const;
+    const atGate = routeToI.reduce((state, dir) => step(state, dir, level04).state, playerOnB);
+    const playerOnly = getMechanismState(level04, playerOnF, false);
+    expect(playerOnly.pressed).toEqual(new Set(['F']));
+    expect(playerOnly.unlocked).toBe(false);
+    const ghostOnly = getMechanismState(level04, atGate, false);
+    expect(ghostOnly.pressed).toEqual(new Set(['B']));
+    expect(ghostOnly.unlocked).toBe(false);
+  });
+
+  it.each([
+    { level: level01, turn: 8, pads: ['A', 'B'] },
+    { level: level04, turn: 24, pads: ['B', 'F'] },
+  ])('$level.id 同时到位后离开仍显示 D 已打开，撤销至开门前重新锁定', ({ level, turn, pads }) => {
+    const atDoor = after(level, turn);
+    const opened = getMechanismState(level, atDoor, false);
+    expect(opened.pressed).toEqual(new Set(pads));
+    expect(opened.unlocked).toBe(true);
+    const away = getMechanismState(level, after(level, turn + 1), false);
+    expect(away.pressed.size).toBe(0);
+    expect(away.unlocked).toBe(true);
+    expect(getMechanismState(level, undo(atDoor), false).unlocked).toBe(false);
+  });
+});
