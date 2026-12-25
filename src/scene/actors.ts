@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getGhost, getNextGhost, getPlayer, getTurn, pointsEqual } from '../core/rules';
+import { echoPosition, getGhost, getNextGhost, getPlayer, getTurn, pointsEqual } from '../core/rules';
 import type { Direction, GameState } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { createExplorer, createGhost } from './characters';
@@ -121,7 +121,8 @@ export class Actors {
     this.ghost.halo.visible = ghost !== null;
 
     this.echoes.forEach((echo, index) => {
-      const at = state.path[turn - 4 - index];
+      const previous = state.path[turn - level.delay - 1 - index];
+      const at = previous && echoPosition(previous, level);
       echo.group.visible = Boolean(at);
       if (at) echo.pos.snap(at.x, 0, at.y);
     });

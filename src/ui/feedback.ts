@@ -1,10 +1,12 @@
 import {
+  echoPosition,
   getInstantGate,
   getPlayer,
   getTile,
   getTurn,
   isExitDoorOpen,
   isInstantGateReady,
+  nextBeat,
 } from '../core/rules';
 import type { GameState, StepResult } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
@@ -42,6 +44,8 @@ export function feedbackForEvent(
       };
     case 'wall-blocked':
       return { message: '前面是墙，这步不计数。', success: false };
+    case 'pulse-blocked':
+      return { message: `下一步是第 ${nextBeat(state)} 拍，${result.pulse} 号闸关闭。撞闸不计步。`, success: false };
     case 'echo-gate-blocked':
       return {
         message:
@@ -81,9 +85,12 @@ export function feedbackForEvent(
     case 'ghost-appeared':
     case 'standing-on-a': {
       // The echo often appears on the same turn the player first reaches a switch.
-      const tile = result.switchTile ?? getTile(level, getPlayer(state));
+      const tile = result.switchTile ?? getTile(level, echoPosition(getPlayer(state), level));
       const target = level.mechanics.instantGates.find((gate) => gate.ghostSwitch === tile);
-      if (!target) return { message: '影子出现了！光圈标出它的下一步。', success: false };
+      if (!target) return {
+        message: level.mechanics.mirror ? '右边是三步前的你，左右相反。' : '影子出现了！光圈标出它的下一步。',
+        success: false,
+      };
       if (options.assist && isInstantGateReady(state, level, target.tile)) {
         return { message: `下一步影子踩 ${tile}，可进 ${target.tile}。`, success: true };
       }

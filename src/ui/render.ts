@@ -5,6 +5,8 @@ import {
   getTurn,
   isCollapsed,
   isFragileTile,
+  isPulseTile,
+  nextBeat,
   pointsEqual,
 } from '../core/rules';
 import type { GameState, Point } from '../core/types';
@@ -103,6 +105,13 @@ function createTile(
   const classes = ['tile'];
 
   if (cell === '#') classes.push('wall');
+  if (level.mechanics.mirror && point.x === (level.width - 1) / 2) classes.push('mirror-axis');
+  if (isPulseTile(cell)) {
+    const open = nextBeat(state) === Number(cell);
+    classes.push('pulse-tile', open ? 'open' : 'closed');
+    tile.setAttribute('aria-label', `${cell} 号闸，${open ? '可进' : '关闭'}`);
+    tile.innerHTML = `<b class="pulse-mark">${cell}</b>`;
+  }
   if (cell === '*') classes.push('fragile');
   if (isCollapsed(state, level, point)) classes.push('collapsed');
   else if (isAboutToCollapse(state, level, point)) classes.push('closing');
@@ -149,6 +158,13 @@ export function renderGame(
   const status = getMechanismState(level, state, options.assist);
 
   elements.turn.textContent = String(turn);
+  if (level.mechanics.pulse) {
+    const beat = nextBeat(state);
+    elements.key.querySelectorAll<HTMLElement>('[data-beat]').forEach((item) => {
+      item.classList.toggle('active', Number(item.dataset.beat) === beat);
+    });
+    required(elements.key, '.beat-state').textContent = beat === 3 ? '全闭' : `${beat} 号开`;
+  }
   const door = level.mechanics.persistentDoor;
   for (const root of [elements.key, elements.scene]) {
     root.querySelectorAll<HTMLElement>('[data-pad]').forEach((mark) => {

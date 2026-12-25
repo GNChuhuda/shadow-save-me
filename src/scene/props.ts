@@ -64,6 +64,9 @@ export class Props {
       const cell = level.map[y]?.[x];
       return cell !== undefined && cell !== '#';
     };
+    // With no camera azimuth in the mirror level, a side-on doorway reads as a thin pole.
+    const runsAcross = ({ x, y }: Point) =>
+      !level.mechanics.mirror && (walkable(x - 1, y) || walkable(x + 1, y));
     const { pads, gates, door: doorConfig } = getMechanisms(level);
     for (const [name, { role, color }] of pads) {
       this.pads.push(this.buildPad(level.positions.markers[name], color, role === 'player'));
@@ -71,7 +74,7 @@ export class Props {
 
     for (const [name, { color }] of gates) {
       const tile = level.positions.markers[name];
-      const frame = this.buildFrame(color, walkable(tile.x - 1, tile.y) || walkable(tile.x + 1, tile.y));
+      const frame = this.buildFrame(color, runsAcross(tile));
       frame.group.position.set(tile.x, 0, tile.y);
       this.group.add(frame.group);
       this.gates.set(name, {
@@ -86,7 +89,7 @@ export class Props {
 
     if (doorConfig) {
       const tile = level.positions.markers[doorConfig.tile];
-      const frame = this.buildFrame(DOOR_COLOR, walkable(tile.x - 1, tile.y) || walkable(tile.x + 1, tile.y));
+      const frame = this.buildFrame(DOOR_COLOR, runsAcross(tile));
       frame.group.position.set(tile.x, 0, tile.y);
       this.group.add(frame.group);
       this.door = { barrier: frame.barrier, light: frame.light, flash: 0 };

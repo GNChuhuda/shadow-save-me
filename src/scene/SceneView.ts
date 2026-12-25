@@ -4,7 +4,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { createInitialState, step } from '../core/engine';
-import { getPlayer } from '../core/rules';
+import { echoPosition, getPlayer } from '../core/rules';
 import type { Direction, GameState, StepResult } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { getMechanisms } from '../ui/mechanisms';
@@ -14,6 +14,7 @@ import type { Board } from './board';
 import { Effects } from './effects';
 import { disposeObject } from './helpers';
 import { BoardLabels } from './markers';
+import { SpecialTiles } from './specialTiles';
 import { DOOR_COLOR, ECHO_COLOR, EXIT_COLOR, Props } from './props';
 import { getTheme } from './themes';
 import type { LevelTheme } from './themes';
@@ -72,7 +73,7 @@ export class SceneView {
   private readonly bloom: UnrealBloomPass;
   private readonly hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 1);
   private readonly sun = new THREE.DirectionalLight(0xffffff, 2);
-  private readonly clock = new THREE.Clock();
+  private readonly timer = new THREE.Timer();
   private readonly resizeObserver: ResizeObserver;
   private readonly look = new Glide3(1.3);
   private readonly zoom = new Glide(1, 1.4);
@@ -84,6 +85,7 @@ export class SceneView {
   private level: LevelDefinition | null = null;
   private levelRoot: THREE.Group | null = null;
   private labels: BoardLabels | null = null;
+  private special: SpecialTiles | null = null;
   private board: Board | null = null;
   private actors: Actors | null = null;
   private props: Props | null = null;
@@ -111,7 +113,7 @@ export class SceneView {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.lowQuality ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.domElement.setAttribute('aria-hidden', 'true');
@@ -138,7 +140,7 @@ export class SceneView {
     if (this.level && !this.attract) this.labels = new BoardLabels(this.level, container);
     this.resizeObserver.observe(container);
     window.addEventListener('pointermove', this.onPointerMove);
-    this.clock.start();
+    this.timer.reset();
     this.renderer.setAnimationLoop(this.frame);
     this.resize();
   }
@@ -166,6 +168,10 @@ export class SceneView {
     this.scene.add(root);
     this.board = buildBoard(level, theme);
     root.add(this.board.group);
+    if (level.mechanics.pulse || level.mechanics.mirror) {
+      this.special = new SpecialTiles(level);
+      root.add(this.special.group);
+    }
     this.props = new Props(level);
     root.add(this.props.group);
     this.effects = new Effects(this.lowQuality);
@@ -206,8 +212,8 @@ export class SceneView {
     // Intro: start high and far away, then settle in front of the board.
     // Offset the focus to allow for the nearer, larger edge of the board.
     this.look.snap(center.x, center.y - level.height * 0.055, center.z);
-    this.zoom.snap(1.5);
-    this.tilt.snap(0.3);
+    this.zoom.snap(this.moveTime ? 1.24 : 1);
+    this.tilt.snap(this.moveTime ? 0.18 : 0);
     this.zoom.set(1);
     this.tilt.set(0);
   }
@@ -215,7 +221,9 @@ export class SceneView {
   /** Lets the scene play a level's solution by itself, for example behind the main menu. */
   startAttract(level: LevelDefinition): void {
     this.loadLevel(level);
-    this.attract = { level, state: createInitialState(level), index: 0, wait: 1.4 };
+    const state = createInitialState(level);
+    this.attract = { level, state, index: 0, wait: this.moveTime ? 1.4 : Infinity };
+    this.sync(state, level, { assist: false, animate: false });
   }
 
   stopAttract(): void {
@@ -252,6 +260,7 @@ export class SceneView {
     this.state = state;
     this.assist = options.assist;
     this.labels?.sync(state, level);
+    this.special?.sync(state, options.animate && this.moveTime > 0);
     this.actors?.sync(state, level, options.animate);
     this.board?.sync(state, level, options.animate);
 
@@ -259,9 +268,9 @@ export class SceneView {
       // Win: the camera drifts towards the exit while it flares.
       this.won = true;
       const exit = level.positions.exit;
-      this.zoom.set(0.62);
+      this.zoom.set(this.attract ? 1 : 0.62);
       this.tilt.set(-0.06);
-      this.look.set(exit.x, 0.4, exit.y);
+      if (!this.attract) this.look.set(exit.x, 0.4, exit.y);
       this.props?.celebrate();
       this.effects?.ring(exit, EXIT_COLOR);
       this.effects?.spark(exit, EXIT_COLOR);
@@ -280,6 +289,7 @@ export class SceneView {
 
     switch (result.event) {
       case 'wall-blocked':
+      case 'pulse-blocked':
       case 'exit-door-blocked':
         this.actors?.nudge(direction);
         this.shake = 0.5;
@@ -317,7 +327,7 @@ export class SceneView {
         break;
       }
       case 'ghost-appeared': {
-        const ghost = level.positions.start;
+        const ghost = echoPosition(level.positions.start, level);
         this.effects.ring(ghost, ECHO_COLOR);
         this.effects.spark(ghost, ECHO_COLOR);
         break;
@@ -340,7 +350,8 @@ export class SceneView {
   };
 
   private readonly frame = (): void => {
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    this.timer.update();
+    const dt = Math.min(this.timer.getDelta(), 0.05);
     this.time += dt;
 
     this.updateAttract(dt);
@@ -353,6 +364,7 @@ export class SceneView {
     this.shake = Math.max(0, this.shake - dt * 3);
 
     this.actors?.update(dt, this.time);
+    this.special?.update(dt, this.time);
     if (this.state && this.level) {
       this.props?.update(this.state, this.level, this.assist, this.time, dt);
       this.board?.update(this.state, this.level, this.time, dt);
@@ -368,12 +380,15 @@ export class SceneView {
     if (!this.level) return 16;
     const halfWidth = this.level.width / 2 + 0.5;
     const halfHeight = this.level.height / 2 + 0.5;
-    const cosAzimuth = Math.cos(BASE_AZIMUTH);
-    const sinAzimuth = Math.sin(BASE_AZIMUTH);
+    const mirror = this.level.mechanics.mirror;
+    const cosAzimuth = mirror ? 1 : Math.cos(BASE_AZIMUTH);
+    const sinAzimuth = mirror ? 0 : Math.sin(BASE_AZIMUTH);
     const halfTan = Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2));
     const across = halfWidth * cosAzimuth + halfHeight * sinAzimuth;
-    const deep = (halfWidth * sinAzimuth + halfHeight * cosAzimuth) * Math.sin(BASE_ELEVATION) + 1.0;
-    return Math.max(across / (halfTan * aspect), deep / halfTan);
+    const deep = (halfWidth * sinAzimuth + halfHeight * cosAzimuth) * Math.sin(mirror ? 1.16 : BASE_ELEVATION) + 1.0;
+    const nearEdge = mirror ? halfHeight * Math.cos(1.16) : 0;
+    // Reserve a little room for the projecting base and the corner lights.
+    return Math.max(across * 1.025 / (halfTan * aspect) + nearEdge, deep * 1.06 / halfTan);
   }
 
   private placeCamera(): void {
@@ -383,8 +398,9 @@ export class SceneView {
     this.camera.aspect = width / height;
 
     const distance = this.fitDistance(width / height) * this.zoom.value;
-    const azimuth = BASE_AZIMUTH + this.parallaxX;
-    const elevation = BASE_ELEVATION + this.tilt.value + this.parallaxY;
+    const mirror = this.level.mechanics.mirror;
+    const azimuth = mirror ? 0 : BASE_AZIMUTH + this.parallaxX;
+    const elevation = mirror ? 1.16 + this.tilt.value : BASE_ELEVATION + this.tilt.value + this.parallaxY;
     this.look.applyTo(this.scratch);
     const look = this.scratch;
     this.camera.position.set(
@@ -422,6 +438,7 @@ export class SceneView {
     }
     this.levelRoot = null;
     this.board = null;
+    this.special = null;
     this.actors = null;
     this.props = null;
     this.effects = null;

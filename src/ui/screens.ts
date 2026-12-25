@@ -1,6 +1,7 @@
+import { isPulseTile } from '../core/rules';
 import type { LevelDefinition } from '../levels/schema';
 import { getTheme } from '../scene/themes';
-import { mechanismKey } from './mechanisms';
+import { getMechanisms, mechanismKey } from './mechanisms';
 import { routeBadges } from './routes';
 import type { LevelProgress } from './settings';
 
@@ -59,30 +60,71 @@ function renderGuide(level: LevelDefinition): string {
   `;
 }
 
-/** The 3D scene showing behind a menu, plus the shade that keeps the text readable. */
-const MENU_BACKDROP = `
-  <div class="scene backdrop" id="menu-scene"></div>
-  <div class="backdrop-shade" aria-hidden="true"></div>
-`;
+/** A small plan of the actual corridors, even if WebGL is unavailable. */
+function mapPreview(level: LevelDefinition): string {
+  const { gates, pads, door } = getMechanisms(level);
+  const cells: string[] = [];
+  level.map.forEach((row, y) => [...row].forEach((cell, x) => {
+    if (cell === '#') return;
+    const color = gates.get(cell)?.color ?? pads.get(cell)?.color ??
+      (cell === door?.tile ? door.color : undefined);
+    const fill = color ?? (cell === '*' ? '#ffa872' : isPulseTile(cell) ? '#ffe89a' : 'currentColor');
+    const at = `translate(${x * 10} ${y * 10})`;
+    cells.push(`<rect transform="${at}" width="9" height="9" rx="1.4" fill="${fill}"
+      opacity="${fill === 'currentColor' ? 0.39 : 1}"/>`);
+    if (cell === 'S') cells.push(`<circle transform="${at}" cx="4.5" cy="4.5" r="5" fill="#ffc46b"/>`);
+    if (cell === 'E') cells.push(`<path transform="${at}" d="M4.5 -3 7 2 12 4.5 7 7 4.5 12 2 7 -3 4.5 2 2Z" fill="white"/>`);
+  }));
+  if (level.mechanics.mirror) {
+    cells.push(`<path d="M${level.width * 5 - .5} 0v${level.height * 10}" stroke="#9deaff" stroke-width="2"/>`);
+  }
+  return `<svg class="mini-map" viewBox="0 0 ${level.width * 10} ${level.height * 10}"
+    aria-hidden="true">${cells.join('')}</svg>`;
+}
 
-export function showMainMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
+const emblem = `<svg class="emblem" width="35" height="36" viewBox="0 0 36 36" fill="none" stroke-width="2" aria-hidden="true">
+  <path d="m2 21 16 9 16-9M2 16l16 9 16-9" stroke="#9286ee"/>
+  <path d="M18 2 34 11 18 20 2 11Z" stroke="#d8d1ff"/>
+  <path d="m18 7 6 4-6 4-6-4Z" fill="#ffcf7b"/>
+</svg>`;
+
+function progressSummary(levels: readonly LevelDefinition[], progress: Readonly<Record<string, LevelProgress>>): string {
+  const count = levels.filter(({ id }) => progress[id]?.completed).length;
+  const dots = levels.map(({ id }) => `<i class="${progress[id]?.completed ? 'done' : ''}"></i>`);
+  return `<span class="chapters">${dots.join('')} 已通关 ${count} / ${levels.length}</span>`;
+}
+
+export function showMainMenu(
+  root: HTMLElement,
+  levels: readonly LevelDefinition[],
+  progress: Readonly<Record<string, LevelProgress>>,
+  callbacks: MenuCallbacks,
+): void {
   root.innerHTML = `
-    <main class="app screen-shell menu">
-      ${MENU_BACKDROP}
+    <main class="app screen-shell menu home">
       <div class="topline">
-        <span class="eyebrow">ECHO / TIME PUZZLE</span>
-        <span class="version">第一章 · 时间回声</span>
+        <span class="eyebrow">${emblem} 时间回声</span>
+        ${progressSummary(levels, progress)}
       </div>
-      <section class="panel menu-card" aria-labelledby="game-title">
-        <p class="menu-kicker">单人行动 · 多时间线协作</p>
+      <div class="stage" aria-hidden="true">
+        <div class="orbit"></div>
+        ${mapPreview(levels[0])}
+        <div class="scene backdrop" id="menu-scene"></div>
+      </div>
+      <section class="menu-card" aria-labelledby="game-title">
+        <p class="menu-kicker">THREE STEPS BEHIND ME</p>
         <h1 id="game-title">三步后的<span>我</span></h1>
-        <p class="menu-lead">你只能控制现在的自己。三步前的影子，会沿着你曾经走过的路准时出现。</p>
+        <p class="menu-lead">你先走，影子慢三步。<br>让过去的自己，为此刻的你开门。</p>
         <div class="menu-actions">
-          <button class="primary menu-primary" id="start-game">开始游戏</button>
-          <button id="select-level">关卡选择</button>
+          <button class="primary menu-primary" id="start-game">
+            <svg width="17" height="18" viewBox="0 0 17 18" fill="currentColor" aria-hidden="true"><path d="M3 1 16 9 3 17Z"/></svg>开始游戏
+          </button>
+          <button id="select-level">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 0h7v7H0zm9 0h7v7H9zM0 9h7v7H0zm9 0h7v7H9z"/></svg>关卡选择
+          </button>
         </div>
-        <p class="small menu-note">回合制空间解谜 · 每一步都可以慢慢思考</p>
       </section>
+      <div class="menu-note"><kbd>W A S D</kbd> 或 <kbd>↑ ← ↓ →</kbd> 移动 <kbd>Z</kbd> 撤销</div>
     </main>
   `;
 
@@ -105,27 +147,30 @@ export function showLevelSelect(
   progress: Readonly<Record<string, LevelProgress>>,
 ): void {
   root.innerHTML = `
-    <main class="app screen-shell menu">
-      ${MENU_BACKDROP}
+    <main class="app screen-shell menu selection">
       <div class="topline">
-        <span class="eyebrow">LEVEL SELECT</span>
         <button class="quiet-button" id="back-menu">← 主菜单</button>
+        ${progressSummary(levels, progress)}
       </div>
-      <section class="panel select-panel" aria-labelledby="select-title">
-        <h1 id="select-title">选择<span>关卡</span></h1>
-        <p class="desc">共 ${levels.length} 关 · 从第二关起，走通任一路线即可过关。</p>
+      <section class="select-panel" aria-labelledby="select-title">
+        <h1 id="select-title">${emblem} 选择关卡</h1>
+        <p class="desc">第二关起，任一路线都能通关。每条路线单独记录最佳步数。</p>
         <div class="level-list">
           ${levels
             .map(
               (level) => `
-                <button class="level-card" data-level-id="${level.id}">
-                  <span class="level-number">${levelNumber(level)}</span>
-                  <span class="level-copy">
-                    <strong>${level.title}<small class="level-theme">${getTheme(level.theme).title}</small></strong>
-                    <small>${level.tagline}</small>
-                    ${routeBadges(level, progress[level.id]) || renderProgress(progress[level.id])}
+                <button class="level-card" data-level-id="${level.id}" style="--accent:${getTheme(level.theme).inlayColor}">
+                  <span class="level-heading">
+                    <span class="level-number">${levelNumber(level)}</span>
+                    <strong>${level.title}</strong>
+                    <span class="level-arrow" aria-hidden="true">↗</span>
                   </span>
-                  <span class="level-arrow">→</span>
+                  ${mapPreview(level)}
+                  <span class="level-copy">
+                    <span class="level-theme">${getTheme(level.theme).title}</span>
+                    <small>${level.tagline}</small>
+                  </span>
+                  ${routeBadges(level, progress[level.id]) || renderProgress(progress[level.id])}
                 </button>
               `,
             )
@@ -155,7 +200,7 @@ export function showGameScreen(
 ): void {
   const theme = getTheme(level.theme);
   root.innerHTML = `
-    <main class="app game">
+    <main class="app game" style="--accent:${theme.inlayColor}">
       <div class="playfield">
         <div class="scene" id="scene"></div>
         <div id="board" class="board" role="grid"></div>

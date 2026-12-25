@@ -1,7 +1,7 @@
 import type { Direction, Point } from '../core/types';
 
 /** Look-and-feel of a level's scene. Each id must exist in `src/scene/themes.ts`. */
-export type ThemeId = 'dusk-corridor' | 'twin-belfry' | 'crumbling-halls' | 'sunken-maze';
+export type ThemeId = 'dusk-corridor' | 'twin-belfry' | 'crumbling-halls' | 'sunken-maze' | 'tidal-clock' | 'mirror-lake';
 
 export interface InstantGateConfig {
   readonly tile: string;
@@ -22,10 +22,15 @@ export interface RouteChoice {
   readonly id: string;
   readonly label: string;
   readonly via: string | Point;
+  readonly afterUnlock?: boolean;
 }
 
 export interface LevelMechanics {
   readonly allowWait: boolean;
+  /** Numbered shutters allow entry on their beat in a three-turn cycle. */
+  readonly pulse?: boolean;
+  /** Reflect past positions across the central column. */
+  readonly mirror?: boolean;
   readonly instantGates: readonly InstantGateConfig[];
   readonly persistentDoor?: {
     readonly tile: string;
@@ -115,6 +120,10 @@ export function defineLevel(config: LevelConfig): LevelDefinition {
       : []),
   ]);
   const allowedTiles = new Set(['#', '.', '*', ...markerTiles]);
+  if (config.mechanics.pulse) {
+    allowedTiles.add('1');
+    allowedTiles.add('2');
+  }
   const unknownTile = config.map
     .flatMap((row) => [...row])
     .find((tile) => !allowedTiles.has(tile));
@@ -130,7 +139,27 @@ export function defineLevel(config: LevelConfig): LevelDefinition {
     [...markerTiles].map((tile) => [tile, findUniqueTile(config.map, tile)]),
   );
 
+  if (config.mechanics.mirror) {
+    const axis = (width - 1) / 2;
+    if (!Number.isInteger(axis) || config.map.some((row) =>
+      row[axis] !== '#' || [...row].some((cell, x) => (cell === '#') !== (row[width - 1 - x] === '#')),
+    )) throw new Error('镜像关需要中央墙和左右对称的地形。');
+    const { instantGates, persistentDoor } = config.mechanics;
+    const left = ['S', config.mechanics.exit.tile, ...instantGates.map((gate) => gate.tile)];
+    const right = instantGates.map((gate) => gate.ghostSwitch);
+    if (persistentDoor) {
+      left.push(persistentDoor.tile, persistentDoor.playerSwitch);
+      right.push(persistentDoor.ghostSwitch);
+    }
+    if (left.some((key) => markers[key].x >= axis) || right.some((key) => markers[key].x <= axis)) {
+      throw new Error('镜像关的玩家和门应在左侧，影子开关在右侧。');
+    }
+  }
+
   for (const route of config.routes ?? []) {
+    if (route.afterUnlock && !config.mechanics.persistentDoor) {
+      throw new Error(`路线 ${route.id} 需要可永久开启的门`);
+    }
     const via = typeof route.via === 'string' ? markers[route.via] : route.via;
     const cell = via && config.map[via.y]?.[via.x];
     if (!cell || cell === '#') throw new Error(`路线 ${route.id} 的途经点无效`);

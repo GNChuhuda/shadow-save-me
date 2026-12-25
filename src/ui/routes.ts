@@ -6,8 +6,9 @@ import type { LevelProgress } from './settings';
 /** Use only the final path, so a detour removed by undo or rewind earns no credit. */
 export function completedRoute(level: LevelDefinition, state: GameState): RouteChoice | undefined {
   if (!state.won || !level.routes) return;
-  for (const point of state.path) {
-    const match = level.routes.find(({ via }) =>
+  for (const [turn, point] of state.path.entries()) {
+    const match = level.routes.find(({ via, afterUnlock }) =>
+      (!afterUnlock || (state.doorUnlockedAt !== null && turn >= state.doorUnlockedAt)) &&
       pointsEqual(point, typeof via === 'string' ? level.positions.markers[via] : via),
     );
     if (match) return match;

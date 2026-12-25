@@ -92,7 +92,10 @@ export function mechanismKey(level: LevelDefinition): string {
       <strong>同时</strong>${mark(door.ghostSwitch)}<span>+</span>${mark(door.playerSwitch)}
       ${link}${mark(door.tile)}<span class="door-state" role="status"></span>
     </span>` : '';
+  const pulse = level.mechanics.pulse ? `<span class="beat-key" role="status">下一拍
+    <b data-beat="1">1</b><b data-beat="2">2</b><b data-beat="3">3</b>
+    <span class="beat-state"></span></span>` : '';
   return `<div class="mechanism-key" role="group" aria-label="开关与门">
-    <div class="pair-list">${pairs.join('')}</div>${sync}
+    <div class="pair-list">${pairs.join('')}</div>${sync}${pulse}
   </div>`;
 }

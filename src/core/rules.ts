@@ -1,7 +1,21 @@
 import type { InstantGateConfig, LevelDefinition } from '../levels/schema';
 import type { Direction, GameState, Point } from './types';
 
-export type BlockReason = 'wall' | 'echo-gate' | 'exit-door' | 'collapsed' | null;
+export type BlockReason = 'wall' | 'echo-gate' | 'exit-door' | 'collapsed' | 'pulse' | null;
+
+/** Maps a history point into echo space. The same reflection maps a pad back to the player's side. */
+export function echoPosition(point: Point, level: LevelDefinition): Point {
+  return level.mechanics.mirror ? { x: level.width - 1 - point.x, y: point.y } : point;
+}
+
+/** The HUD and shutters always show the beat of the move being considered. */
+export function nextBeat(state: GameState): 1 | 2 | 3 {
+  return (getTurn(state) % 3 + 1) as 1 | 2 | 3;
+}
+
+export function isPulseTile(tile: string | undefined): tile is '1' | '2' {
+  return tile === '1' || tile === '2';
+}
 
 export const directions: readonly Direction[] = ['up', 'down', 'left', 'right'];
 
@@ -38,7 +52,7 @@ export function getCollapsedMask(state: GameState, level: LevelDefinition): numb
   let mask = 0;
   const last = getTurn(state) - level.delay;
   for (let index = 0; index <= last; index += 1) {
-    const slot = fragileSlotAt(level, state.path[index]);
+    const slot = fragileSlotAt(level, echoPosition(state.path[index], level));
     if (slot >= 0) mask |= 1 << slot;
   }
   return mask;
@@ -52,14 +66,15 @@ export function isCollapsed(state: GameState, level: LevelDefinition, point: Poi
 /**
  * Two states with the same key behave identically from now on: the future only
  * depends on the last `delay` positions, on whether the exit door is open and
- * on which fragile tiles have collapsed.
+ * on the collapsed tiles and the shutter beat when there are timed gates.
  */
 export function getStateKey(state: GameState, level: LevelDefinition): string {
   const recent = state.path
     .slice(-level.delay)
     .map(({ x, y }) => `${x},${y}`)
     .join(';');
-  const door = state.doorUnlockedAt === null ? 'locked' : 'open';
+  const phase = level.mechanics.pulse ? String(nextBeat(state)) : '';
+  const door = phase + (state.doorUnlockedAt === null ? 'locked' : 'open');
   return level.fragile.length === 0
     ? `${door}|${recent}`
     : `${door}|${getCollapsedMask(state, level)}|${recent}`;
@@ -82,12 +97,12 @@ export function getPlayer(state: GameState): Point {
 
 export function getGhost(state: GameState, level: LevelDefinition): Point | null {
   const historyIndex = getTurn(state) - level.delay;
-  return historyIndex >= 0 ? state.path[historyIndex] : null;
+  return historyIndex >= 0 ? echoPosition(state.path[historyIndex], level) : null;
 }
 
 export function getNextGhost(state: GameState, level: LevelDefinition): Point | null {
   const historyIndex = getTurn(state) + 1 - level.delay;
-  return historyIndex >= 0 ? state.path[historyIndex] : null;
+  return historyIndex >= 0 ? echoPosition(state.path[historyIndex], level) : null;
 }
 
 export function getTile(level: LevelDefinition, point: Point): string | undefined {
@@ -128,6 +143,7 @@ export function getBlockReason(
   const tile = getTile(level, destination);
 
   if (!tile || tile === '#') return 'wall';
+  if (level.mechanics.pulse && isPulseTile(tile) && Number(tile) !== nextBeat(state)) return 'pulse';
   // A fragile tile closes in the very step the echo arrives on it.
   if (
     isCollapsed(state, level, destination) ||

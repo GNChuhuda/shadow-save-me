@@ -56,7 +56,7 @@ window.addEventListener('keydown', () => sound.unlock());
 
 function openMenu(): void {
   leaveLevel();
-  showMainMenu(root, {
+  showMainMenu(root, levels, loadProgress(), {
     onStart: () => startLevel(levels[0].id),
     onSelectLevel: openLevelSelect,
   });
@@ -71,7 +71,6 @@ function openLevelSelect(): void {
     { onBack: openMenu, onSelect: startLevel },
     loadProgress(),
   );
-  void showMenuScene();
 }
 
 /** Stops drawing and forgets the current level before another screen replaces it. */
@@ -216,6 +215,7 @@ function mountLevel(level: LevelDefinition): Session {
         sound.play('echo');
         break;
       case 'wall-blocked':
+      case 'pulse-blocked':
       case 'exit-door-blocked':
       case 'echo-gate-blocked':
         sound.play('blocked');

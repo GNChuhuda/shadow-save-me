@@ -1,5 +1,5 @@
 import { Vector3, type Camera } from 'three';
-import { getGhost, getPlayer } from '../core/rules';
+import { getGhost, getPlayer, isPulseTile, nextBeat, pointsEqual } from '../core/rules';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { getMechanisms, mechanismMark } from '../ui/mechanisms';
@@ -20,6 +20,7 @@ interface Label {
 export class BoardLabels {
   private readonly root = document.createElement('div');
   private readonly labels: Label[] = [];
+  private readonly shutters: { node: HTMLElement; point: Point; beat: number }[] = [];
   private readonly point = new Vector3();
   private actors: Point[] = [];
 
@@ -27,6 +28,16 @@ export class BoardLabels {
     this.root.className = 'board-labels';
     this.root.setAttribute('aria-hidden', 'true');
     const { gates, pads, door } = getMechanisms(level);
+    if (level.mechanics.pulse) {
+      level.map.forEach((row, y) => [...row].forEach((cell, x) => {
+        if (!isPulseTile(cell)) return;
+        const node = document.createElement('b');
+        node.className = 'pulse-mark';
+        node.textContent = cell;
+        this.root.append(node);
+        this.shutters.push({ node, point: { x, y }, beat: Number(cell) });
+      }));
+    }
     // Place gates first so adjacent pads can move away from their frames.
     const names = [...gates.keys(), ...(door ? [door.tile] : []), ...pads.keys()];
     for (const tile of names) {
@@ -51,6 +62,10 @@ export class BoardLabels {
   sync(state: GameState, level: LevelDefinition): void {
     const ghost = getGhost(state, level);
     this.actors = ghost ? [getPlayer(state), ghost] : [getPlayer(state)];
+    for (const { node, point, beat } of this.shutters) {
+      node.classList.toggle('open', beat === nextBeat(state));
+      node.classList.toggle('occupied', pointsEqual(point, getPlayer(state)));
+    }
   }
 
   update(camera: Camera, width: number, height: number, won: boolean): void {
@@ -60,6 +75,12 @@ export class BoardLabels {
     this.root.classList.toggle('compact', small);
     const halfHeight = small ? 10 : 12;
     const focalLength = height * camera.projectionMatrix.elements[5] / 2;
+    for (const { point, node } of this.shutters) {
+      const p = this.point.set(point.x, FLOOR_TOP + 0.24, point.y).project(camera);
+      const x = Math.round((p.x + 1) * width / 2);
+      const y = Math.round((1 - p.y) * height / 2);
+      node.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+    }
 
     for (const label of this.labels) {
       const p = this.point.copy(label.anchor).project(camera);
@@ -119,7 +140,8 @@ export class BoardLabels {
       const dy = y - label.y;
       label.node.style.transform = `translate(${Math.round(label.x)}px, ${Math.round(label.y)}px)`;
       const length = Math.max(0, Math.hypot(dx, dy) - shorten);
-      label.line.style.transform = `rotate(${Math.atan2(-dx, dy)}rad) scaleY(${length})`;
+      // Scaling a one-pixel line overshoots at fractional display scaling.
+      label.line.style.transform = `rotate(${Math.atan2(-dx, dy)}rad) scaleY(${length / 100})`;
     }
   }
 

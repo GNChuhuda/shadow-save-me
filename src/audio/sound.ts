@@ -59,6 +59,8 @@ const AMBIENCE: Readonly<Record<ThemeId, readonly number[]>> = {
   'twin-belfry': [98, 147, 588],
   'crumbling-halls': [104, 156],
   'sunken-maze': [87, 131, 494],
+  'tidal-clock': [98, 147, 588],
+  'mirror-lake': [110, 165],
 };
 
 interface Ambience {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getNextGhost, isCollapsed, pointsEqual } from '../core/rules';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
+import { buildArchitecture } from './architecture';
 import { FLOOR_TOP, glowMaterial, seededRandom } from './helpers';
 import type { LevelTheme } from './themes';
 
@@ -27,63 +28,11 @@ export interface Board {
 
 /** Builds the floor, walls and inlays of one level from its map. */
 export function buildBoard(level: LevelDefinition, theme: LevelTheme): Board {
-  const group = new THREE.Group();
+  const group = buildArchitecture(level, theme);
   const random = seededRandom(level.id);
-  const { width, height } = level;
   const slabs: FragileSlab[] = [];
 
-  const slab = new THREE.Mesh(
-    new THREE.BoxGeometry(width + 0.6, 0.7, height + 0.6),
-    new THREE.MeshStandardMaterial({ color: theme.slab, roughness: 0.95 }),
-  );
-  slab.position.set((width - 1) / 2, -0.35, (height - 1) / 2);
-  group.add(slab);
-
-  const tileGeometry = new THREE.BoxGeometry(0.94, FLOOR_TOP, 0.94);
-  const wallGeometry = new THREE.BoxGeometry(0.98, 1, 0.98);
-  const wallMaterial = new THREE.MeshStandardMaterial({
-    color: theme.wall.color,
-    roughness: 0.85,
-    metalness: 0.05,
-  });
-  const floorBase = new THREE.Color(theme.floor.color);
-
-  level.map.forEach((row, z) => {
-    [...row].forEach((cell, x) => {
-      if (cell === '#') {
-        // Walls stay low enough that no tile is ever hidden from the camera.
-        const border = x === 0 || x === width - 1 || z === 0 || z === height - 1;
-        const [min, max] = border ? theme.wall.border : theme.wall.inner;
-        const wallHeight = min + random() * (max - min);
-        const wall = new THREE.Mesh(wallGeometry, wallMaterial);
-        wall.scale.y = wallHeight;
-        wall.position.set(x, wallHeight / 2, z);
-        wall.castShadow = true;
-        wall.receiveShadow = true;
-        group.add(wall);
-        return;
-      }
-
-      if (cell === '*') {
-        group.add(buildFragileSlab({ x, y: z }, theme, random, slabs));
-        return;
-      }
-
-      const shade =
-        ((x + z) % 2 === 0 ? 1 : -1) * 0.012 + (random() - 0.5) * theme.floor.variance;
-      const tile = new THREE.Mesh(
-        tileGeometry,
-        new THREE.MeshStandardMaterial({
-          color: floorBase.clone().offsetHSL(0, 0, shade),
-          roughness: 0.8,
-          metalness: 0.05,
-        }),
-      );
-      tile.position.set(x, FLOOR_TOP / 2, z);
-      tile.receiveShadow = true;
-      group.add(tile);
-    });
-  });
+  for (const tile of level.fragile) group.add(buildFragileSlab(tile, theme, random, slabs));
 
   for (const [fromTile, toTile] of theme.inlays) {
     const from = level.positions.markers[fromTile];
@@ -165,7 +114,7 @@ function buildFragileSlab(
   root.position.set(tile.x, 0, tile.y);
 
   const material = new THREE.MeshStandardMaterial({
-    color: theme.fragile.color,
+    color: new THREE.Color(theme.fragile.color).lerp(new THREE.Color(0xf7b360), 0.55),
     roughness: 0.92,
     metalness: 0.02,
   });
@@ -176,13 +125,23 @@ function buildFragileSlab(
   flagstone.receiveShadow = true;
   root.add(flagstone);
 
-  const crackMaterial = new THREE.MeshBasicMaterial({ color: theme.fragile.crack });
-  for (let index = 0; index < 4; index += 1) {
-    const crack = new THREE.Mesh(new THREE.BoxGeometry(0.3 + random() * 0.4, 0.006, 0.024), crackMaterial);
-    crack.position.set((random() - 0.5) * 0.36, FLOOR_TOP + 0.003, (random() - 0.5) * 0.36);
-    crack.rotation.y = random() * Math.PI;
-    root.add(crack);
-  }
+  // A single connected fracture stays legible even on the smallest boards.
+  const fissure = new THREE.Shape();
+  fissure.moveTo(0.23, 0.45);
+  fissure.lineTo(-0.16, 0.015);
+  fissure.lineTo(0.04, -0.035);
+  fissure.lineTo(-0.22, -0.45);
+  fissure.lineTo(0.16, 0.02);
+  fissure.lineTo(-0.01, 0.065);
+  fissure.lineTo(0.07, 0.19);
+  fissure.lineTo(0.35, 0.14);
+  fissure.lineTo(0.1, 0.25);
+  fissure.closePath();
+  const crack = new THREE.Mesh(new THREE.ShapeGeometry(fissure),
+    new THREE.MeshBasicMaterial({ color: theme.fragile.crack, side: THREE.DoubleSide }));
+  crack.rotation.set(-Math.PI / 2, 0, Math.floor(random() * 4) * Math.PI / 2);
+  crack.position.y = FLOOR_TOP + 0.004;
+  root.add(crack);
 
   const hole = new THREE.Group();
   const pit = new THREE.Mesh(

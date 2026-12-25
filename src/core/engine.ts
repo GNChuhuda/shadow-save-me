@@ -1,5 +1,6 @@
 import type { LevelDefinition } from '../levels/schema';
 import {
+  echoPosition,
   getBlockReason,
   getGhost,
   getInstantGate,
@@ -8,6 +9,7 @@ import {
   getTurn,
   isCollapsed,
   isFragileTile,
+  isPulseTile,
   pointsEqual,
   shouldUnlockExitDoor,
 } from './rules';
@@ -48,6 +50,10 @@ export function step(
 
   if (blockReason === 'wall') {
     return { state, moved: false, event: 'wall-blocked' };
+  }
+  if (blockReason === 'pulse') {
+    const pulse = getTile(level, destination);
+    return { state, moved: false, event: 'pulse-blocked', pulse: isPulseTile(pulse) ? pulse : undefined };
   }
   if (blockReason === 'collapsed') {
     return { state, moved: false, event: 'floor-blocked' };
@@ -113,8 +119,9 @@ export function step(
   if (getTurn(nextState) === level.delay) {
     return finish('ghost-appeared');
   }
+  const echoTarget = echoPosition(destination, level);
   const switchTile = level.mechanics.instantGates.find((gate) =>
-    pointsEqual(destination, level.positions.markers[gate.ghostSwitch]),
+    pointsEqual(echoTarget, level.positions.markers[gate.ghostSwitch]),
   )?.ghostSwitch;
   if (switchTile) {
     return finish('standing-on-a', { switchTile });
