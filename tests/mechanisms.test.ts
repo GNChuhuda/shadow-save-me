@@ -55,23 +55,24 @@ describe('机关配对与站位显示', () => {
   });
 
   it('第四关玩家站 B 不点亮开关，玩家单踩 F 或影子单踩 B 均不开 D', () => {
-    const playerOnB = after(level04, 21);
+    const playerOnB = after(level04, 10);
     expect(getMechanismState(level04, playerOnB, false).pressed.has('B')).toBe(false);
 
-    const playerOnF = step(after(level04, 17), 'right', level04).state;
-    const routeToI = ['right', 'right', 'right'] as const;
-    const atGate = routeToI.reduce((state, dir) => step(state, dir, level04).state, playerOnB);
+    const toF = ['left', 'down', 'down', 'down', 'down', 'left', 'left'] as const;
+    const playerOnF = toF.reduce((state, dir) => step(state, dir, level04).state, createInitialState(level04));
+    const awayFromF = ['down', 'up', 'down'] as const;
+    const ghostOnB = awayFromF.reduce((state, dir) => step(state, dir, level04).state, playerOnB);
     const playerOnly = getMechanismState(level04, playerOnF, false);
     expect(playerOnly.pressed).toEqual(new Set(['F']));
     expect(playerOnly.unlocked).toBe(false);
-    const ghostOnly = getMechanismState(level04, atGate, false);
+    const ghostOnly = getMechanismState(level04, ghostOnB, false);
     expect(ghostOnly.pressed).toEqual(new Set(['B']));
     expect(ghostOnly.unlocked).toBe(false);
   });
 
   it.each([
     { level: level01, turn: 8, pads: ['A', 'B'] },
-    { level: level04, turn: 24, pads: ['B', 'F'] },
+    { level: level04, turn: 13, pads: ['B', 'F'] },
   ])('$level.id 同时到位后离开仍显示 D 已打开，撤销至开门前重新锁定', ({ level, turn, pads }) => {
     const atDoor = after(level, turn);
     const opened = getMechanismState(level, atDoor, false);

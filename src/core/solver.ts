@@ -15,7 +15,7 @@ interface SearchNode {
 
 export function findShortestSolution(
   level: LevelDefinition,
-  maxTurns = 40,
+  maxTurns = Infinity,
 ): Solution | null {
   const initialState = createInitialState(level);
   const queue: SearchNode[] = [{ state: initialState, route: [] }];

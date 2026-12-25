@@ -10,6 +10,7 @@ interface Label {
   line: HTMLElement;
   anchor: Vector3;
   pad: boolean;
+  offset?: readonly [number, number];
   x: number;
   y: number;
   width: number;
@@ -40,6 +41,7 @@ export class BoardLabels {
       this.root.append(node);
       this.labels.push({
         node, line, pad, anchor: new Vector3(x, FLOOR_TOP + (pad ? 0.1 : 1.3), y),
+        offset: level.labelOffsets?.[tile],
         x: 0, y: 0, width: 0,
       });
     }
@@ -63,12 +65,17 @@ export class BoardLabels {
       const p = this.point.copy(label.anchor).project(camera);
       const x = (p.x + 1) * width / 2;
       const y = (1 - p.y) * height / 2;
-      p.copy(label.anchor);
-      p.y = FLOOR_TOP + 1.55;
-      p.project(camera);
       label.width = label.pad ? (small ? 32 : 41) : (small ? 19 : 24);
-      label.x = x;
-      label.y = (1 - p.y) * height / 2 - halfHeight;
+      if (label.offset) {
+        label.x = x + label.offset[0] * 2 * halfHeight;
+        label.y = y + label.offset[1] * 2 * halfHeight;
+      } else {
+        p.copy(label.anchor);
+        p.y = FLOOR_TOP + 1.55;
+        p.project(camera);
+        label.x = x;
+        label.y = (1 - p.y) * height / 2 - halfHeight;
+      }
 
       // Move neighbouring labels apart horizontally first. The resulting position
       // determines whether a label would cover an actor's head on a narrow board.
@@ -82,17 +89,18 @@ export class BoardLabels {
         }
       }
 
-      let occupied = false;
+      let shorten = 0;
       for (const actor of this.actors) {
-        if (actor.x === label.anchor.x && actor.y === label.anchor.z) occupied = true;
         p.set(actor.x, FLOOR_TOP + 0.6, actor.y);
         const size = focalLength / camera.position.distanceTo(p);
+        if (actor.x === label.anchor.x && actor.y === label.anchor.z) shorten = size * 0.65;
         p.project(camera);
         const dx = (p.x + 1) * width / 2 - label.x;
         const head = (1 - p.y) * height / 2 - size * 0.58;
         if (Math.abs(dx) < label.width / 2 + size * 0.44 &&
             label.y + halfHeight > head && label.y - halfHeight < head + size) {
-          label.y = head - halfHeight - 2;
+          if (label.offset) label.x += (dx > 0 ? -1 : 1) * (label.width / 2 + size * 0.44 - Math.abs(dx) + 2);
+          else label.y = head - halfHeight - 2;
         }
       }
 
@@ -105,12 +113,13 @@ export class BoardLabels {
           label.y = other.y - gap;
         }
       }
-      label.y = Math.max(halfHeight + 3, label.y);
+      label.y = Math.max(halfHeight + 3, Math.min(height - halfHeight - 3, label.y));
+      label.x = Math.max(label.width / 2 + 4, Math.min(width - label.width / 2 - 4, label.x));
       const dx = x - label.x;
       const dy = y - label.y;
       label.node.style.transform = `translate(${Math.round(label.x)}px, ${Math.round(label.y)}px)`;
-      if (label.line.hidden !== occupied) label.line.hidden = occupied;
-      label.line.style.transform = `rotate(${Math.atan2(-dx, dy)}rad) scaleY(${Math.hypot(dx, dy)})`;
+      const length = Math.max(0, Math.hypot(dx, dy) - shorten);
+      label.line.style.transform = `rotate(${Math.atan2(-dx, dy)}rad) scaleY(${length})`;
     }
   }
 

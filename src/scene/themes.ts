@@ -69,7 +69,9 @@ export const THEMES: Readonly<Record<ThemeId, LevelTheme>> = {
     bloom: { strength: 0.5, radius: 0.6, threshold: 0.84 },
     inlays: [
       ['A', 'C'],
+      ['A', 'B'],
       ['G', 'H'],
+      ['G', 'I'],
     ],
     inlayColor: '#a8ecff',
     fragile: { color: '#7f93a8', crack: '#08131b', hole: '#040a0f' },

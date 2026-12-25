@@ -10,6 +10,7 @@ import type { LevelDefinition } from './levels/schema';
 import type { SceneView } from './scene/SceneView';
 import { bindGameControls } from './ui/controls';
 import { feedbackForEvent, initialFeedback } from './ui/feedback';
+import { completedRoute, routeBadges } from './ui/routes';
 import {
   collectGameElements,
   renderGame,
@@ -193,7 +194,17 @@ function mountLevel(level: LevelDefinition): Session {
     switch (result.event) {
       case 'won':
         sound.play('win');
-        if (!wasWon) recordWin(level.id, getTurn(state));
+        if (!wasWon) {
+          const route = completedRoute(level, state);
+          const progress = recordWin(level.id, getTurn(state), route?.id);
+          elements.winRoutes.innerHTML = routeBadges(level, progress, route?.id);
+          if (route) {
+            elements.winTitle.textContent = `✦ ${route.label} · 通关`;
+            elements.restartButton.textContent = level.routes?.some(({ id }) => !progress.routeBests?.[id])
+              ? '挑战另一条路线 ↺'
+              : '再玩一次 ↺';
+          }
+        }
         break;
       case 'door-unlocked':
         sound.play('unlock');

@@ -50,20 +50,13 @@ describe('死局检测', () => {
     expect(state.won).toBe(true);
   });
 
-  it('第二关：走错岔路后停在 G 也不是死局，可以自己退回重来', () => {
-    const wrongLowerRoute: readonly Direction[] = [
-      'down',
-      'down',
-      'right',
-      'right',
-      'down',
-      'right',
-      'up',
-    ];
-    const atG = follow(wrongLowerRoute, level02);
-
+  it('第二关：只对齐第一扇门，可以从 G 退回重来', () => {
+    const atG = follow([...level02.verifiedRoute.slice(0, 8), 'right', 'down', 'right'], level02);
+    expect(atG.path[11]).toEqual(level02.positions.markers.G);
     expect(isDeadEnd(atG, level02)).toBe(false);
     expect(findLatestLiveTurn(atG, level02)).toBeNull();
+    const back = follow(['left', 'left', 'up'], level02, atG);
+    expect(follow(level02.verifiedRoute.slice(8), level02, back).won).toBe(true);
   });
 
   it('回溯到某一步的结果与逐步撤销到那一步完全一致', () => {
@@ -74,15 +67,16 @@ describe('死局检测', () => {
     expect(rewindTo(unlocked, 0)).toEqual(createInitialState(level01));
   });
 
-  it('第三关：在易碎岔路里走得太深，回头路被影子踩塌后就是死局', () => {
-    const entrance = follow([...level03.verifiedRoute.slice(0, 10), 'right', 'up'], level03);
-    const oneStepIn = follow(['right'], level03, entrance);
-    expect(isDeadEnd(oneStepIn, level03)).toBe(false);
+  it('第三关：提前消耗第一座桥或错过 B，回溯到最后一个可行分支', () => {
+    const bridge = follow(['down', 'down'], level03);
+    expect(isDeadEnd(bridge, level03)).toBe(true);
+    expect(findLatestLiveTurn(bridge, level03)).toBe(1);
 
-    const trapped = follow(['right', 'right', 'up'], level03, oneStepIn);
-    expect(getTurn(trapped)).toBe(16);
+    const trapped = follow([...level03.verifiedRoute.slice(0, 22), 'down', 'left'], level03);
+    expect(getTurn(trapped)).toBe(24);
     expect(isDeadEnd(trapped, level03)).toBe(true);
-    expect(findLatestLiveTurn(trapped, level03)).toBe(14);
+    expect(findLatestLiveTurn(trapped, level03)).toBe(22);
+    expect(follow(level03.verifiedRoute.slice(22), level03, rewindTo(trapped, 22)).won).toBe(true);
   });
 
   it('第三关：通关路线上的每一步都不是死局', () => {
@@ -93,31 +87,19 @@ describe('死局检测', () => {
     }
   });
 
-  it('第四关：先穿过 I 才想起出口门，就被关在了出口门外', () => {
-    const atB = follow(level04.verifiedRoute.slice(0, 21), level04);
-    expect(isDeadEnd(atB, level04)).toBe(false);
-
-    // Standing on the gate itself you may still turn back; one step further is too late.
-    const onGate = follow(['right', 'right', 'right'], level04, atB);
-    expect(isDeadEnd(onGate, level04)).toBe(false);
-
-    const pastI = follow(['up'], level04, onGate);
-    expect(getTurn(pastI)).toBe(25);
+  it('第四关：还未解锁 D 就过 I，会被困在出口一侧', () => {
+    const pastI = follow([...level04.verifiedRoute.slice(0, 10), 'left', 'right', 'down', 'down', 'right'], level04);
+    expect(pastI.path[15]).toEqual(level04.positions.markers.I);
     expect(pastI.doorUnlockedAt).toBeNull();
     expect(isDeadEnd(pastI, level04)).toBe(true);
-    expect(findLatestLiveTurn(pastI, level04)).toBe(24);
+    expect(findLatestLiveTurn(pastI, level04)).toBe(14);
   });
 
-  it('第四关：把 B 旁边的易碎地板用来穿行，出口门就再也打不开了', () => {
-    const junction = follow(level04.verifiedRoute.slice(0, 17), level04);
-    const through: readonly Direction[] = ['right', 'right', 'up', 'up'];
-    const onB = follow(through, level04, junction);
-    expect(isDeadEnd(onB, level04)).toBe(false);
-
-    const wasted = follow(['left'], level04, onB);
-    expect(getTurn(wasted)).toBe(22);
-    expect(wasted.doorUnlockedAt).toBeNull();
+  it('第四关：回头走掉第二座碎桥，导致回程中断', () => {
+    const wasted = follow([...level04.verifiedRoute.slice(0, 7), 'up', 'up', 'right', 'right'], level04);
+    expect(getTurn(wasted)).toBe(11);
     expect(isDeadEnd(wasted, level04)).toBe(true);
-    expect(findLatestLiveTurn(wasted, level04)).toBe(21);
+    expect(findLatestLiveTurn(wasted, level04)).toBe(10);
+    expect(isDeadEnd(undo(wasted), level04)).toBe(false);
   });
 });

@@ -24,6 +24,9 @@ export interface GameElements {
   readonly par: HTMLElement;
   readonly feedback: HTMLElement;
   readonly winOverlay: HTMLElement;
+  readonly winTitle: HTMLElement;
+  readonly winRoutes: HTMLElement;
+  readonly restartButton: HTMLButtonElement;
   readonly finalTurns: HTMLElement;
   readonly hintText: HTMLElement;
   readonly hintButton: HTMLButtonElement;
@@ -59,6 +62,9 @@ export function collectGameElements(root: ParentNode): GameElements {
     par: required(root, '#par'),
     feedback: required(root, '#feedback'),
     winOverlay: required(root, '#win-overlay'),
+    winTitle: required(root, '#win-title'),
+    winRoutes: required(root, '#win-routes'),
+    restartButton: required(root, '#win-restart'),
     finalTurns: required(root, '#final-turns'),
     hintText: required(root, '#hint-text'),
     hintButton: required(root, '#hint'),

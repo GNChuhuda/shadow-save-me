@@ -1,6 +1,7 @@
 import type { LevelDefinition } from '../levels/schema';
 import { getTheme } from '../scene/themes';
 import { mechanismKey } from './mechanisms';
+import { routeBadges } from './routes';
 import type { LevelProgress } from './settings';
 
 export interface MenuCallbacks {
@@ -112,7 +113,7 @@ export function showLevelSelect(
       </div>
       <section class="panel select-panel" aria-labelledby="select-title">
         <h1 id="select-title">选择<span>关卡</span></h1>
-        <p class="desc">共 ${levels.length} 关 · 影子会跟着你三步前的脚印走。</p>
+        <p class="desc">共 ${levels.length} 关 · 从第二关起，走通任一路线即可过关。</p>
         <div class="level-list">
           ${levels
             .map(
@@ -122,7 +123,7 @@ export function showLevelSelect(
                   <span class="level-copy">
                     <strong>${level.title}<small class="level-theme">${getTheme(level.theme).title}</small></strong>
                     <small>${level.tagline}</small>
-                    ${renderProgress(progress[level.id])}
+                    ${routeBadges(level, progress[level.id]) || renderProgress(progress[level.id])}
                   </span>
                   <span class="level-arrow">→</span>
                 </button>
@@ -192,9 +193,10 @@ export function showGameScreen(
       </div>
       <div id="win-overlay" class="win-overlay" aria-live="polite">
         <div class="win-card">
-          <h2>✦ 时间同步成功</h2>
+          <h2 id="win-title">✦ 时间同步成功</h2>
           <p>${level.victoryText}</p>
-          <p class="win-stats">本关用了 <strong id="final-turns">0</strong> 步 · 最短 <span id="final-par">–</span> 步</p>
+          <p class="win-stats">本次 <strong id="final-turns">0</strong> 步 · 全关最短 <span id="final-par">–</span> 步</p>
+          <div id="win-routes"></div>
           <div class="win-actions">
             <button class="primary" id="win-next">下一关 →</button>
             <button class="primary" id="win-restart">再玩一次 ↺</button>

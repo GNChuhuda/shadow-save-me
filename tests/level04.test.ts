@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState, step } from '../src/core/engine';
-import { getPlayer, getTurn } from '../src/core/rules';
+import { getGhost, getPlayer, getTurn, isCollapsed } from '../src/core/rules';
 import { findShortestSolution } from '../src/core/solver';
 import type { Direction, GameState, StepResult } from '../src/core/types';
 import { level04 } from '../src/levels/level04';
@@ -18,57 +18,101 @@ function play(
   );
 }
 
-describe('第四关 二次回响', () => {
-  it('记录的路线 36 步通关，出口门在穿过最后一道门 I 之前打开', () => {
-    const { state, results } = play(level04.verifiedRoute);
-    const turnOf = (event: StepResult['event']): number =>
-      results.findIndex((result) => result.event === event) + 1;
-    const gatePasses = results
-      .map((result, index) => (result.event === 'echo-gate-passed' ? index + 1 : 0))
-      .filter(Boolean);
+const route = level04.verifiedRoute;
+const { markers } = level04.positions;
 
+describe('第四关 二次回响', () => {
+  it('从两个方向进入同一个 B 路口，先连过 H、F，再连过 G、I', () => {
+    const { state, results } = play(route);
+    expect(results.every((result) => result.moved)).toBe(true);
     expect(state.won).toBe(true);
-    expect(getTurn(state)).toBe(36);
-    expect(
-      results
-        .filter((result) => result.event === 'echo-gate-passed')
-        .map((result) => result.gate?.tile),
-    ).toEqual(['G', 'H', 'I']);
-    expect(turnOf('door-unlocked')).toBe(24);
-    expect(turnOf('door-unlocked')).toBeLessThan(gatePasses[2]);
+    expect(getTurn(state)).toBe(45);
+    expect(state.path[26]).toEqual(markers.D);
+    expect(results.filter((result) => result.gate).map((result) => result.gate?.tile))
+      .toEqual(['H', 'G', 'I']);
+
+    for (const [turn, player, ghost] of [
+      [12, 'H', 'C'],
+      [13, 'F', 'B'],
+      [38, 'G', 'A'],
+      [39, 'I', 'B'],
+    ] as const) {
+      const atTurn = results[turn - 1].state;
+      expect(getPlayer(atTurn)).toEqual(markers[player]);
+      expect(getGhost(atTurn, level04)).toEqual(markers[ghost]);
+    }
+  });
+
+  it('三道门都必须从三格外出发，无法在门口原地折返对齐', () => {
+    for (const { tile, ghostSwitch } of level04.mechanics.instantGates) {
+      const gate = markers[tile];
+      const pad = markers[ghostSwitch];
+      expect(Math.abs(gate.x - pad.x) + Math.abs(gate.y - pad.y)).toBe(level04.delay);
+    }
   });
 
   it('最短步数与提示里写的一致', () => {
-    expect(findShortestSolution(level04)?.turns).toBe(36);
-    expect(level04.hints[2]).toContain('36 步');
+    expect(findShortestSolution(level04)?.turns).toBe(45);
+    expect(level04.hints[2]).toContain('45 步');
+  });
+
+  it('上下两座桥的去程、回程可以互换，两条路线都达到最短步数', () => {
+    const upperFirst: Direction[] = [
+      'left', 'left', 'left', 'left', 'left', 'down', 'down',
+      ...route.slice(7, 17),
+      'left', 'left', 'left', 'left', 'up', 'up',
+      ...route.slice(23),
+    ];
+    const upper = { x: 9, y: 1 };
+    const lower = { x: 9, y: 3 };
+    for (const [moves, first, second] of [
+      [route, lower, upper],
+      [upperFirst, upper, lower],
+    ] as const) {
+      const { state, results } = play(moves);
+      const unlocked = results[12].state;
+      expect(isCollapsed(unlocked, level04, first)).toBe(true);
+      expect(isCollapsed(unlocked, level04, second)).toBe(false);
+      expect(isCollapsed(state, level04, second)).toBe(true);
+      expect(state.won).toBe(true);
+      expect(getTurn(state)).toBe(45);
+    }
   });
 
   it('影子和你在同一回合分别站上 B 与 F 时，出口门才永久打开', () => {
-    const before = play(level04.verifiedRoute.slice(0, 23)).state;
+    const before = play(route.slice(0, 12)).state;
     expect(before.doorUnlockedAt).toBeNull();
-
-    const unlock = step(before, 'left', level04);
+    const unlock = step(before, 'up', level04);
     expect(unlock.event).toBe('door-unlocked');
-    expect(getPlayer(unlock.state)).toEqual(level04.positions.markers.F);
-    expect(unlock.state.doorUnlockedAt).toBe(24);
+    expect(unlock.state.doorUnlockedAt).toBe(13);
+    expect(play(route.slice(13), unlock.state).state.doorUnlockedAt).toBe(13);
   });
 
-  it('只是站在 F 上、影子不在 B 时，出口门保持关闭', () => {
-    const junction = play(level04.verifiedRoute.slice(0, 17)).state;
-    const onF = step(junction, 'right', level04);
-
-    expect(onF.moved).toBe(true);
+  it('从起点直接去 F，影子不在 B 时，出口门保持关闭', () => {
+    const nearF = play(['left', 'down', 'down', 'down', 'down', 'left']).state;
+    const onF = step(nearF, 'left', level04);
+    expect(getPlayer(onF.state)).toEqual(markers.F);
     expect(onF.event).toBe('standing-on-b-without-ghost');
     expect(onF.state.doorUnlockedAt).toBeNull();
   });
 
-  it('B 旁边的易碎地板只能用一次：从 F 这一侧进出之后，它就塌了', () => {
-    const atB = play(level04.verifiedRoute.slice(0, 21)).state;
-    const unlocked = play(level04.verifiedRoute.slice(21, 25), atB);
+  it('两次进 B 前记下的开关不同，互换出路时第一扇门就会挡住玩家', () => {
+    const fromC = play(route.slice(0, 10)).state;
+    const fromA = play(route.slice(0, 36)).state;
+    expect(getPlayer(fromC)).toEqual(markers.B);
+    expect(getPlayer(fromA)).toEqual(markers.B);
+    expect(play(['down', 'down'], fromC).results[1]).toMatchObject({
+      event: 'echo-gate-blocked', gate: { tile: 'G' },
+    });
+    expect(play(['right', 'right'], fromA).results[1]).toMatchObject({
+      event: 'echo-gate-blocked', gate: { tile: 'H' },
+    });
+  });
 
-    expect(unlocked.results[unlocked.results.length - 1].collapsed).toEqual([{ x: 10, y: 6 }]);
-    const backBeside = play(['right', 'right'], unlocked.state).state;
-    expect(getPlayer(backBeside)).toEqual({ x: 10, y: 7 });
-    expect(step(backBeside, 'up', level04).event).toBe('floor-blocked');
+  it('开 D 后不能从已经塌陷的原桥返回', () => {
+    const atFork = play(route.slice(0, 17)).state;
+    const besideBridge = step(atFork, 'left', level04);
+    expect(getPlayer(besideBridge.state)).toEqual({ x: 10, y: 3 });
+    expect(step(besideBridge.state, 'left', level04).event).toBe('floor-blocked');
   });
 });

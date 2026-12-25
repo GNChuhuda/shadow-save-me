@@ -17,6 +17,13 @@ export interface LevelGuide {
   readonly goal: string;
 }
 
+/** A route is credited by the first one of these landmarks on the winning path. */
+export interface RouteChoice {
+  readonly id: string;
+  readonly label: string;
+  readonly via: string | Point;
+}
+
 export interface LevelMechanics {
   readonly allowWait: boolean;
   readonly instantGates: readonly InstantGateConfig[];
@@ -47,6 +54,9 @@ export interface LevelConfig {
   readonly guide: LevelGuide;
   readonly hints: readonly string[];
   readonly verifiedRoute: readonly Direction[];
+  readonly routes?: readonly RouteChoice[];
+  /** Screen offsets in badge heights from the pad or top of the gate. */
+  readonly labelOffsets?: Readonly<Record<string, readonly [number, number]>>;
   readonly mechanics: LevelMechanics;
 }
 
@@ -119,6 +129,12 @@ export function defineLevel(config: LevelConfig): LevelDefinition {
   const markers = Object.fromEntries(
     [...markerTiles].map((tile) => [tile, findUniqueTile(config.map, tile)]),
   );
+
+  for (const route of config.routes ?? []) {
+    const via = typeof route.via === 'string' ? markers[route.via] : route.via;
+    const cell = via && config.map[via.y]?.[via.x];
+    if (!cell || cell === '#') throw new Error(`路线 ${route.id} 的途经点无效`);
+  }
 
   const fragile: Point[] = [];
   config.map.forEach((row, y) => {

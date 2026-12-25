@@ -59,30 +59,30 @@ describe('反馈文字与辅助显示', () => {
         ...level.mechanics.instantGates.map((gate) => gate.passedMessage),
       ].join(' ');
 
-    expect(alwaysVisible(level02)).not.toContain('岔路');
-    expect(alwaysVisible(level02)).not.toContain('两条');
+    expect(alwaysVisible(level02)).not.toMatch(/A 后立即|从 A 向右|[↑↓←→]{2}/);
+    expect(level02.hints[1]).toContain('踩 A 后立即');
     expect(alwaysVisible(level01)).not.toContain('绕路');
-    expect(level02.hints[2]).toContain('↓ ↓ → → ↑');
+    expect(level02.hints[2]).toContain('↑ ↑ ↑ → →');
   });
 
   it('影子踩塌地板会如实告知，不依赖辅助显示', () => {
-    const before = follow(level03.verifiedRoute.slice(0, 10), level03);
+    const before = follow(level03.verifiedRoute.slice(0, 12), level03);
     const collapse = step(before, 'down', level03);
 
     expect(collapse.collapsed).toHaveLength(1);
     for (const assist of [false, true]) {
       const feedback = feedbackForEvent(collapse, collapse.state, level03, { assist });
       expect(feedback.message).toContain('踩塌');
-      expect(feedback.message).toContain('已走 11 步');
+      expect(feedback.message).toContain('已走 13 步');
     }
   });
 
   it('被塌陷挡住时说明原因，并提示这一步没有计入回合', () => {
     const beside = follow(
-      [...level03.verifiedRoute.slice(0, 11), 'up', 'left'],
+      ['down', 'down', 'left', 'left', 'right'],
       level03,
     );
-    const blocked = step(beside, 'up', level03);
+    const blocked = step(beside, 'right', level03);
     const feedback = feedbackForEvent(blocked, beside, level03);
 
     expect(feedback.message).toContain('踩塌');
@@ -91,8 +91,8 @@ describe('反馈文字与辅助显示', () => {
   });
 
   it('出口门的提示文字跟随本关实际使用的开关', () => {
-    const junction = follow(level04.verifiedRoute.slice(0, 17), level04);
-    const onF = step(junction, 'right', level04);
+    const junction = follow(['left', 'down', 'down', 'down', 'down', 'left'], level04);
+    const onF = step(junction, 'left', level04);
     const feedback = feedbackForEvent(onF, onF.state, level04);
 
     expect(feedback.message).toContain('F');
@@ -101,17 +101,27 @@ describe('反馈文字与辅助显示', () => {
 
   it('第四关提示区分两人的位置，并说明共同开启 D', () => {
     expect(level04.initialFeedback).toMatch(/影子踩 B.*你踩 F.*同时.*D/);
-    const beforeB = follow(level04.verifiedRoute.slice(0, 20), level04);
-    const onB = step(beforeB, 'right', level04);
+    const beforeB = follow(level04.verifiedRoute.slice(0, 9), level04);
+    const onB = step(beforeB, 'down', level04);
     const feedback = feedbackForEvent(onB, onB.state, level04);
     expect(feedback.message).toMatch(/影子踩 B.*进 I.*同时踩 F 开 D/);
   });
 
   it('第四关永久开门后再踩 F，不再提示影子缺席', () => {
-    const afterUnlock = follow(level04.verifiedRoute.slice(0, 25), level04);
-    const backToF = step(afterUnlock, 'right', level04);
+    const afterUnlock = follow(level04.verifiedRoute.slice(0, 14), level04);
+    const backToF = step(afterUnlock, 'left', level04);
     const feedback = feedbackForEvent(backToF, backToF.state, level04);
     expect(feedback.message).toContain('D 已永久开启');
     expect(feedback.success).toBe(true);
+  });
+
+  it('未开 D 就从 I 抵达终点，应解释出口为何不通', () => {
+    const before = follow([
+      ...level04.verifiedRoute.slice(0, 10), 'left', 'right', 'down', 'down', 'right',
+      ...level04.verifiedRoute.slice(39, 44),
+    ], level04);
+    const exit = step(before, 'up', level04);
+    expect(exit.state.won).toBe(false);
+    expect(feedbackForEvent(exit, exit.state, level04).message).toContain('出口仍锁着');
   });
 });

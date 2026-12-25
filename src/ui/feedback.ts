@@ -110,6 +110,9 @@ export function feedbackForEvent(
       };
     case 'moved': {
       const turn = getTurn(state);
+      if (door && !isExitDoorOpen(state) && getTile(level, getPlayer(state)) === level.mechanics.exit.tile) {
+        return { message: `出口仍锁着。先让影子踩 ${door.ghostSwitch}、你踩 ${door.playerSwitch}，同时开 ${door.tile}。`, success: false };
+      }
       // A collapse changes the map for good, so it is always reported, assist or not.
       if (result.collapsed) {
         return {

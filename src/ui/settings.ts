@@ -50,6 +50,7 @@ export function saveMuted(muted: boolean): void {
 export interface LevelProgress {
   readonly completed: boolean;
   readonly bestTurns: number | null;
+  readonly routeBests?: Readonly<Record<string, number>>;
 }
 
 const EMPTY_PROGRESS: Readonly<Record<string, LevelProgress>> = {};
@@ -65,12 +66,16 @@ export function loadProgress(): Readonly<Record<string, LevelProgress>> {
   }
 }
 
-export function recordWin(levelId: string, turns: number): void {
+export function recordWin(levelId: string, turns: number, routeId?: string): LevelProgress {
   const progress = { ...loadProgress() };
   const previous = progress[levelId]?.bestTurns ?? null;
+  const routeBests = { ...progress[levelId]?.routeBests };
+  if (routeId) routeBests[routeId] = Math.min(routeBests[routeId] ?? turns, turns);
   progress[levelId] = {
     completed: true,
     bestTurns: previous === null ? turns : Math.min(previous, turns),
+    routeBests,
   };
   write('progress', JSON.stringify(progress));
+  return progress[levelId];
 }
