@@ -205,6 +205,7 @@ function mountLevel(level: LevelDefinition): Session {
           }
         }
         break;
+      case 'seal-lit':
       case 'door-unlocked':
         sound.play('unlock');
         break;

@@ -1,11 +1,12 @@
 import type { InstantGateConfig, LevelDefinition } from '../levels/schema';
+import { correspondingPoint } from './space';
 import type { Direction, GameState, Point } from './types';
 
 export type BlockReason = 'wall' | 'echo-gate' | 'exit-door' | 'collapsed' | 'pulse' | null;
 
-/** Maps a history point into echo space. The same reflection maps a pad back to the player's side. */
+/** Maps a history point into echo space. Right-hand targets map back to the source tile. */
 export function echoPosition(point: Point, level: LevelDefinition): Point {
-  return level.mechanics.mirror ? { x: level.width - 1 - point.x, y: point.y } : point;
+  return correspondingPoint(point, level.width, level.mechanics);
 }
 
 /** The HUD and shutters always show the beat of the move being considered. */
@@ -74,7 +75,7 @@ export function getStateKey(state: GameState, level: LevelDefinition): string {
     .map(({ x, y }) => `${x},${y}`)
     .join(';');
   const phase = level.mechanics.pulse ? String(nextBeat(state)) : '';
-  const door = phase + (state.doorUnlockedAt === null ? 'locked' : 'open');
+  const door = phase + (state.doorUnlockedAt === null ? state.firstSeal?.tile ?? 'locked' : 'open');
   return level.fragile.length === 0
     ? `${door}|${recent}`
     : `${door}|${getCollapsedMask(state, level)}|${recent}`;
@@ -164,15 +165,22 @@ export function getBlockReason(
   return null;
 }
 
-export function shouldUnlockExitDoor(
-  state: GameState,
-  level: LevelDefinition,
-): boolean {
-  const door = level.mechanics.persistentDoor;
-  if (!door) return false;
+/** The first star stays lit until the player rewinds past its activation. */
+export function isSealLit(state: GameState, tile: string): boolean {
+  return isExitDoorOpen(state) || state.firstSeal?.tile === tile;
+}
 
-  return (
-    pointsEqual(getGhost(state, level), level.positions.markers[door.ghostSwitch]) &&
-    pointsEqual(getPlayer(state), level.positions.markers[door.playerSwitch])
+export function syncedPlayerPad(state: GameState, level: LevelDefinition): string | undefined {
+  const door = level.mechanics.persistentDoor;
+  if (!door || !pointsEqual(getGhost(state, level), level.positions.markers[door.ghostSwitch])) return;
+  return [door.playerSwitch, door.secondPlayerSwitch].find((tile) =>
+    tile && pointsEqual(getPlayer(state), level.positions.markers[tile]),
   );
+}
+
+export function shouldUnlockExitDoor(state: GameState, level: LevelDefinition): boolean {
+  const tile = syncedPlayerPad(state, level);
+  if (!tile) return false;
+  return !level.mechanics.persistentDoor?.secondPlayerSwitch ||
+    (state.firstSeal !== undefined && state.firstSeal.tile !== tile);
 }

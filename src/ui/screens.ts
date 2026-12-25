@@ -78,6 +78,13 @@ function mapPreview(level: LevelDefinition): string {
   if (level.mechanics.mirror) {
     cells.push(`<path d="M${level.width * 5 - .5} 0v${level.height * 10}" stroke="#9deaff" stroke-width="2"/>`);
   }
+  if (level.mechanics.rotate) {
+    const x = level.width * 5 - 0.5;
+    const y = level.height * 5 - 0.5;
+    cells.push(`<path d="M${x} 0v${level.height * 10}" stroke="#ecbd76" stroke-width="1"/>
+      <circle cx="${x}" cy="${y}" r="9" fill="#322440" stroke="#ffdc8c"/>
+      <text x="${x}" y="${y + 5}" font-size="15" font-weight="bold" fill="#ffdc8c" text-anchor="middle">↷</text>`);
+  }
   return `<svg class="mini-map" viewBox="0 0 ${level.width * 10} ${level.height * 10}"
     aria-hidden="true">${cells.join('')}</svg>`;
 }

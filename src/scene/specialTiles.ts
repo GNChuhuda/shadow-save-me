@@ -12,19 +12,113 @@ interface Shutter {
   raised: boolean;
 }
 
+/** A shared strip of graduations, turned with the courtyard. Each long tick lines up with a tile. */
+function drawScale(ctx: CanvasRenderingContext2D, count: number, dial: boolean): void {
+  const end = count / 2 - 0.25;
+  const gold = '#ffc163';
+  const blue = '#85dbff';
+  const path = (points: number[][], color: string) => {
+    ctx.beginPath();
+    for (const [x, y] of points) ctx.lineTo(x, y);
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  const disc = (r: number, color: string) => {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, 2 * Math.PI);
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+
+  ctx.fillStyle = '#21183c';
+  ctx.fillRect(-end, -0.13, end * 2, 0.26);
+  ctx.fillStyle = '#bc813c';
+  ctx.fillRect(-end, -0.022, end * 2, 0.044);
+  for (let i = 0; i <= (count - 1) * 2; i++) {
+    const x = (i - count + 1) / 2;
+    if (Math.abs(x) < 0.6) continue;
+    const h = i % 2 ? 0.075 : 0.18;
+    ctx.fillStyle = i % 2 ? '#d49957' : '#ffe5a9';
+    ctx.fillRect(x - 0.024, -h, 0.048, 2 * h);
+  }
+  // Asymmetric tips make the mapping unambiguous even far away from the pointers.
+  for (const x of [-end, end]) {
+    path([[x, -0.21], [x + 0.16, 0], [x, 0.21], [x - 0.16, 0]], x < 0 ? blue : gold);
+    path([[x, -0.1], [x + 0.06, 0], [x, 0.1], [x - 0.06, 0]], '#fffce3');
+  }
+
+  disc(0.48, '#aa7839');
+  disc(0.448, '#191332');
+  if (dial) {
+    // The strip runs down the divider. Counter-rotate the dial so its head ends at three o'clock.
+    ctx.rotate(-Math.PI / 2);
+    ctx.beginPath();
+    ctx.arc(0, 0, 0.307, 0.46 * Math.PI, 1.93 * Math.PI);
+    ctx.strokeStyle = gold;
+    ctx.lineWidth = 0.098;
+    ctx.stroke();
+    path([[0.125, -0.082], [0.444, -0.13], [0.32, 0.19]], '#ffda79');
+    path([[0, -0.16], [0.05, -0.05], [0.14, 0], [0.05, 0.05], [0, 0.16],
+      [-0.05, 0.05], [-0.14, 0], [-0.05, -0.05]], blue);
+  } else {
+    path([[-0.355, 0.26], [0, -0.422], [0.355, 0.26], [0, 0.1]], gold);
+    path([[-0.355, 0.26], [0, -0.422], [0, 0.1]], '#fff5bb');
+    path([[0, 0.17], [0.088, 0.29], [0, 0.41], [-0.088, 0.29]], blue);
+  }
+}
+
 /** Time only animates the hardware. The game state alone determines which gates open. */
 export class SpecialTiles {
   readonly group = new THREE.Group();
   private readonly shutters: Shutter[] = [];
   private readonly seam = glowMaterial(0x7ddfff, 0.5);
+  private inlay?: THREE.MeshBasicMaterial;
 
   constructor(private readonly level: LevelDefinition) {
     if (level.mechanics.mirror) this.buildMirror(level);
+    if (level.mechanics.rotate) this.buildAstrolabe(level);
     if (level.mechanics.pulse) {
       level.map.forEach((row, y) => [...row].forEach((cell, x) => {
         if (isPulseTile(cell)) this.buildShutter({ x, y }, Number(cell));
       }));
     }
+  }
+
+  /** Three wall inlays share one atlas and one draw call. No markings on walkable tiles. */
+  private buildAstrolabe(level: LevelDefinition): void {
+    const length = level.height - 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = length * 128;
+    canvas.height = 2 * 128;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(128, 128);
+    ctx.translate(length / 2, 0.5);
+    drawScale(ctx, length, false);
+    ctx.translate(0, 1);
+    drawScale(ctx, length, true);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    this.inlay = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+
+    const positions: number[] = [];
+    const uv: number[] = [];
+    const mid = (level.height - 1) / 2;
+    const strip = (x: number, z: number, vertical: boolean, dial = false) => {
+      for (const [u, v] of [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]) {
+        const along = (u - 0.5) * length;
+        const across = 0.5 - v;
+        positions.push(x + (vertical ? -across : along), 0.655, z + (vertical ? along : across));
+        uv.push(u, (v + (dial ? 0 : 1)) / 2);
+      }
+    };
+    strip(mid, 0, false);
+    strip(level.width - 1, mid, true);
+    strip((level.width - 1) / 2, mid, true, true);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    this.group.add(new THREE.Mesh(geometry, this.inlay));
   }
 
   private buildMirror(level: LevelDefinition): void {
@@ -77,6 +171,7 @@ export class SpecialTiles {
   }
 
   update(dt: number, time: number): void {
+    if (this.inlay) this.inlay.opacity = 0.94 + 0.06 * Math.sin(time * 1.7);
     this.seam.opacity = 0.68 + Math.sin(time * 1.9) * 0.13;
     for (const { panel, raised } of this.shutters) {
       panel.scale.y = THREE.MathUtils.damp(panel.scale.y, raised ? 1 : 0.015, 18, dt);

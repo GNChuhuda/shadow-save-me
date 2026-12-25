@@ -1,4 +1,5 @@
 import {
+  echoPosition,
   getGhost,
   getNextGhost,
   getPlayer,
@@ -106,6 +107,14 @@ function createTile(
 
   if (cell === '#') classes.push('wall');
   if (level.mechanics.mirror && point.x === (level.width - 1) / 2) classes.push('mirror-axis');
+  if (level.mechanics.rotate) {
+    const axis = (level.width - 1) / 2;
+    const mid = (level.height - 1) / 2;
+    if (point.x === axis) classes.push('dial-axis');
+    if (point.x === axis && point.y === mid) tile.textContent = '↷';
+    if (point.x === mid && point.y === 0) tile.textContent = '▲';
+    if (point.x === level.width - 1 && point.y === mid) tile.textContent = '▶';
+  }
   if (isPulseTile(cell)) {
     const open = nextBeat(state) === Number(cell);
     classes.push('pulse-tile', open ? 'open' : 'closed');
@@ -119,6 +128,7 @@ function createTile(
     classes.push(pad ? 'switch' : 'gate');
     tile.style.setProperty('--ink', (pad ?? gate)!.color);
     tile.innerHTML = mechanismMark(level, cell);
+    if (status.lit.has(cell)) tile.firstElementChild?.classList.add('lit');
     if (status.pressed.has(cell)) classes.push('pressed');
     if (status.ready.has(cell) || (cell === door?.tile && status.unlocked)) classes.push('ready');
   }
@@ -148,6 +158,11 @@ function createTile(
   return tile;
 }
 
+function arrow(from: Point, to: Point): string {
+  if (from.x !== to.x) return to.x > from.x ? '→' : '←';
+  return to.y > from.y ? '↓' : '↑';
+}
+
 export function renderGame(
   elements: GameElements,
   state: GameState,
@@ -158,6 +173,13 @@ export function renderGame(
   const status = getMechanismState(level, state, options.assist);
 
   elements.turn.textContent = String(turn);
+  if (level.mechanics.rotate) {
+    const prev = state.path[turn - 1];
+    const now = getPlayer(state);
+    required(elements.key, '[data-heading="player"]').textContent = prev ? arrow(prev, now) : '↑';
+    required(elements.key, '[data-heading="echo"]').textContent = prev
+      ? arrow(echoPosition(prev, level), echoPosition(now, level)) : '→';
+  }
   if (level.mechanics.pulse) {
     const beat = nextBeat(state);
     elements.key.querySelectorAll<HTMLElement>('[data-beat]').forEach((item) => {
@@ -170,7 +192,10 @@ export function renderGame(
     root.querySelectorAll<HTMLElement>('[data-pad]').forEach((mark) => {
       const pressed = status.pressed.has(mark.dataset.pad!);
       mark.classList.toggle('pressed', pressed);
-      mark.setAttribute('aria-label', `${mark.textContent?.trim()} ${pressed ? '已到位' : '未到位'}`);
+      const lit = status.lit.has(mark.dataset.pad!);
+      mark.classList.toggle('lit', lit);
+      const label = mark.classList.contains('star-pad') ? (lit ? '已点亮' : '未点亮') : (pressed ? '已到位' : '未到位');
+      mark.setAttribute('aria-label', `${mark.textContent?.trim()} ${label}`);
     });
     root.querySelectorAll<HTMLElement>('[data-gate]').forEach((mark) => {
       const tile = mark.dataset.gate!;
@@ -187,7 +212,7 @@ export function renderGame(
     const duo = required<HTMLElement>(elements.key, '.duo');
     duo.classList.toggle('unlocked', status.unlocked);
     const label = required<HTMLElement>(duo, '.door-state');
-    const text = status.unlocked ? '已开' : '未开';
+    const text = status.unlocked ? '已开' : door.secondPlayerSwitch ? `${status.lit.size}/2` : '未开';
     if (label.textContent !== text) label.textContent = text;
   }
   elements.undoButton.disabled = turn === 0 || state.won;

@@ -3,6 +3,7 @@ import { createInitialState, step, undo } from '../src/core/engine';
 import { levels } from '../src/levels';
 import { level01 } from '../src/levels/level01';
 import { level04 } from '../src/levels/level04';
+import { level08 } from '../src/levels/level08';
 import type { LevelDefinition } from '../src/levels/schema';
 import { getMechanisms, getMechanismState } from '../src/ui/mechanisms';
 
@@ -41,6 +42,17 @@ describe('机关配对与站位显示', () => {
     expect(fourth.gates.get('I')?.ghostSwitch).toBe('B');
     expect(fourth.pads.get('B')?.role).toBe('ghost');
     expect(fourth.pads.get('F')).toMatchObject({ role: 'player', color: fourth.door?.color });
+  });
+
+  it('星印的点亮状态不随玩家离开消失，撤销可恢复前一颗星', () => {
+    const { pads, door } = getMechanisms(level08);
+    for (const tile of ['F', 'L']) expect(pads.get(tile)).toMatchObject({ role: 'player', color: door?.color });
+    const one = getMechanismState(level08, after(level08, 18), false);
+    expect(one.pressed.has('F')).toBe(false);
+    expect(one.lit).toEqual(new Set(['F']));
+    const both = after(level08, 29);
+    expect(getMechanismState(level08, both, false).lit).toEqual(new Set(['F', 'L']));
+    expect(getMechanismState(level08, undo(both), true).lit).toEqual(one.lit);
   });
 
   it('辅助只预告下一步可通行的门，不把预测当作实际站位', () => {

@@ -1,7 +1,8 @@
+import { correspondingPoint } from '../core/space';
 import type { Direction, Point } from '../core/types';
 
 /** Look-and-feel of a level's scene. Each id must exist in `src/scene/themes.ts`. */
-export type ThemeId = 'dusk-corridor' | 'twin-belfry' | 'crumbling-halls' | 'sunken-maze' | 'tidal-clock' | 'mirror-lake';
+export type ThemeId = 'dusk-corridor' | 'twin-belfry' | 'crumbling-halls' | 'sunken-maze' | 'tidal-clock' | 'mirror-lake' | 'tidal-mirror' | 'star-dial';
 
 export interface InstantGateConfig {
   readonly tile: string;
@@ -31,11 +32,15 @@ export interface LevelMechanics {
   readonly pulse?: boolean;
   /** Reflect past positions across the central column. */
   readonly mirror?: boolean;
+  /** The right courtyard is the left courtyard turned clockwise by a quarter turn. */
+  readonly rotate?: boolean;
   readonly instantGates: readonly InstantGateConfig[];
   readonly persistentDoor?: {
     readonly tile: string;
     readonly ghostSwitch: string;
     readonly playerSwitch: string;
+    /** Both pads must separately synchronise with the shared echo pad when specified. */
+    readonly secondPlayerSwitch?: string;
     readonly persistent: true;
   };
   readonly exit: {
@@ -116,6 +121,7 @@ export function defineLevel(config: LevelConfig): LevelDefinition {
           config.mechanics.persistentDoor.tile,
           config.mechanics.persistentDoor.ghostSwitch,
           config.mechanics.persistentDoor.playerSwitch,
+          ...(config.mechanics.persistentDoor.secondPlayerSwitch ? [config.mechanics.persistentDoor.secondPlayerSwitch] : []),
         ]
       : []),
   ]);
@@ -139,20 +145,35 @@ export function defineLevel(config: LevelConfig): LevelDefinition {
     [...markerTiles].map((tile) => [tile, findUniqueTile(config.map, tile)]),
   );
 
-  if (config.mechanics.mirror) {
+  const { mirror, rotate, persistentDoor: lock } = config.mechanics;
+  const second = lock?.secondPlayerSwitch;
+  if (second && (second === lock?.playerSwitch || second === lock?.ghostSwitch)) {
+    throw new Error('两枚星印需要不同的玩家开关。');
+  }
+  if (mirror || rotate) {
+    if (mirror && rotate) throw new Error('同一关不能同时使用镜像和旋转。');
+    if (rotate && width !== 2 * config.map.length - 1) {
+      throw new Error('旋转关需要两个等大的方形庭院。');
+    }
     const axis = (width - 1) / 2;
-    if (!Number.isInteger(axis) || config.map.some((row) =>
-      row[axis] !== '#' || [...row].some((cell, x) => (cell === '#') !== (row[width - 1 - x] === '#')),
-    )) throw new Error('镜像关需要中央墙和左右对称的地形。');
+    const invalid = config.map.some((row, y) => row[axis] !== '#' ||
+      [...row.slice(0, axis)].some((cell, x) => {
+        const other = correspondingPoint({ x, y }, width, config.mechanics);
+        return (cell === '#') !== (config.map[other.y][other.x] === '#');
+      }));
+    if (!Number.isInteger(axis) || invalid) {
+      throw new Error(rotate ? '两座庭院的墙必须顺时针旋转 90° 对齐。' : '镜像关需要中央墙和左右对称的地形。');
+    }
     const { instantGates, persistentDoor } = config.mechanics;
     const left = ['S', config.mechanics.exit.tile, ...instantGates.map((gate) => gate.tile)];
     const right = instantGates.map((gate) => gate.ghostSwitch);
     if (persistentDoor) {
       left.push(persistentDoor.tile, persistentDoor.playerSwitch);
+      if (second) left.push(second);
       right.push(persistentDoor.ghostSwitch);
     }
     if (left.some((key) => markers[key].x >= axis) || right.some((key) => markers[key].x <= axis)) {
-      throw new Error('镜像关的玩家和门应在左侧，影子开关在右侧。');
+      throw new Error('双庭院的玩家和门应在左侧，影子开关在右侧。');
     }
   }
 

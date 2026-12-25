@@ -8,6 +8,7 @@ export interface Point {
 export interface GameState {
   readonly levelId: string;
   readonly path: readonly Point[];
+  readonly firstSeal?: { readonly tile: string; readonly turn: number };
   readonly doorUnlockedAt: number | null;
   readonly won: boolean;
 }
@@ -21,6 +22,7 @@ export type MoveEvent =
   | 'exit-door-blocked'
   | 'moved'
   | 'echo-gate-passed'
+  | 'seal-lit'
   | 'door-unlocked'
   | 'ghost-appeared'
   | 'standing-on-a'

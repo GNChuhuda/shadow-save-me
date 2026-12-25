@@ -1,0 +1,92 @@
+import { defineLevel } from './schema';
+
+export const level08 = defineLevel({
+  id: 'level08',
+  number: 8,
+  title: '转角星盘',
+  tagline: '同一座门，三次转向。你会先点亮哪颗星？',
+  description: '右院顺时针转过 90°。让影子三次踩中星盘中心，点亮双星，再通过南门。',
+  map: [
+    '#########################',
+    '#.....#.....#...#.......#',
+    '#.###.#.#.#.#.#.#.#.###.#',
+    '#.#...F...#.#.#.......#.#',
+    '#.#..#2####.#...#AC#..#.#',
+    '#...##H####.#####B.##...#',
+    '#.#...GI1L..#.....K...###',
+    '#.....1######.####.##...#',
+    '###.##D######...##.##.#.#',
+    '#....#J#..#E#.#.##.##...#',
+    '#.##.#.#.#..#..###.####.#',
+    '#S...#.....###..##......#',
+    '#########################',
+  ],
+  delay: 3,
+  theme: 'star-dial',
+  labelOffsets: {
+    A: [-1.7, -1.3], C: [1.5, -1.2], B: [-1.8, 0.6], K: [1.5, 1.2],
+    G: [-1.5, 0.3], H: [-1.6, -0.5], I: [0.9, -1.35], J: [-1.5, 0.6],
+    F: [-0.4, -1.4], L: [1.1, -1.4], D: [1.6, 0.1],
+  },
+  routes: [
+    { id: 'north', label: '北星先亮', via: 'F' },
+    { id: 'east', label: '东星先亮', via: 'L' },
+  ],
+  assistByDefault: false,
+  initialFeedback: '右院顺时针转了 90°。影子踩 K 时，分别点亮 F 和 L。',
+  victoryText: '北星与东星都已点亮。你让同一个转角，先后通往了三个方向。',
+  guide: {
+    steps: [
+      '看两院的金色指针。你向上，三步后影子向右。你向右，它就向下。',
+      '当影子踩 <b class="k-text">K</b> 时，你站上 <b class="f-text">F</b> 或 <b class="f-text">L</b> 就能点亮一颗星。两星可按任意顺序点亮。',
+      '星星会一直亮着。集齐两颗打开 D，再让影子踩 K，穿过 J。',
+    ],
+    detailTitle: '怎样找到对应格？',
+    detail: '从右院中心出发，把通向开关的路线逆时针转 90°，再从左院中心走一遍。光闸仍按 ① ② ③ 循环。',
+    goal: '最短 66 步',
+  },
+  mechanics: {
+    allowWait: false,
+    rotate: true,
+    pulse: true,
+    instantGates: [
+      {
+        tile: 'G', ghostSwitch: 'A',
+        blockedMessage: '把右院的 A 逆时针转回左院，再用三步走进 G。',
+        passedMessage: '已进 G。影子接下来的转向，取决于你进门前的脚步。',
+      },
+      {
+        tile: 'H', ghostSwitch: 'C',
+        blockedMessage: '进 H 时影子要踩 C。试着换个转向走进 G。',
+        passedMessage: '已过 H，留意北星前的②号闸。',
+      },
+      {
+        tile: 'I', ghostSwitch: 'B',
+        blockedMessage: '进 I 时影子要踩 B。试着换个转向走进 G。',
+        passedMessage: '已过 I，留意东星前的①号闸。',
+      },
+      {
+        tile: 'J', ghostSwitch: 'K',
+        blockedMessage: '进 J 的那一步，影子还要再踩一次 K。',
+        passedMessage: '双星归位，沿南侧回廊走向出口。',
+      },
+    ],
+    persistentDoor: { tile: 'D', ghostSwitch: 'K', playerSwitch: 'F', secondPlayerSwitch: 'L', persistent: true },
+    exit: { tile: 'E' },
+  },
+  hints: [
+    '提示 1 / 3：左院中心 G 对应右院中心 K。从 G 出发，哪三个目标刚好都隔了三格？',
+    '提示 2 / 3：从 G 左两格、下一格的位置出发。↑→→ 进 G 接 H，→↑→ 进 G 接 I。北星走②，东星走①，最后从 G 往下走①、D、J。',
+    '提示 3 / 3：北星先亮的 66 步路线：→ → → ↑ ↑ ← ↑ ↑ → ↑ → → ↑ ↑ ↑ ← ← ← ↓ ↓ ↓ → ↓ → ↑ → → → → → → ↑ ↑ ↑ ↑ ↑ ← ← ← ← ↓ ↓ ← ← ← ← ↓ ↓ ↓ → ↓ ↑ → → ↓ ↓ ↓ ↓ ↓ → → → → ↑ → ↑。',
+  ],
+  verifiedRoute: [
+    'right', 'right', 'right', 'up', 'up', 'left', 'up', 'up', 'right',
+    'up', 'right', 'right', 'up', 'up', 'up', 'left', 'left', 'left',
+    'down', 'down', 'down', 'right', 'down', 'right', 'up', 'right', 'right',
+    'right', 'right', 'right', 'right', 'up', 'up', 'up', 'up', 'up',
+    'left', 'left', 'left', 'left', 'down', 'down', 'left', 'left', 'left',
+    'left', 'down', 'down', 'down', 'right', 'down', 'up', 'right', 'right',
+    'down', 'down', 'down', 'down', 'down', 'right', 'right', 'right', 'right',
+    'up', 'right', 'up',
+  ],
+});

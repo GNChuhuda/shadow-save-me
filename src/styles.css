@@ -75,7 +75,17 @@ h1 { line-height: 1.2; margin: 0; }
 kbd { border: 1px solid #465473; border-bottom-width: 2px; border-radius: 5px; padding: 4px 8px; font: 600 12px/1.1 "Segoe UI", sans-serif; color: #b1c4e4; }
 kbd:last-child { margin-left: 15px; }
 
-.selection { max-width: 1140px; }
+.selection { width: min(94%, 1440px); }
+@media (min-width: 1160px) {
+  .selection { padding-block: clamp(15px, 3vh, 34px); }
+  .select-panel { margin: clamp(14px, 2vh, 28px) 0 0; }
+  .selection .desc { margin: 6px 0 15px; }
+  .selection .level-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .selection .level-card { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; gap: 9px; padding: 15px; }
+  .selection .level-card .mini-map { grid-area: 2 / 1; height: clamp(76px, 13.3vh, 145px); }
+  .selection .level-copy { grid-area: 3 / 1; align-self: start; }
+  .selection .level-badge { font-size: 11px; padding-inline: 5px; }
+}
 .select-panel { margin: clamp(20px, 3.5vh, 48px) 0; }
 .select-panel h1 { gap: 14px; font-size: clamp(26px, 2.6vw, 40px); }
 .desc { color: #b6c3da; font-size: 14px; line-height: 1.7; margin: 10px 0 22px; }
@@ -101,7 +111,7 @@ kbd:last-child { margin-left: 15px; }
 .route-badges { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; }
 .win-card .route-badges { justify-content: center; margin-bottom: 18px; }
 .route-badges .current { border-color: #9cf0d1; }
-@media (max-width: 1050px) {
+@media (max-width: 1159px) {
   .level-list { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 740px) and (orientation: portrait) {
@@ -116,6 +126,7 @@ kbd:last-child { margin-left: 15px; }
   .orbit { height: min(56vw, 60%); }
 }
 @media (max-width: 700px) {
+  .selection { width: 90%; }
   .level-list { grid-template-columns: 1fr; }
   .level-card { gap: 8px; grid-template-columns: 1fr 42%; }
   .level-card .mini-map { height: 88px; }
@@ -177,6 +188,37 @@ kbd:last-child { margin-left: 15px; }
 .board-labels.compact .pad-mark span { font-size: 11px; }
 .board-labels.compact .pad-mark { gap: 1px; }
 
+/* Independent stars stay gold after the player leaves. A check only indicates occupancy. */
+.k-text { color: #d3adff; }
+.turn-key { display: inline-flex; gap: 9px; align-items: center; white-space: nowrap; color: #ccc4df; font-size: 13px; }
+.turn-key b { color: #ffd06c; display: flex; align-items: center; gap: 2px; }
+.turn-key b:last-child { color: #cfb4ff; }
+.turn-key i { font: bold 21px/1 sans-serif; width: 1.1em; text-align: center; }
+.stars { gap: 8px; white-space: nowrap; }
+.stars .door-state { min-width: 22px; }
+.star-pad::before { position: absolute; top: -8px; left: -6px; content: '☆'; font-size: 13px; line-height: 14px; width: 16px; height: 16px; text-align: center; border-radius: 50%; background: #161729; color: #ffe5a4; border: 1px solid #b28d51; }
+.star-pad.pressed::after { display: none; }
+.star-pad.lit::before { content: '★'; color: #372202; background: #ffe17b; box-shadow: 0 0 9px #ffda79; }
+.star-pad.lit { box-shadow: 0 0 10px #ffda79; outline: solid 1px white; }
+.tile.wall { color: #ffdc8c; font-size: clamp(10px, 2vw, 20px); }
+.tile.wall.dial-axis { background: #382855; border-color: #655381; }
+.tile .star-pad::before { left: 0; top: 0; transform: translate(-20%, -18%) scale(.74); }
+.tile:has(.star-pad.lit) { border-color: #ffd454; background: #a47728; }
+@media (max-width: 590px) {
+  .mechanism-key:has(.turn-key) .pair-list { gap: 8px; }
+  .mechanism-key:has(.turn-key) .pair-list .mark { --size: 18px; }
+  .mechanism-key:has(.turn-key) .pair-list .pad-mark { gap: 1px; }
+  .mechanism-key:has(.turn-key) .pair-list .pair { gap: 2px; }
+  .mechanism-key:has(.turn-key) .pair-list .link { font-size: 13px; }
+  .turn-key { gap: 3px; font-size: 11px; }
+  .star-pad::before { font-size: 10px; width: 12px; height: 12px; line-height: 11px; top: -5px; left: -5px; }
+}
+@media (max-width: 420px) {
+  .chapters { gap: 4px; }
+  .mechanism-key .beat-key { gap: 4px; }
+  .chapters i { width: 5px; height: 5px; }
+}
+
 /* The three beats and the tiles share a shape and a colour for the available move. */
 .beat-key { display: flex; align-items: center; gap: 6px; margin-left: 4px; }
 .beat-key b, .pulse-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font: 800 14px/1 "Segoe UI", sans-serif; }
@@ -187,6 +229,10 @@ kbd:last-child { margin-left: 15px; }
 .beat-key [data-beat="3"].active + .beat-state { color: #ff987b; }
 .board-labels .pulse-mark { position: absolute; top: 0; left: 0; outline: 1px solid #191021ac; }
 .board-labels.compact .pulse-mark { width: 15px; height: 15px; font-size: 11px; }
+.board-labels.dense.compact .pulse-mark { width: 12px; height: 12px; font-size: 10px; }
+.board-labels.dense.compact .mark { --size: 16px; border-width: 1px; font-size: 11px; }
+.board-labels.dense.compact .pad-mark span { font-size: 10px; }
+.board-labels.dense.compact .pad-mark { gap: 1px; }
 .pulse-mark.occupied, .pulse-tile:has(.actor) .pulse-mark { visibility: hidden; }
 .tile.pulse-tile { container-type: size; border-color: #ff987b; background: #4b2229; }
 .tile.pulse-tile.open { border-color: #80ffda; background: #114438; }
@@ -302,9 +348,11 @@ kbd:last-child { margin-left: 15px; }
 @keyframes rise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 @media (min-width: 1380px) {
-  .hud-top { grid-template-columns: 1fr auto 1fr; }
-  .mechanism-key { grid-area: 1 / 2; }
-  .hud-actions { grid-area: 1 / 3; }
+  .hud-top:not(:has(.duo + .beat-key)) {
+    grid-template-columns: 1fr auto 1fr;
+    .mechanism-key { grid-area: 1 / 2; }
+    .hud-actions { grid-area: 1 / 3; }
+  }
 }
 @media (hover: none), (max-width: 800px) {
   .dpad { display: grid; }
@@ -337,6 +385,9 @@ kbd:last-child { margin-left: 15px; }
 }
 @media (max-width: 370px) {
   .chip { padding: 4px; }
+  .mechanism-key:has(.turn-key) { font-size: 11px; gap: 6px; }
+  .mechanism-key .beat-key { margin: 0; }
+  .beat-key b { width: 18px; height: 18px; font-size: 12px; }
   .dpad { padding-right: 6px; }
   .control-row button { padding: 8px 4px; font-size: 11px; }
 }

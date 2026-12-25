@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getGhost, getPlayer, isExitDoorOpen, isInstantGateReady, pointsEqual } from '../core/rules';
+import { getGhost, getPlayer, isExitDoorOpen, isInstantGateReady, isSealLit, pointsEqual } from '../core/rules';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { doorColor, getMechanisms } from '../ui/mechanisms';
@@ -17,6 +17,7 @@ interface Pad {
   readonly group: THREE.Group;
   readonly tile: Point;
   readonly playerSwitch: boolean;
+  star?: string;
   readonly ring: THREE.MeshBasicMaterial;
   readonly light: THREE.PointLight;
   readonly phase: number;
@@ -66,10 +67,12 @@ export class Props {
     };
     // With no camera azimuth in the mirror level, a side-on doorway reads as a thin pole.
     const runsAcross = ({ x, y }: Point) =>
-      !level.mechanics.mirror && (walkable(x - 1, y) || walkable(x + 1, y));
+      !level.mechanics.mirror && !level.mechanics.rotate && (walkable(x - 1, y) || walkable(x + 1, y));
     const { pads, gates, door: doorConfig } = getMechanisms(level);
     for (const [name, { role, color }] of pads) {
-      this.pads.push(this.buildPad(level.positions.markers[name], color, role === 'player'));
+      const pad = this.buildPad(level.positions.markers[name], color, role === 'player');
+      if (role === 'player' && doorConfig?.secondPlayerSwitch) pad.star = name;
+      this.pads.push(pad);
     }
 
     for (const [name, { color }] of gates) {
@@ -220,8 +223,9 @@ export class Props {
       const pressed = actor !== null && pointsEqual(actor, pad.tile);
       pad.sink = THREE.MathUtils.damp(pad.sink, pressed ? 1 : 0, 14, dt);
       pad.group.position.y = -0.035 * pad.sink;
-      pad.ring.opacity = pressed ? 0.7 : 0.2 + 0.1 * Math.sin(time * 2.4 + pad.phase);
-      pad.light.intensity = pressed ? 1.4 : 0.5;
+      const lit = pad.star && isSealLit(state, pad.star);
+      pad.ring.opacity = lit ? 1 : pressed ? 0.7 : 0.2 + 0.1 * Math.sin(time * 2.4 + pad.phase);
+      pad.light.intensity = lit ? 2.3 : pressed ? 1.4 : 0.5;
     }
 
     for (const [tileName, gate] of this.gates) {

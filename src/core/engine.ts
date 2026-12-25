@@ -12,6 +12,7 @@ import {
   isPulseTile,
   pointsEqual,
   shouldUnlockExitDoor,
+  syncedPlayerPad,
 } from './rules';
 import type { Direction, GameState, MoveEvent, Point, StepResult } from './types';
 
@@ -93,6 +94,14 @@ export function step(
     ...extra,
   });
 
+  const door = level.mechanics.persistentDoor;
+  if (door?.secondPlayerSwitch && !state.firstSeal) {
+    const tile = syncedPlayerPad(nextState, level);
+    if (tile) {
+      nextState = { ...nextState, firstSeal: { tile, turn: getTurn(nextState) } };
+      return finish('seal-lit');
+    }
+  }
   if (nextState.doorUnlockedAt === null && shouldUnlockExitDoor(nextState, level)) {
     nextState = {
       ...nextState,
@@ -127,15 +136,9 @@ export function step(
     return finish('standing-on-a', { switchTile });
   }
   if (
-    level.mechanics.persistentDoor &&
-    pointsEqual(
-      getPlayer(nextState),
-      level.positions.markers[level.mechanics.persistentDoor.playerSwitch],
-    ) &&
-    !pointsEqual(
-      getGhost(nextState, level),
-      level.positions.markers[level.mechanics.persistentDoor.ghostSwitch],
-    )
+    door &&
+    (tile === door.playerSwitch || tile === door.secondPlayerSwitch) &&
+    !pointsEqual(echoTile, level.positions.markers[door.ghostSwitch])
   ) {
     return finish('standing-on-b-without-ghost');
   }
@@ -150,6 +153,7 @@ export function rewindTo(state: GameState, turn: number): GameState {
   return {
     ...state,
     path,
+    ...(state.firstSeal && turn < state.firstSeal.turn ? { firstSeal: undefined } : {}),
     doorUnlockedAt:
       state.doorUnlockedAt !== null && turn < state.doorUnlockedAt
         ? null

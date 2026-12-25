@@ -61,6 +61,8 @@ const AMBIENCE: Readonly<Record<ThemeId, readonly number[]>> = {
   'sunken-maze': [87, 131, 494],
   'tidal-clock': [98, 147, 588],
   'mirror-lake': [110, 165],
+  'tidal-mirror': [98, 147, 588],
+  'star-dial': [110, 165],
 };
 
 interface Ambience {

@@ -1,4 +1,4 @@
-import { getGhost, getPlayer, isExitDoorOpen, isInstantGateReady, pointsEqual } from '../core/rules';
+import { getGhost, getPlayer, isExitDoorOpen, isInstantGateReady, isSealLit, pointsEqual } from '../core/rules';
 import type { GameState } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 
@@ -7,6 +7,7 @@ const switchColors: Readonly<Record<string, string>> = {
   A: '#5aecd0',
   C: '#71b5ff',
   B: '#ff89be',
+  K: '#d3adff',
 };
 export const doorColor = '#ffd06c';
 export const roleNames = { ghost: '影', player: '我' };
@@ -41,6 +42,7 @@ export function getMechanisms(level: LevelDefinition): Mechanisms {
   if (door) {
     if (!pads.has(door.ghostSwitch)) pads.set(door.ghostSwitch, { role: 'ghost', color: doorColor });
     pads.set(door.playerSwitch, { role: 'player', color: doorColor });
+    if (door.secondPlayerSwitch) pads.set(door.secondPlayerSwitch, { role: 'player', color: doorColor });
   }
   const result = { pads, gates, door };
   bindings.set(level, result);
@@ -50,10 +52,12 @@ export function getMechanisms(level: LevelDefinition): Mechanisms {
 /** Live occupancy and next-turn predictions are deliberately separate. */
 export function getMechanismState(level: LevelDefinition, state: GameState, assist: boolean) {
   const actors = { ghost: getGhost(state, level), player: getPlayer(state) };
-  const { pads, gates } = getMechanisms(level);
+  const { pads, gates, door } = getMechanisms(level);
+  const lit = new Set<string>();
   const pressed = new Set<string>();
   const ready = new Set<string>();
   for (const [tile, pad] of pads) {
+    if (door?.secondPlayerSwitch && pad.role === 'player' && isSealLit(state, tile)) lit.add(tile);
     if (pointsEqual(actors[pad.role], level.positions.markers[tile])) pressed.add(tile);
   }
   if (assist) {
@@ -61,7 +65,7 @@ export function getMechanismState(level: LevelDefinition, state: GameState, assi
       if (isInstantGateReady(state, level, tile)) ready.add(tile);
     }
   }
-  return { pressed, ready, unlocked: isExitDoorOpen(state) };
+  return { pressed, ready, lit, unlocked: isExitDoorOpen(state) };
 }
 
 /** One set of labels for the screen legend, the projected scene and the flat grid. */
@@ -70,7 +74,8 @@ export function mechanismMark(level: LevelDefinition, tile: string): string {
   const pad = pads.get(tile);
   if (pad) {
     const shared = tile === door?.ghostSwitch && pad.color !== door.color;
-    return `<span class="mark pad-mark ${pad.role}${shared ? ' shared' : ''}" data-pad="${tile}"
+    const star = door?.secondPlayerSwitch && pad.role === 'player' ? ' star-pad' : '';
+    return `<span class="mark pad-mark ${pad.role}${star}${shared ? ' shared' : ''}" data-pad="${tile}"
       style="--ink:${pad.color}"><span>${roleNames[pad.role]}</span><b>${tile}</b></span>`;
   }
   const color = gates.get(tile)?.color ?? doorColor;
@@ -87,7 +92,11 @@ export function mechanismKey(level: LevelDefinition): string {
       ${mark(gate.ghostSwitch)}${link}${mark(tile)}
     </span>`,
   );
-  const sync = door ? `
+  const sync = door?.secondPlayerSwitch ? `
+    <span class="pair duo stars" role="group" aria-label="影子踩 ${door.ghostSwitch} 时，分别点亮 ${door.playerSwitch} 和 ${door.secondPlayerSwitch}，顺序不限">
+      ${mark(door.ghostSwitch)}<span>分别配合</span>${mark(door.playerSwitch)}${mark(door.secondPlayerSwitch)}
+      ${link}${mark(door.tile)}<span class="door-state" role="status"></span>
+    </span>` : door ? `
     <span class="pair duo" role="group" aria-label="同一步，影子踩 ${door.ghostSwitch}，你踩 ${door.playerSwitch}，永久开启 ${door.tile} 门">
       <strong>同时</strong>${mark(door.ghostSwitch)}<span>+</span>${mark(door.playerSwitch)}
       ${link}${mark(door.tile)}<span class="door-state" role="status"></span>
@@ -95,7 +104,11 @@ export function mechanismKey(level: LevelDefinition): string {
   const pulse = level.mechanics.pulse ? `<span class="beat-key" role="status">下一拍
     <b data-beat="1">1</b><b data-beat="2">2</b><b data-beat="3">3</b>
     <span class="beat-state"></span></span>` : '';
+  const dial = level.mechanics.rotate ? `
+    <span class="turn-key" aria-label="你的方向顺时针转过 90 度，三步后影子重演" title="每走一步，右院的影子会在三步后按右侧方向移动">
+      <b>我 <i data-heading="player">↑</i></b> ↷ 90° <b>影 <i data-heading="echo">→</i></b>
+    </span>` : '';
   return `<div class="mechanism-key" role="group" aria-label="开关与门">
-    <div class="pair-list">${pairs.join('')}</div>${sync}${pulse}
+    <div class="pair-list">${pairs.join('')}</div>${sync}${pulse}${dial}
   </div>`;
 }

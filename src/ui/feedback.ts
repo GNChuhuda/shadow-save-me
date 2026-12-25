@@ -6,6 +6,7 @@ import {
   getTurn,
   isExitDoorOpen,
   isInstantGateReady,
+  isSealLit,
   nextBeat,
 } from '../core/rules';
 import type { GameState, StepResult } from '../core/types';
@@ -59,13 +60,23 @@ export function feedbackForEvent(
         success: false,
       };
     case 'exit-door-blocked':
+      if (door?.secondPlayerSwitch) {
+        const pending = [door.playerSwitch, door.secondPlayerSwitch].filter((tile) => !isSealLit(state, tile));
+        return { message: `还需点亮 ${pending.join(' 和 ')}。等影子踩 ${door.ghostSwitch} 时踩星印。`, success: false };
+      }
       return {
         message: door
           ? `影子踩 ${door.ghostSwitch}、你踩 ${door.playerSwitch}，同时开 ${door.tile}。`
           : '出口门还锁着。',
         success: false,
       };
+    case 'seal-lit': {
+      const first = state.firstSeal?.tile;
+      const other = first === door?.playerSwitch ? door?.secondPlayerSwitch : door?.playerSwitch;
+      return { message: `★ ${first} 已点亮。下次让影子踩 ${door?.ghostSwitch}，你踩 ${other}。`, success: true };
+    }
     case 'door-unlocked':
+      if (door?.secondPlayerSwitch) return { message: `★ 双星已点亮，${door.tile} 永久开启！`, success: true };
       return {
         message: door
           ? `影子踩 ${door.ghostSwitch}、你踩 ${door.playerSwitch}，${door.tile} 已永久开启！`
@@ -87,12 +98,16 @@ export function feedbackForEvent(
       // The echo often appears on the same turn the player first reaches a switch.
       const tile = result.switchTile ?? getTile(level, echoPosition(getPlayer(state), level));
       const target = level.mechanics.instantGates.find((gate) => gate.ghostSwitch === tile);
+      if (!target && level.mechanics.rotate) return { message: '看右院，三步前的路线顺时针转了 90°。', success: false };
       if (!target) return {
         message: level.mechanics.mirror ? '右边是三步前的你，左右相反。' : '影子出现了！光圈标出它的下一步。',
         success: false,
       };
       if (options.assist && isInstantGateReady(state, level, target.tile)) {
         return { message: `下一步影子踩 ${tile}，可进 ${target.tile}。`, success: true };
+      }
+      if (door?.secondPlayerSwitch && tile === door.ghostSwitch && !isExitDoorOpen(state)) {
+        return { message: `${level.delay} 步后影子踩 ${tile}，你能赶到哪颗星？`, success: false };
       }
       if (door && tile === door.ghostSwitch && !isExitDoorOpen(state)) {
         return {
@@ -106,6 +121,12 @@ export function feedbackForEvent(
       };
     }
     case 'standing-on-b-without-ghost':
+      if (door?.secondPlayerSwitch) {
+        const tile = getTile(level, getPlayer(state))!;
+        return isSealLit(state, tile)
+          ? { message: `★ ${tile} 已点亮，离开后仍会亮着。`, success: true }
+          : { message: `你到了 ${tile}，影子还没踩中 ${door.ghostSwitch}。`, success: false };
+      }
       if (door && isExitDoorOpen(state)) {
         return { message: `${door.tile} 已永久开启。`, success: true };
       }

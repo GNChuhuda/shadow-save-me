@@ -20,12 +20,15 @@ interface Label {
 export class BoardLabels {
   private readonly root = document.createElement('div');
   private readonly labels: Label[] = [];
-  private readonly shutters: { node: HTMLElement; point: Point; beat: number }[] = [];
+  private readonly shutters: { node: HTMLElement; point: Point; beat: number; x: number; y: number }[] = [];
   private readonly point = new Vector3();
   private actors: Point[] = [];
 
   constructor(level: LevelDefinition, container: HTMLElement) {
     this.root.className = 'board-labels';
+    if (level.mechanics.pulse && (level.mechanics.rotate || level.mechanics.mirror)) {
+      this.root.classList.add('dense');
+    }
     this.root.setAttribute('aria-hidden', 'true');
     const { gates, pads, door } = getMechanisms(level);
     if (level.mechanics.pulse) {
@@ -35,7 +38,7 @@ export class BoardLabels {
         node.className = 'pulse-mark';
         node.textContent = cell;
         this.root.append(node);
-        this.shutters.push({ node, point: { x, y }, beat: Number(cell) });
+        this.shutters.push({ node, point: { x, y }, beat: Number(cell), x: 0, y: 0 });
       }));
     }
     // Place gates first so adjacent pads can move away from their frames.
@@ -73,12 +76,18 @@ export class BoardLabels {
     if (won) return;
     const small = Math.min(width, height) < 480;
     this.root.classList.toggle('compact', small);
-    const halfHeight = small ? 10 : 12;
+    const dense = this.root.classList.contains('dense');
+    const tiny = small && dense;
+    const halfHeight = tiny ? 8 : small ? 10 : 12;
     const focalLength = height * camera.projectionMatrix.elements[5] / 2;
-    for (const { point, node } of this.shutters) {
+    const radius = tiny ? 6 : small ? 7.5 : 11;
+    for (const shutter of this.shutters) {
+      const { point, node } = shutter;
       const p = this.point.set(point.x, FLOOR_TOP + 0.24, point.y).project(camera);
       const x = Math.round((p.x + 1) * width / 2);
       const y = Math.round((1 - p.y) * height / 2);
+      shutter.x = x;
+      shutter.y = y;
       node.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
     }
 
@@ -86,7 +95,7 @@ export class BoardLabels {
       const p = this.point.copy(label.anchor).project(camera);
       const x = (p.x + 1) * width / 2;
       const y = (1 - p.y) * height / 2;
-      label.width = label.pad ? (small ? 32 : 41) : (small ? 19 : 24);
+      label.width = label.pad ? (tiny ? 27 : small ? 32 : 41) : (tiny ? 16 : small ? 19 : 24);
       if (label.offset) {
         label.x = x + label.offset[0] * 2 * halfHeight;
         label.y = y + label.offset[1] * 2 * halfHeight;
@@ -132,6 +141,45 @@ export class BoardLabels {
         if (Math.abs(label.x - other.x) < (label.width + other.width) / 2 + 3 &&
             Math.abs(label.y - other.y) < gap) {
           label.y = other.y - gap;
+        }
+      }
+      // The digits belong to particular squares. Move a badge, never the digit.
+      if (dense) {
+        const blocked = (left: number, top: number): boolean => {
+          if (left < label.width / 2 + 4 || left > width - label.width / 2 - 4 ||
+              top < halfHeight + 3 || top > height - halfHeight - 3) return true;
+          for (const gate of this.shutters) {
+            if (Math.abs(left - gate.x) < label.width / 2 + radius + 2 &&
+                Math.abs(top - gate.y) < halfHeight + radius + 2) return true;
+          }
+          for (const other of this.labels) {
+            if (other === label) break;
+            if (Math.abs(left - other.x) < (label.width + other.width) / 2 + 3 &&
+                Math.abs(top - other.y) < halfHeight * 2 + 3) return true;
+          }
+          for (const actor of this.actors) {
+            const a = this.point.set(actor.x, FLOOR_TOP + 0.6, actor.y);
+            const size = focalLength / camera.position.distanceTo(a);
+            a.project(camera);
+            if (Math.abs(left - (a.x + 1) * width / 2) < label.width / 2 + size * 0.45 &&
+                Math.abs(top - (1 - a.y) * height / 2) < halfHeight + size * 0.52) return true;
+          }
+          return false;
+        };
+        if (blocked(label.x, label.y)) {
+          // Prefer the configured side. Search outwards only on collisions.
+          search: for (let r = 4; r <= 64; r += 4) {
+            for (let i = 0; i < 12; i++) {
+              const angle = Math.PI * i / 6;
+              const cx = label.x + r * Math.cos(angle);
+              const cy = label.y + r * Math.sin(angle);
+              if (!blocked(cx, cy)) {
+                label.x = cx;
+                label.y = cy;
+                break search;
+              }
+            }
+          }
         }
       }
       label.y = Math.max(halfHeight + 3, Math.min(height - halfHeight - 3, label.y));

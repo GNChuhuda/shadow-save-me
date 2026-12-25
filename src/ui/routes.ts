@@ -6,6 +6,10 @@ import type { LevelProgress } from './settings';
 /** Use only the final path, so a detour removed by undo or rewind earns no credit. */
 export function completedRoute(level: LevelDefinition, state: GameState): RouteChoice | undefined {
   if (!state.won || !level.routes) return;
+  // Crossing an unlit pad on the way back does not count towards the order.
+  if (level.mechanics.persistentDoor?.secondPlayerSwitch) {
+    return level.routes.find(({ via }) => via === state.firstSeal?.tile);
+  }
   for (const [turn, point] of state.path.entries()) {
     const match = level.routes.find(({ via, afterUnlock }) =>
       (!afterUnlock || (state.doorUnlockedAt !== null && turn >= state.doorUnlockedAt)) &&

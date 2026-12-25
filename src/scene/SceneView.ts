@@ -168,7 +168,7 @@ export class SceneView {
     this.scene.add(root);
     this.board = buildBoard(level, theme);
     root.add(this.board.group);
-    if (level.mechanics.pulse || level.mechanics.mirror) {
+    if (level.mechanics.pulse || level.mechanics.mirror || level.mechanics.rotate) {
       this.special = new SpecialTiles(level);
       root.add(this.special.group);
     }
@@ -212,7 +212,8 @@ export class SceneView {
     // Intro: start high and far away, then settle in front of the board.
     // Offset the focus to allow for the nearer, larger edge of the board.
     this.look.snap(center.x, center.y - level.height * 0.055, center.z);
-    this.zoom.snap(this.moveTime ? 1.24 : 1);
+    const dense = level.mechanics.pulse && (level.mechanics.rotate || level.mechanics.mirror);
+    this.zoom.snap(this.moveTime ? (dense ? 1.06 : 1.24) : 1);
     this.tilt.snap(this.moveTime ? 0.18 : 0);
     this.zoom.set(1);
     this.tilt.set(0);
@@ -311,19 +312,16 @@ export class SceneView {
         this.effects.beam(level.positions.markers[tile], level.positions.markers[gate.ghostSwitch], color);
         break;
       }
+      case 'seal-lit':
       case 'door-unlocked': {
         const door = level.mechanics.persistentDoor;
         if (!door) break;
-        this.props.unlockDoor();
-        for (const tile of [door.ghostSwitch, door.playerSwitch]) {
-          this.effects.ring(level.positions.markers[tile], DOOR_COLOR);
-        }
-        // Both timelines meet: a line of light joins the echo's switch and the player's switch.
-        this.effects.beam(
-          level.positions.markers[door.ghostSwitch],
-          level.positions.markers[door.playerSwitch],
-          DOOR_COLOR,
-        );
+        if (result.event === 'door-unlocked') this.props.unlockDoor();
+        const target = getPlayer(result.state);
+        const source = level.positions.markers[door.ghostSwitch];
+        this.effects.ring(source, DOOR_COLOR);
+        this.effects.ring(target, DOOR_COLOR);
+        this.effects.beam(source, target, DOOR_COLOR);
         break;
       }
       case 'ghost-appeared': {
@@ -380,13 +378,13 @@ export class SceneView {
     if (!this.level) return 16;
     const halfWidth = this.level.width / 2 + 0.5;
     const halfHeight = this.level.height / 2 + 0.5;
-    const mirror = this.level.mechanics.mirror;
-    const cosAzimuth = mirror ? 1 : Math.cos(BASE_AZIMUTH);
-    const sinAzimuth = mirror ? 0 : Math.sin(BASE_AZIMUTH);
+    const aligned = this.level.mechanics.mirror || this.level.mechanics.rotate;
+    const cosAzimuth = aligned ? 1 : Math.cos(BASE_AZIMUTH);
+    const sinAzimuth = aligned ? 0 : Math.sin(BASE_AZIMUTH);
     const halfTan = Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2));
     const across = halfWidth * cosAzimuth + halfHeight * sinAzimuth;
-    const deep = (halfWidth * sinAzimuth + halfHeight * cosAzimuth) * Math.sin(mirror ? 1.16 : BASE_ELEVATION) + 1.0;
-    const nearEdge = mirror ? halfHeight * Math.cos(1.16) : 0;
+    const deep = (halfWidth * sinAzimuth + halfHeight * cosAzimuth) * Math.sin(aligned ? 1.16 : BASE_ELEVATION) + 1.0;
+    const nearEdge = aligned ? halfHeight * Math.cos(1.16) : 0;
     // Reserve a little room for the projecting base and the corner lights.
     return Math.max(across * 1.025 / (halfTan * aspect) + nearEdge, deep * 1.06 / halfTan);
   }
@@ -398,9 +396,9 @@ export class SceneView {
     this.camera.aspect = width / height;
 
     const distance = this.fitDistance(width / height) * this.zoom.value;
-    const mirror = this.level.mechanics.mirror;
-    const azimuth = mirror ? 0 : BASE_AZIMUTH + this.parallaxX;
-    const elevation = mirror ? 1.16 + this.tilt.value : BASE_ELEVATION + this.tilt.value + this.parallaxY;
+    const aligned = this.level.mechanics.mirror || this.level.mechanics.rotate;
+    const azimuth = aligned ? 0 : BASE_AZIMUTH + this.parallaxX;
+    const elevation = aligned ? 1.16 + this.tilt.value : BASE_ELEVATION + this.tilt.value + this.parallaxY;
     this.look.applyTo(this.scratch);
     const look = this.scratch;
     this.camera.position.set(
