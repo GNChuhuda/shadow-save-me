@@ -2,6 +2,7 @@ import { Vector3, type Camera } from 'three';
 import { getGhost, getPlayer, isPulseTile, mirrorAxis, nextBeat, pointsEqual } from '../core/rules';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
+import { EchoOverlay } from '../ui/echoOverlay';
 import { getMechanisms, mechanismMark } from '../ui/mechanisms';
 import { FLOOR_TOP } from './helpers';
 
@@ -23,10 +24,12 @@ export class BoardLabels {
   private readonly floorMarks: { node: HTMLElement; point: Point; beat: number; x: number; y: number }[] = [];
   private readonly point = new Vector3();
   private actors: Point[] = [];
+  private readonly trace?: EchoOverlay;
 
   constructor(level: LevelDefinition, container: HTMLElement) {
     this.root.className = 'board-labels';
     this.root.setAttribute('aria-hidden', 'true');
+    if (level.echoTrail) this.trace = new EchoOverlay(this.root);
     const { gates, pads, door } = getMechanisms(level);
     if (level.mechanics.pulse || level.mechanics.switchableMirror) {
       this.root.classList.add('dense');
@@ -61,6 +64,7 @@ export class BoardLabels {
   }
 
   sync(state: GameState, level: LevelDefinition): void {
+    this.trace?.sync(state, level);
     const ghost = getGhost(state, level);
     this.actors = ghost ? [getPlayer(state), ghost] : [getPlayer(state)];
     for (const { node, point, beat } of this.floorMarks) {
@@ -80,6 +84,26 @@ export class BoardLabels {
     const halfHeight = tiny ? 8 : small ? 10 : 12;
     const focalLength = height * camera.projectionMatrix.elements[5] / 2;
     const radius = tiny ? 6 : small ? 7.5 : 11;
+    if (this.trace) {
+      this.trace.draw(({ x, y }) => {
+        const p = this.point.set(x, FLOOR_TOP + 0.08, y).project(camera);
+        return `${Math.round((p.x + 1) * width / 2)},${Math.round((1 - p.y) * height / 2)}`;
+      });
+      for (const mark of this.trace.marks) {
+        const p = this.point.set(mark.point.x, FLOOR_TOP + 0.08, mark.point.y);
+        // Put a return visit by the echo's feet unless the next badge is directly below it.
+        if (pointsEqual(mark.point, this.actors[1])) {
+          const below = this.trace.marks.some(other =>
+            other.point.x === mark.point.x && other.point.y === mark.point.y + 1);
+          if (below) p.x += 0.30;
+          else p.z += 0.33;
+        }
+        p.project(camera);
+        mark.x = Math.round((p.x + 1) * width / 2);
+        mark.y = Math.round((1 - p.y) * height / 2);
+        mark.node.style.transform = `translate(${mark.x}px,${mark.y}px) translate(-50%,-50%)`;
+      }
+    }
     for (const shutter of this.floorMarks) {
       const { point, node } = shutter;
       const p = this.point.set(point.x, FLOOR_TOP + 0.24, point.y).project(camera);
@@ -143,13 +167,20 @@ export class BoardLabels {
         }
       }
       // The digits belong to particular squares. Move a badge, never the digit.
-      if (dense) {
+      if (dense || (this.trace && label.pad)) {
         const blocked = (left: number, top: number): boolean => {
           if (left < label.width / 2 + 4 || left > width - label.width / 2 - 4 ||
               top < halfHeight + 3 || top > height - halfHeight - 3) return true;
           for (const gate of this.floorMarks) {
             if (Math.abs(left - gate.x) < label.width / 2 + radius + 2 &&
                 Math.abs(top - gate.y) < halfHeight + radius + 2) return true;
+          }
+          if (this.trace) {
+            for (const mark of this.trace.marks) {
+              const horizontal = mark.node.classList.contains('repeat') ? radius * 1.55 : radius;
+              if (Math.abs(left - mark.x) < label.width / 2 + horizontal + 2 &&
+                  Math.abs(top - mark.y) < halfHeight + radius + 2) return true;
+            }
           }
           for (const other of this.labels) {
             if (other === label) break;
@@ -186,6 +217,9 @@ export class BoardLabels {
       const dx = x - label.x;
       const dy = y - label.y;
       label.node.style.transform = `translate(${Math.round(label.x)}px, ${Math.round(label.y)}px)`;
+      if (this.trace?.marks.some(({ point }) => point.x === label.anchor.x && point.y === label.anchor.z)) {
+        shorten = Math.max(shorten, radius);
+      }
       const length = Math.max(0, Math.hypot(dx, dy) - shorten);
       // Scaling a one-pixel line overshoots at fractional display scaling.
       label.line.style.transform = `rotate(${Math.atan2(-dx, dy)}rad) scaleY(${length / 100})`;

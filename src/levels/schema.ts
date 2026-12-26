@@ -59,6 +59,8 @@ export interface LevelConfig {
   readonly map: readonly string[];
   readonly delay: number;
   readonly theme: ThemeId;
+  /** Draw the echo's past path and the steps already queued for replay. */
+  readonly echoTrail?: boolean;
   /** Whether gate readiness is shown until the player toggles it themselves. */
   readonly assistByDefault: boolean;
   readonly initialFeedback: string;

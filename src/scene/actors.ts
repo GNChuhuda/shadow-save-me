@@ -145,7 +145,7 @@ export class Actors {
     }
     for (let i = turn; i < this.trail.length; i += 1) this.trail[i].visible = false;
 
-    this.preview.visible = next !== null;
+    this.preview.visible = next !== null && !level.echoTrail;
     if (next) this.preview.position.set(next.x, FLOOR_TOP + 0.012, next.y);
     if (level.mechanics.switchableMirror) {
       this.ghost.halo.material.color.setHex(MIRROR_COLORS[axis]);

@@ -12,6 +12,7 @@ import {
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { fragileCountdown } from '../core/fragile';
+import { EchoOverlay } from './echoOverlay';
 import { getMechanisms, getMechanismState, mechanismMark, mirrorQueue } from './mechanisms';
 
 export interface GameElements {
@@ -159,7 +160,7 @@ function createTile(
     tile.append(symbol);
   }
 
-  if (preview && pointsEqual(preview, point) && !pointsEqual(ghost, point)) {
+  if (!level.echoTrail && preview && pointsEqual(preview, point) && !pointsEqual(ghost, point)) {
     const ring = document.createElement('div');
     ring.className = 'preview';
     ring.title = '下回合影子会到这里';
@@ -262,6 +263,7 @@ export function renderGame(
         elements.board.append(createTile(cell, { x, y }, state, level, status));
       });
     });
+    if (level.echoTrail && !state.won) EchoOverlay.flat(elements.board, state, level);
   }
 
   // The win card itself is timed by the session so the camera can reach the exit first.

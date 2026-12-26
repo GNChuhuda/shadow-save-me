@@ -23,6 +23,7 @@ export const level06 = defineLevel({
   ],
   delay: 3,
   theme: 'mirror-lake',
+  echoTrail: true,
   labelOffsets: {
     A: [0.6, -1.4], C: [1.5, -0.8], B: [1.6, 0.8], K: [-1.4, 0.9],
     G: [0.2, -1.4], H: [-0.6, -1.2], F: [0.3, 1.4],
@@ -33,16 +34,16 @@ export const level06 = defineLevel({
     { id: 'outer', label: '北廊回程', via: { x: 9, y: 3 }, afterUnlock: true },
   ],
   assistByDefault: false,
-  initialFeedback: '你在左岸，影子晚三步出现在右岸。左右相反，上下相同。',
+  initialFeedback: '你向左，影子向右。右岸的数字表示影子还差几步到达。',
   victoryText: '去程开锁，回程穿门。两次经过同一格，影子都准时踩到了 B。',
   guide: {
     steps: [
       '影子在右岸重走你<b>三步前</b>的镜像路线。你向左，它向右。',
-      '先看开关离镜面几格，再在左岸同一行找出对称位置。',
+      '右岸虚线是影子走过的路。沿亮线看 <b>1、2、3</b>，就能预知它接下来的落点。',
       '影子踩 <b class="b-text">B</b> 时，你踩 <b class="f-text">F</b> 可永久打开 <b class="door-text">D</b>，你也可以在它踩 B 时穿过 I。',
     ],
     detailTitle: '怎么认准镜中的位置？',
-    detail: '贴着镜面的格子算第一格。地上的光圈是影子下一步的位置。',
+    detail: '你每走一步，右岸的 3 就是你现在的镜像。开关上显示 1 时，再走一步影子就会踩上去。',
     goal: '最短 40 步',
   },
   mechanics: {

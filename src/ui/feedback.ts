@@ -103,6 +103,7 @@ export function feedbackForEvent(
       // The echo often appears on the same turn the player first reaches a switch.
       const tile = result.switchTile ?? getTile(level, echoPosition(getPlayer(state), level, mirrorAxis(state)));
       const target = level.mechanics.instantGates.find((gate) => gate.ghostSwitch === tile);
+      if (!target && level.echoTrail) return { message: '沿亮线看 1、2、3，就是影子接下来的三步。', success: false };
       if (!target && level.mechanics.rotate) return { message: '看右院，三步前的路线顺时针转了 90°。', success: false };
       if (!target) return {
         message: level.mechanics.mirror ? '右边是三步前的你，左右相反。' : '影子出现了！光圈标出它的下一步。',
