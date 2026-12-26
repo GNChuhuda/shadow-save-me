@@ -60,7 +60,17 @@ export function loadMuted(): boolean {
 }
 
 export function saveMuted(muted: boolean): void {
+  // Preserve the old shared preference before the first effects-only change.
+  if (read('music-muted') === null) saveMusicMuted(loadMuted());
   write('muted', muted ? 'on' : 'off');
+}
+
+export function loadMusicMuted(): boolean {
+  return (read('music-muted') ?? read('muted')) === 'on';
+}
+
+export function saveMusicMuted(muted: boolean): void {
+  write('music-muted', muted ? 'on' : 'off');
 }
 
 export interface LevelProgress {

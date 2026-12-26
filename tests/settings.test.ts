@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { level05 } from '../src/levels/level05';
 import { routeBadges } from '../src/ui/routes';
 import {
-  loadAssistOverride, loadLettersEnabled, loadMuted, loadProgress, loadTrailEnabled, recordWin,
-  saveAssistOverride, saveLettersEnabled, saveTrailEnabled,
+  loadAssistOverride, loadLettersEnabled, loadMusicMuted, loadMuted, loadProgress, loadTrailEnabled, recordWin,
+  saveAssistOverride, saveLettersEnabled, saveMusicMuted, saveMuted, saveTrailEnabled,
 } from '../src/ui/settings';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -20,6 +20,27 @@ function saveFile(scores: object) {
   });
   return () => JSON.parse(data.get('shadow-save-me:progress')!);
 }
+
+describe('声音偏好', () => {
+  it('沿用旧版静音设置，之后开关音效和音乐互不影响', () => {
+    saveFile({});
+    expect(loadMusicMuted()).toBe(true);
+    saveMuted(false);
+    expect(loadMuted()).toBe(false);
+    expect(loadMusicMuted()).toBe(true);
+    saveMusicMuted(false);
+    saveMuted(true);
+    expect(loadMusicMuted()).toBe(false);
+    expect(loadMuted()).toBe(true);
+  });
+
+  it('没有偏好时默认播放音乐，存储不可用也能操作', () => {
+    vi.stubGlobal('localStorage', undefined);
+    expect(loadMusicMuted()).toBe(false);
+    expect(() => saveMusicMuted(true)).not.toThrow();
+    expect(() => saveMuted(true)).not.toThrow();
+  });
+});
 
 describe('棋盘显示偏好', () => {
   it('默认显示字母，切换字母、轨迹和门预告互不影响', () => {

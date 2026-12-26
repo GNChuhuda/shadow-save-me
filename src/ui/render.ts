@@ -30,6 +30,7 @@ export interface GameElements {
   readonly trailButton: HTMLButtonElement;
   readonly lettersButton: HTMLButtonElement;
   readonly soundButton: HTMLButtonElement;
+  readonly musicButton: HTMLButtonElement;
   readonly guideToggle: HTMLButtonElement;
   readonly guide: HTMLElement;
   readonly scene: HTMLElement;
@@ -72,6 +73,7 @@ export function collectGameElements(root: ParentNode): GameElements {
     trailButton: required(root, '#trail'),
     lettersButton: required(root, '#letters'),
     soundButton: required(root, '#sound'),
+    musicButton: required(root, '#music'),
     guideToggle: required(root, '#guide-toggle'),
     guide: required(root, '#guide'),
     scene: required(root, '#scene'),

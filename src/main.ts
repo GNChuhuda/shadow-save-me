@@ -57,6 +57,7 @@ const sound = new Sound();
 // Browsers only allow sound after the player has pressed or clicked something.
 window.addEventListener('pointerdown', () => sound.unlock());
 window.addEventListener('keydown', () => sound.unlock());
+document.addEventListener('visibilitychange', () => sound.setHidden(document.hidden));
 
 function openMenu(): void {
   leaveLevel();
@@ -77,21 +78,21 @@ function openLevelSelect(): void {
   );
 }
 
-/** Stops drawing and forgets the current level before another screen replaces it. */
-function leaveLevel(): void {
+/** Pass the next level through so consecutive rooms can share a single music loop. */
+function leaveLevel(nextLevel: LevelDefinition | null = null): void {
   removeGameControls?.();
   removeGameControls = null;
   scene?.stopAttract();
   scene?.detach();
   session = null;
-  sound.setAmbience(null);
+  sound.music.selectLevel(nextLevel?.number ?? null);
 }
 
 function startLevel(levelId: string): void {
   const level = getLevel(levelId);
   if (!level) throw new Error(`未知关卡：${levelId}`);
 
-  leaveLevel();
+  leaveLevel(level);
   showGameScreen(root, level, {
     onBackToMenu: openMenu,
     onBackToLevels: openLevelSelect,
@@ -152,10 +153,9 @@ function mountLevel(level: LevelDefinition): Session {
 
   elements.par.textContent = par === null ? '–' : String(par);
   root.querySelector('#final-par')!.textContent = par === null ? '–' : String(par);
-  sound.setAmbience(level.theme);
-
-  const syncSoundButton = (): void => {
+  const syncAudioButtons = (): void => {
     elements.soundButton.setAttribute('aria-pressed', String(!sound.isMuted));
+    elements.musicButton.setAttribute('aria-pressed', String(!sound.music.isMuted));
   };
 
   const nextLevel = levels.find((candidate) => candidate.number === level.number + 1);
@@ -278,7 +278,13 @@ function mountLevel(level: LevelDefinition): Session {
 
   const toggleSound = (): void => {
     sound.setMuted(!sound.isMuted);
-    syncSoundButton();
+    syncAudioButtons();
+    sound.play('tap');
+  };
+
+  const toggleMusic = (): void => {
+    sound.music.setMuted(!sound.music.isMuted);
+    syncAudioButtons();
     sound.play('tap');
   };
 
@@ -305,7 +311,7 @@ function mountLevel(level: LevelDefinition): Session {
     sound.play('tap');
   };
 
-  syncSoundButton();
+  syncAudioButtons();
   redraw(false);
   showFeedback(elements, initialFeedback(level));
   removeGameControls = bindGameControls(root, {
@@ -324,6 +330,7 @@ function mountLevel(level: LevelDefinition): Session {
   elements.trailButton.addEventListener('click', toggleTrail);
   elements.lettersButton.addEventListener('click', toggleLetters);
   elements.soundButton.addEventListener('click', toggleSound);
+  elements.musicButton.addEventListener('click', toggleMusic);
   elements.guideToggle.addEventListener('click', toggleGuide);
   elements.rewindButton.addEventListener('click', rewindMove);
   nextButton?.addEventListener('click', () => {

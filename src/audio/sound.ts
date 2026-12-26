@@ -1,4 +1,4 @@
-import type { ThemeId } from '../levels/schema';
+import { Music } from './music';
 import { loadMuted, saveMuted } from '../ui/settings';
 
 export type SoundName =
@@ -61,33 +61,13 @@ const TONES: Readonly<Record<SoundName, readonly Tone[]>> = {
   tap: [{ frequency: 300, duration: 0.05, gain: 0.04, type: 'triangle' }],
 };
 
-// A quiet drone per scene: two or three barely detuned sine tones.
-const AMBIENCE: Readonly<Record<ThemeId, readonly number[]>> = {
-  'dusk-corridor': [110, 165],
-  'twin-belfry': [98, 147, 588],
-  'crumbling-halls': [104, 156],
-  'sunken-maze': [87, 131, 494],
-  'tidal-clock': [98, 147, 588],
-  'mirror-lake': [110, 165],
-  'tidal-mirror': [98, 147, 588],
-  'star-dial': [110, 165],
-  'twin-echoes': [110, 165],
-  'clockwork-abyss': [87, 131, 494],
-};
-
-interface Ambience {
-  readonly gain: GainNode;
-  readonly sources: OscillatorNode[];
-}
-
 /** Sampled steps and synthesised cues share the same master volume. */
 export class Sound {
+  readonly music = new Music();
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
   private steps: AudioBuffer | null = null;
   private nextStep = 0;
-  private ambience: Ambience | null = null;
-  private wantedAmbience: ThemeId | null = null;
   private muted = loadMuted();
 
   get isMuted(): boolean {
@@ -106,9 +86,17 @@ export class Sound {
       this.master.gain.value = this.muted ? 0 : 1;
       this.master.connect(this.context.destination);
       void this.loadSteps(this.context);
-      if (this.wantedAmbience) this.startAmbience(this.wantedAmbience);
+      this.music.attach(this.context);
     }
-    if (this.context.state === 'suspended') void this.context.resume();
+    if (this.context.state === 'suspended') void this.context.resume().catch(() => {});
+  }
+
+  /** Pause both channels in the background, preserving the music playhead. */
+  setHidden(hidden: boolean): void {
+    if (!this.context) return;
+    const change = hidden ? this.context.suspend() : this.context.resume();
+    // The next user gesture can resume audio on browsers with stricter policies.
+    void change.catch(() => {});
   }
 
   private async loadSteps(context: AudioContext): Promise<void> {
@@ -158,57 +146,5 @@ export class Sound {
       oscillator.start(start);
       oscillator.stop(start + tone.duration + 0.05);
     }
-  }
-
-  /** Fades to the drone of a scene, or to silence. */
-  setAmbience(theme: ThemeId | null): void {
-    this.wantedAmbience = theme;
-    if (!this.context || !this.master) return;
-
-    this.stopAmbience();
-    if (theme) this.startAmbience(theme);
-  }
-
-  private startAmbience(theme: ThemeId): void {
-    const context = this.context;
-    const master = this.master;
-    if (!context || !master) return;
-
-    const gain = context.createGain();
-    gain.gain.value = 0;
-    const filter = context.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 700;
-    const tones = AMBIENCE[theme].map((frequency, index) => {
-      const oscillator = context.createOscillator();
-      oscillator.frequency.value = frequency;
-      oscillator.detune.value = index % 2 === 0 ? -4 : 4;
-      oscillator.connect(filter);
-      oscillator.start();
-      return oscillator;
-    });
-    // A very slow swell keeps the drone from sounding like a flat hum.
-    const swell = context.createOscillator();
-    swell.frequency.value = 0.07;
-    const swellDepth = context.createGain();
-    swellDepth.gain.value = 0.012;
-    swell.connect(swellDepth);
-    swellDepth.connect(gain.gain);
-    swell.start();
-
-    filter.connect(gain);
-    gain.connect(master);
-    gain.gain.setTargetAtTime(0.035, context.currentTime, 1.2);
-    this.ambience = { gain, sources: [...tones, swell] };
-  }
-
-  private stopAmbience(): void {
-    const context = this.context;
-    const ambience = this.ambience;
-    if (!context || !ambience) return;
-
-    ambience.gain.gain.setTargetAtTime(0, context.currentTime, 0.3);
-    for (const source of ambience.sources) source.stop(context.currentTime + 1.5);
-    this.ambience = null;
   }
 }

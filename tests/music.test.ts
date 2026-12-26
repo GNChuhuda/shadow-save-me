@@ -1,0 +1,88 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Music } from '../src/audio/music';
+
+afterEach(() => vi.unstubAllGlobals());
+
+function fixture() {
+  const buffer = { duration: 60 };
+  const decodeAudioData = vi.fn().mockResolvedValue(buffer);
+  const source = () => ({ loop: false, buffer: null, connect: vi.fn(), start: vi.fn(), stop: vi.fn() });
+  const createBufferSource = vi.fn(source);
+  const gain = { value: 1, setTargetAtTime: vi.fn() };
+  const context = {
+    createBufferSource, decodeAudioData, currentTime: 3, destination: {},
+    createGain: () => ({ gain, connect: vi.fn() }),
+  } as unknown as AudioContext;
+  const fetchTrack = vi.fn().mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) });
+  vi.stubGlobal('fetch', fetchTrack);
+  vi.stubGlobal('localStorage', undefined);
+  return { music: new Music(), context, fetchTrack, decodeAudioData, createBufferSource, gain };
+}
+
+describe('关卡配乐', () => {
+  it('等待首次交互，每两关共享同一循环，切组和回菜单才停止', async () => {
+    const { music, context, fetchTrack, createBufferSource } = fixture();
+    music.selectLevel(1);
+    expect(fetchTrack).not.toHaveBeenCalled();
+    music.attach(context);
+    for (let i = 0; i < 5; i++) {
+      music.selectLevel(2 * i + 1);
+      music.selectLevel(2 * i + 2);
+      await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledTimes(i + 1));
+      const node = createBufferSource.mock.results[i].value;
+      expect(node.loop).toBe(true);
+      expect(node.start).toHaveBeenCalledOnce();
+      music.selectLevel(2 * i + 1);
+      expect(node.stop).not.toHaveBeenCalled();
+      expect(fetchTrack).toHaveBeenCalledTimes(i + 1);
+      expect(fetchTrack.mock.calls[i][0]).toContain('/music/0' + (i + 1) + '-');
+    }
+    music.selectLevel(null);
+    for (const { value } of createBufferSource.mock.results) expect(value.stop).toHaveBeenCalledOnce();
+  });
+
+  it('静音时不加载音乐，播放中静音和恢复不会重启曲目', async () => {
+    const { music, context, fetchTrack, gain, createBufferSource } = fixture();
+    music.attach(context);
+    music.setMuted(true);
+    music.selectLevel(9);
+    expect(fetchTrack).not.toHaveBeenCalled();
+    music.setMuted(false);
+    await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledOnce());
+    music.setMuted(true);
+    expect(gain.setTargetAtTime.mock.lastCall?.[0]).toBe(0);
+    music.setMuted(false);
+    expect(gain.setTargetAtTime.mock.lastCall?.[0]).toBeGreaterThan(0);
+    expect(fetchTrack).toHaveBeenCalledOnce();
+    expect(createBufferSource.mock.results[0].value.stop).not.toHaveBeenCalled();
+  });
+
+  it('选关或退出时，即使旧曲目后来才解码完成也不播放', async () => {
+    const { music, context, fetchTrack, decodeAudioData, createBufferSource } = fixture();
+    let finish!: (buffer: object) => void;
+    decodeAudioData.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    music.attach(context);
+    music.selectLevel(1);
+    await vi.waitFor(() => expect(decodeAudioData).toHaveBeenCalledOnce());
+    music.selectLevel(4);
+    expect(fetchTrack.mock.calls[0][1].signal.aborted).toBe(true);
+    await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledOnce());
+    music.selectLevel(null);
+    finish({ duration: 60 });
+    await Promise.resolve();
+    expect(createBufferSource).toHaveBeenCalledOnce();
+  });
+
+  it('下载失败后切换音乐开关可以重新加载', async () => {
+    const { music, context, fetchTrack, createBufferSource } = fixture();
+    fetchTrack.mockRejectedValueOnce(new Error('offline'));
+    music.attach(context);
+    music.selectLevel(8);
+    await Promise.resolve();
+    expect(createBufferSource).not.toHaveBeenCalled();
+    music.setMuted(true);
+    music.setMuted(false);
+    await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledOnce());
+    expect(fetchTrack).toHaveBeenCalledTimes(2);
+  });
+});
