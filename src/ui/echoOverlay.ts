@@ -1,46 +1,45 @@
-import { getGhost } from '../core/rules';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
-import { echoTrail } from './echoTrail';
+import { echoSegments, echoTrail, type EchoSegment } from './echoTrail';
 
 const ns = 'http://www.w3.org/2000/svg';
 
-function stroke(name: string): SVGPolylineElement {
-  const line = document.createElementNS(ns, 'polyline');
+function stroke(name: string): SVGPathElement {
+  const line = document.createElementNS(ns, 'path');
   line.setAttribute('class', name);
   line.setAttribute('vector-effect', 'non-scaling-stroke');
   return line;
 }
 
-/** Keep the time order of a return trip, even when two visits share a badge. */
+/** Project dashed history and pending footprints onto the same grid as the actors. */
 export class EchoOverlay {
   private readonly svg = document.createElementNS(ns, 'svg');
-  private readonly history = stroke('echo-history');
-  private readonly outline = stroke('echo-outline');
-  private readonly path = stroke('echo-path');
-  private past: Point[] = [];
-  private future: Point[] = [];
+  private readonly strokes = new Map<string, SVGPathElement>();
+  private segments: EchoSegment[] = [];
   readonly marks: { node: HTMLElement; point: Point; x: number; y: number }[] = [];
 
-  constructor(private readonly root: HTMLElement) {
+  constructor(private readonly root: HTMLElement, level: LevelDefinition) {
     this.svg.classList.add('echo-trace');
     this.svg.setAttribute('aria-hidden', 'true');
-    this.svg.append(this.history, this.outline, this.path);
+    // The same small set of SVG paths is reused for the entire level.
+    const axes = level.mechanics.switchableMirror ? ['lr', 'ud'] : [''];
+    for (const name of ['history', 'outline', 'path']) {
+      for (const axis of name === 'outline' ? [''] : axes) {
+        const path = stroke('echo-' + name);
+        if (axis) path.dataset.axis = axis;
+        this.svg.append(path);
+        this.strokes.set(name + axis, path);
+      }
+    }
     root.prepend(this.svg);
   }
 
   sync(state: GameState, level: LevelDefinition): void {
-    const { past, upcoming } = echoTrail(state, level);
-    const ghost = getGhost(state, level);
-    this.past = ghost ? [...past, ghost] : past;
-    const queued: Point[] = [];
-    for (const { point, steps } of upcoming) {
-      for (const step of steps) queued[step] = point;
-    }
-    if (ghost) queued[0] = ghost;
-    this.future = queued.filter(Boolean);
+    const trail = echoTrail(state, level);
+    this.segments = echoSegments(state, level, trail);
+    const { upcoming } = trail;
     while (this.marks.length > upcoming.length) this.marks.pop()!.node.remove();
-    upcoming.forEach(({ point, steps }, i) => {
+    upcoming.forEach(({ point, steps, axis, jump }, i) => {
       let mark = this.marks[i];
       if (!mark) {
         const node = document.createElement('b');
@@ -53,25 +52,33 @@ export class EchoOverlay {
       mark.node.textContent = steps.join('·');
       mark.node.dataset.in = String(steps[0]);
       mark.node.classList.toggle('repeat', steps.length > 1);
-      mark.node.setAttribute('aria-label', `影子将在 ${steps.join(' 和 ')} 步后到达`);
+      mark.node.classList.toggle('jump', Boolean(jump));
+      if (axis) mark.node.dataset.axis = axis;
+      mark.node.setAttribute('aria-label', `影子将在 ${steps.join(' 和 ')} 步后${jump ? '换镜跳到这里' : '到达'}`);
     });
   }
 
   /** Coordinates are either projected screen pixels or tile units on the flat board. */
   draw(project: (point: Point) => string): void {
-    const past = this.past.map(project).join(' ');
-    const future = this.future.map(project).join(' ');
-    if (this.history.getAttribute('points') !== past) this.history.setAttribute('points', past);
-    if (this.path.getAttribute('points') !== future) {
-      this.outline.setAttribute('points', future);
-      this.path.setAttribute('points', future);
+    const paths = new Map<string, string>();
+    for (const { axis, history, points } of this.segments) {
+      const key = history ? 'history' : 'path';
+      const id = key + (axis ?? '');
+      const coords = points.map(project);
+      const line = 'M' + coords.join(' L') + (points.length === 1 ? ' l0 0' : '');
+      paths.set(id, (paths.get(id) ?? '') + line);
+      if (!history) paths.set('outline', (paths.get('outline') ?? '') + line);
+    }
+    for (const [key, path] of this.strokes) {
+      const d = paths.get(key) ?? '';
+      if (path.getAttribute('d') !== d) path.setAttribute('d', d);
     }
   }
 
   /** The flat grid is recreated on every move and scales with the playfield. */
   static flat(board: HTMLElement, state: GameState, level: LevelDefinition): void {
     const tiles = board.querySelectorAll<HTMLElement>('.tile');
-    const overlay = new EchoOverlay(board);
+    const overlay = new EchoOverlay(board, level);
     overlay.sync(state, level);
     overlay.svg.setAttribute('viewBox', `0 0 ${level.width} ${level.height}`);
     overlay.svg.setAttribute('preserveAspectRatio', 'none');

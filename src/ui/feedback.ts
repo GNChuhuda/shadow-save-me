@@ -47,8 +47,10 @@ export function feedbackForEvent(
     case 'wall-blocked':
       return { message: '前面是墙，这步不计数。', success: false };
     case 'mirror-flipped': {
-      const name = mirrorAxis(state) === 'ud' ? '上下' : '左右';
-      return { message: `已切到${name}镜像。${level.delay} 步后影子重演这一步。`, success: true };
+      const vertical = mirrorAxis(state) === 'ud';
+      const name = vertical ? '上下' : '左右';
+      const color = vertical ? '金色' : '青色';
+      return { message: `已切到${name}镜像。${level.delay} 步后跳到${color}菱形。`, success: true };
     }
     case 'pulse-blocked':
       return { message: `下一步是第 ${nextBeat(state)} 拍，${result.pulse} 号闸关闭。撞闸不计步。`, success: false };
@@ -103,8 +105,9 @@ export function feedbackForEvent(
       // The echo often appears on the same turn the player first reaches a switch.
       const tile = result.switchTile ?? getTile(level, echoPosition(getPlayer(state), level, mirrorAxis(state)));
       const target = level.mechanics.instantGates.find((gate) => gate.ghostSwitch === tile);
+      if (!target && level.mechanics.rotate) return { message: '右院的 1、2、3 是顺时针转过 90° 的三步。', success: false };
+      if (!target && level.mechanics.switchableMirror) return { message: '右岸按 1、2、3 落脚。青色 ↔ 左右镜，金色 ↕ 上下镜。', success: false };
       if (!target && level.echoTrail) return { message: '沿亮线看 1、2、3，就是影子接下来的三步。', success: false };
-      if (!target && level.mechanics.rotate) return { message: '看右院，三步前的路线顺时针转了 90°。', success: false };
       if (!target) return {
         message: level.mechanics.mirror ? '右边是三步前的你，左右相反。' : '影子出现了！光圈标出它的下一步。',
         success: false,

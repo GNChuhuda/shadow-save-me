@@ -23,6 +23,7 @@ export const level08 = defineLevel({
   ],
   delay: 3,
   theme: 'star-dial',
+  echoTrail: true,
   labelOffsets: {
     A: [-1.7, -1.3], C: [1.5, -1.2], B: [-1.8, 0.6], K: [1.5, 1.2],
     G: [-1.5, 0.3], H: [-1.6, -0.5], I: [0.9, -1.35], J: [-1.5, 0.6],
@@ -37,7 +38,7 @@ export const level08 = defineLevel({
   victoryText: '北星与东星都已点亮。你让同一个转角，先后通往了三个方向。',
   guide: {
     steps: [
-      '看两院的金色指针。你向上，三步后影子向右。你向右，它就向下。',
+      '你向上，影子向右。右院的 <b>1、2、3</b> 标出顺时针旋转 90° 后的三步。',
       '当影子踩 <b class="k-text">K</b> 时，你站上 <b class="f-text">F</b> 或 <b class="f-text">L</b> 就能点亮一颗星。两星可按任意顺序点亮。',
       '星星会一直亮着。集齐两颗打开 D，再让影子踩 K，穿过 J。',
     ],

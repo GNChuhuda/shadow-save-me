@@ -25,6 +25,7 @@ export const level07 = defineLevel({
   ],
   delay: 3,
   theme: 'tidal-mirror',
+  echoTrail: true,
   labelOffsets: {
     A: [-1.1, -1.3], K: [0.8, 1.4], B: [1.4, -1.2], C: [1.5, 0.9],
     G: [-0.1, -1.4], H: [0.1, -0.4], F: [0.5, 1.3],
@@ -35,13 +36,13 @@ export const level07 = defineLevel({
     { id: 'outer', label: '北廊绕行', via: { x: 9, y: 4 }, afterUnlock: true },
   ],
   assistByDefault: false,
-  initialFeedback: '踩 ◈ 切换左右和上下镜像。旧脚印仍按原镜面重演。',
+  initialFeedback: '踩 ◈ 换镜。影子按 1、2、3 走，遇到菱形就跳过去。',
   victoryText: '你把两面镜子里的脚步接在了一起。影子先打开了 D，最后又带你走过 I。',
   guide: {
     steps: [
       '青色 ↔ 左右相反。金色 ↕ 上下相反，左右同向。两种镜像都把你映到右岸。',
       '每次踏上 ◈ 就切换镜面。踏上去的这一步用新镜面，之前的脚步保持不变。',
-      '看上方三个箭头，从左到右是影子接下来三步的镜像。光闸仍按 ① ② ③ 循环。',
+      '右岸的 <b>1、2、3</b> 对应上方的三个箭头。亮线断开时，影子会直接跳到菱形标记。',
     ],
     detailTitle: '怎样从上下镜找回落脚点？',
     detail: '从右岸左边数到开关所在的列，在左岸找同一列。开关离上边几格，你就离下边几格。影子突然换位置时，不会踩到中间的格子。',

@@ -13,6 +13,7 @@ import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { fragileCountdown } from '../core/fragile';
 import { EchoOverlay } from './echoOverlay';
+import { isMirrorJump } from './echoTrail';
 import { getMechanisms, getMechanismState, mechanismMark, mirrorQueue } from './mechanisms';
 
 export interface GameElements {
@@ -198,10 +199,13 @@ export function renderGame(
     const queue = mirrorQueue(state, level);
     elements.key.querySelectorAll<HTMLElement>('[data-echo-in]').forEach((item, i) => {
       const mode = queue[i];
+      const index = turn + i + 1 - level.delay;
+      const jump = isMirrorJump(state, index);
+      item.classList.toggle('jump', jump);
       item.dataset.axis = mode ?? '';
       item.textContent = mode === 'lr' ? '↔' : mode === 'ud' ? '↕' : '·';
       const name = mode === 'lr' ? '左右镜像' : mode === 'ud' ? '上下镜像' : '尚未出现';
-      item.setAttribute('aria-label', `${i + 1} 步后影子${name}`);
+      item.setAttribute('aria-label', `${i + 1} 步后影子${name}${jump ? '，跳到菱形标记' : ''}`);
     });
   }
   if (level.mechanics.rotate) {

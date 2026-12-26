@@ -190,11 +190,13 @@ kbd:last-child { margin-left: 15px; }
 
 /* Independent stars stay gold after the player leaves. A check only indicates occupancy. */
 .k-text { color: #d3adff; }
-[data-axis="lr"] { --mirror-color: #78ddff; }
-[data-axis="ud"] { --mirror-color: #ffbf68; }
+[data-axis="lr"] { --mirror-color: #78ddff; --mirror-ink: #073e59; }
+[data-axis="ud"] { --mirror-color: #ffbf68; --mirror-ink: #62310b; }
 .mirror-key { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .mirror-key b { color: var(--mirror-color); margin-right: 5px; }
 .mirror-key i { display: grid; place-items: center; width: 21px; height: 21px; background: #1d3049; color: var(--mirror-color, #7385a3); border-radius: 5px; font: bold 16px/1 "Segoe UI Symbol", sans-serif; }
+.mirror-key i.jump { position: relative; }
+.mirror-key i.jump::after { content: ""; position: absolute; width: 5px; height: 5px; background: currentColor; transform: rotate(45deg); top: -2px; right: -1px; box-shadow: 0 0 3px #071428; }
 .mirror-key i:first-of-type { box-shadow: inset 0 0 0 1px currentColor; }
 .turn-key { display: inline-flex; gap: 9px; align-items: center; white-space: nowrap; color: #ccc4df; font-size: 13px; }
 .turn-key b { color: #ffd06c; display: flex; align-items: center; gap: 2px; }
@@ -254,7 +256,7 @@ kbd:last-child { margin-left: 15px; }
 @keyframes guide-fade { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
 .tile.wall.mirror-axis { background: linear-gradient(to right, #142139, #285874 42%, #9aeaff 47% 53%, #285874 58%, #142139); border: none; }
 
-/* Level 6. The muted dashed path ends at the echo. Solid numbers count down to arrival. */
+/* Levels 6–8. The muted dashed path ends at the echo. Solid numbers count down to arrival. */
 .echo-trace { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .echo-history { stroke: #7040b3; stroke-opacity: .64; stroke-width: 3px; stroke-dasharray: 2 6; }
 .echo-outline { stroke: #291955; stroke-width: 6px; }
@@ -295,10 +297,32 @@ kbd:last-child { margin-left: 15px; }
 .board .tile.switch .echo-step { min-width: clamp(10px, 48cqw, 16px); height: clamp(10px, 48cqh, 16px); font-size: clamp(9px, 34cqw, 12px); }
 .board .tile.switch .echo-step[data-in="1"] { box-shadow: 0 0 0 1px #622cca; }
 .board:has(.echo-trace) .mark { z-index: 2; }
+.board .tile.switch:has(.echo-step) { background-color: color-mix(in srgb, var(--ink) 28%, #14223b); }
+
+/* Each recorded step keeps its own mirror. Diamonds land without an incoming line. */
+.echo-trace .echo-history[data-axis] { stroke: var(--mirror-ink); stroke-opacity: .7; }
+.board .echo-history[data-axis], .echo-path[data-axis] { stroke: var(--mirror-color); }
+.echo-step[data-axis] { color: var(--mirror-color); background: var(--mirror-ink); border-color: var(--mirror-color); box-shadow: 0 0 0 1px #05182d; }
+.echo-step[data-axis][data-in="1"] { background: var(--mirror-color); color: #06192c; border-color: white; box-shadow: 0 0 0 2px #0b1b35, 0 0 7px var(--mirror-color); }
+.echo-step[data-axis].jump { isolation: isolate; color: #0e172b; background: transparent; box-shadow: none; border-color: transparent; }
+.echo-step.jump::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--mirror-color); border-radius: 22%; transform: rotate(45deg); box-shadow: 0 0 0 2px #0b1b35, 0 0 9px 2px var(--mirror-color); }
+.echo-step.jump[data-in="1"]::before { box-shadow: inset 0 0 0 2px white, 0 0 0 2px #0b1b35, 0 0 10px 2px var(--mirror-color); }
+.dense.compact .echo-step, .board .echo-step[data-axis] { box-shadow: 0 0 0 1px #19172e; }
+.dense.compact .echo-step.jump, .board .tile .echo-step.jump { box-shadow: none; }
+.dense.compact .echo-step.jump::before, .board .echo-step.jump::before { inset: 8%; box-shadow: 0 0 0 1px #0b1b35, 0 0 4px var(--mirror-color); }
+@container (width < 460px) {
+  .dense.compact .echo-step { min-width: 10px; height: 10px; font-size: 9px; }
+  .dense.compact .echo-step.repeat { letter-spacing: -1px; }
+}
 @container (width < 30px) {
   .board .tile.switch:has(.echo-step) .pad-mark { width: auto; height: 9px; padding: 0 1px; transform: translate(-35%,-15%); }
   .board .tile.switch .echo-step { border: 0; }
   .board .tile.switch .echo-step.repeat { letter-spacing: -1px; }
+}
+@container (width < 17px) {
+  .board .tile.switch:has(.echo-step) .pad-mark { position: absolute; top: -3px; left: -3px; padding: 0; width: 9px; height: 9px; transform: none; font-size: 8px; }
+  .board .tile.switch .echo-step { min-width: 9px; height: 9px; padding: 0; top: auto; left: auto; bottom: -3px; right: -3px; transform: none; }
+  .board .tile .echo-step.repeat { font-size: 8px; letter-spacing: -1px; padding: 0; }
 }
 .tile { position: relative; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; border-radius: 5px; background: #22334d; border: 1px solid #2d4260; overflow: hidden; }
 .tile.wall { background: repeating-linear-gradient(125deg, #111b2b 0, #111b2b 8px, #19263b 8px, #19263b 16px); border-color: #1d2b40; }

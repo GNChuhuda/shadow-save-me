@@ -29,7 +29,7 @@ export class BoardLabels {
   constructor(level: LevelDefinition, container: HTMLElement) {
     this.root.className = 'board-labels';
     this.root.setAttribute('aria-hidden', 'true');
-    if (level.echoTrail) this.trace = new EchoOverlay(this.root);
+    if (level.echoTrail) this.trace = new EchoOverlay(this.root, level);
     const { gates, pads, door } = getMechanisms(level);
     if (level.mechanics.pulse || level.mechanics.switchableMirror) {
       this.root.classList.add('dense');
@@ -177,9 +177,10 @@ export class BoardLabels {
           }
           if (this.trace) {
             for (const mark of this.trace.marks) {
-              const horizontal = mark.node.classList.contains('repeat') ? radius * 1.55 : radius;
+              const r = mark.node.classList.contains('jump') ? radius * 1.25 : radius;
+              const horizontal = mark.node.classList.contains('repeat') ? r * 1.55 : r;
               if (Math.abs(left - mark.x) < label.width / 2 + horizontal + 2 &&
-                  Math.abs(top - mark.y) < halfHeight + radius + 2) return true;
+                  Math.abs(top - mark.y) < halfHeight + r + 2) return true;
             }
           }
           for (const other of this.labels) {
