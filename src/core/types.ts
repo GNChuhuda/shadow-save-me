@@ -23,6 +23,7 @@ export type MoveEvent =
   | 'wall-blocked'
   | 'floor-blocked'
   | 'pulse-blocked'
+  | 'bridge-blocked'
   | 'echo-gate-blocked'
   | 'exit-door-blocked'
   | 'moved'
@@ -31,6 +32,7 @@ export type MoveEvent =
   | 'seal-lit'
   | 'door-unlocked'
   | 'ghost-appeared'
+  | 'far-ghost-appeared'
   | 'standing-on-a'
   | 'standing-on-b-without-ghost'
   | 'won';

@@ -1,0 +1,78 @@
+import { defineLevel } from './schema';
+
+export const level10 = defineLevel({
+  id: 'level10',
+  number: 10,
+  title: '回声之桥',
+  tagline: '走过一次转桥台，影子会让桥转两次。',
+  description: '借两道回声穿过折桥，在北侧打开 D，再穿过中央桥阵。',
+  map: [
+    '#####################',
+    '######...AB+.F.##E###',
+    '##...#.##P.###.##.###',
+    '##.#.#+##..###.##G###',
+    '##.#++.#######.##.+C#',
+    '##P..#########.###..#',
+    '##.#.#####PD...###XP#',
+    '##......#P+.######.##',
+    '#######+#.+###.P.#+##',
+    '#.P..++.##+++#.#++..#',
+    '#.##.#######+..####.#',
+    '#.##.#######.##P###.#',
+    '#..S.#######...*.+..#',
+    '#####################',
+  ],
+  delay: 3,
+  theme: 'clockwork-abyss',
+  echoTrail: true,
+  labelOffsets: {
+    A: [-0.85, -1.4], B: [0.85, -1.4], F: [0, -1.4],
+    X: [-1.6, 0.5], C: [0.8, -1.5], G: [-1.1, 0], D: [0.15, -0.65],
+  },
+  routes: [
+    { id: 'fold', label: '东侧折桥', via: { x: 17, y: 9 } },
+    { id: 'rim', label: '南侧断板', via: { x: 17, y: 12 } },
+  ],
+  assistByDefault: false,
+  initialFeedback: '踩过 P 后，紫影和蓝影会在第 3、6 步各转一次桥。',
+  victoryText: '你在脚下的桥转过来之前，就已经安排好了下一座桥的方向。',
+  guide: {
+    steps: [
+      '紫影或蓝影踩 <b>P</b>，所有桥一起转 90°。影子预告里的金色箭头表示这一步会踩 P。',
+      '桥向从左到右是现在和未来三步。按落脚那一步的方向进桥，竖桥上下进，横桥左右进。',
+      '先在北侧让蓝影站 A、紫影站 B、你站 F。穿过 D 后，东侧折桥和南侧断板都能通往 G。',
+    ],
+    detailTitle: '桥在脚下转动会掉下去吗？',
+    detail: '不会。离桥不限方向。青色是当前桥沿，金色虚影是下一步的方向。停下来思考、撞墙和撞桥都不计步。',
+    goal: '最短 79 步',
+  },
+  mechanics: {
+    allowWait: false,
+    dualEcho: true,
+    rotatingBridges: true,
+    instantGates: [
+      {
+        tile: 'G', ghostSwitch: 'C', farSwitch: 'X',
+        blockedMessage: '进入 G 的这一步，蓝影要踩 X，紫影要踩 C。',
+        passedMessage: '双影同时到位，北边就是出口。',
+      },
+    ],
+    persistentDoor: { tile: 'D', farSwitch: 'A', ghostSwitch: 'B', playerSwitch: 'F', persistent: true },
+    exit: { tile: 'E' },
+  },
+  hints: [
+    '提示 1 / 3：西侧折桥要先竖、再横、再竖。两次经过同一块 P，影子会按什么顺序回来？',
+    '提示 2 / 3：从第二块 P 走 ↑↓ 再往右。从 A 下去踩 P 再回 A，直走到 F。过 D 走 ←↓← 踩两块 P。东侧在桥上折返一次，最后从 X 向右踩 P。',
+    '提示 3 / 3：东侧折桥 79 步路线为 ← ← ↑ ↑ ↑ → → → → → → ↑ ↑ ← ← ← ↑ ↑ ← ← ↑ ↓ → → ↑ → → ↑ ↑ ↑ → → → ↓ ↑ → → → → → ↓ ↓ ↓ ↓ ↓ ← ← ← ← ↓ ← ↓ → ↓ → → ↓ → → ↑ ↑ → → ↓ → ← → → ↑ ↑ ↑ → ↑ ↑ ← ← ↑ ↑ ↑。',
+  ],
+  verifiedRoute: [
+    'left', 'left', 'up', 'up', 'up', 'right', 'right', 'right', 'right', 'right',
+    'right', 'up', 'up', 'left', 'left', 'left', 'up', 'up', 'left', 'left',
+    'up', 'down', 'right', 'right', 'up', 'right', 'right', 'up', 'up', 'up',
+    'right', 'right', 'right', 'down', 'up', 'right', 'right', 'right', 'right', 'right',
+    'down', 'down', 'down', 'down', 'down', 'left', 'left', 'left', 'left', 'down',
+    'left', 'down', 'right', 'down', 'right', 'right', 'down', 'right', 'right', 'up',
+    'up', 'right', 'right', 'down', 'right', 'left', 'right', 'right', 'up', 'up',
+    'up', 'right', 'up', 'up', 'left', 'left', 'up', 'up', 'up',
+  ],
+});

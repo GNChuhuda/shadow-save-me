@@ -4,11 +4,11 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { createInitialState, step } from '../core/engine';
-import { getGhost, getPlayer, getTurn, mirrorAxis } from '../core/rules';
+import { getFarGhost, getGhost, getPlayer, getTurn, mirrorAxis } from '../core/rules';
 import type { Direction, GameState, StepResult } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { getMechanisms } from '../ui/mechanisms';
-import { Actors, MIRROR_COLORS } from './actors';
+import { Actors, FAR_COLOR, MIRROR_COLORS, NEAR_COLOR } from './actors';
 import { buildBoard } from './board';
 import type { Board } from './board';
 import { Effects } from './effects';
@@ -166,7 +166,7 @@ export class SceneView {
     const root = new THREE.Group();
     this.levelRoot = root;
     this.scene.add(root);
-    this.board = buildBoard(level, theme);
+    this.board = buildBoard(level, theme, this.moveTime > 0);
     root.add(this.board.group);
     if (level.mechanics.pulse || level.mechanics.mirror || level.mechanics.rotate) {
       this.special = new SpecialTiles(level);
@@ -177,7 +177,7 @@ export class SceneView {
     this.effects = new Effects(this.lowQuality);
     this.effects.setAmbient(theme, level.width, level.height);
     root.add(this.effects.group);
-    this.actors = new Actors(this.moveTime);
+    this.actors = new Actors(this.moveTime, level.mechanics.dualEcho);
     root.add(this.actors.group);
 
     const center = new THREE.Vector3((level.width - 1) / 2, 0.2, (level.height - 1) / 2);
@@ -212,7 +212,7 @@ export class SceneView {
     // Intro: start high and far away, then settle in front of the board.
     // Offset the focus to allow for the nearer, larger edge of the board.
     this.look.snap(center.x, center.y - level.height * 0.055, center.z);
-    this.zoom.snap(this.moveTime ? (level.mechanics.pulse ? 1.06 : 1.24) : 1);
+    this.zoom.snap(this.moveTime ? (level.mechanics.pulse || level.mechanics.dualEcho ? 1.06 : 1.24) : 1);
     this.tilt.snap(this.moveTime ? 0.18 : 0);
     this.zoom.set(1);
     this.tilt.set(0);
@@ -262,8 +262,8 @@ export class SceneView {
     this.assist = options.assist;
     this.labels?.sync(state, level);
     this.special?.sync(state, options.animate && this.moveTime > 0);
-    this.actors?.sync(state, level, options.animate);
-    this.board?.sync(state, level, options.animate);
+    this.actors?.sync(state, level, options.animate && this.moveTime > 0);
+    this.board?.sync(state, level, options.animate && this.moveTime > 0);
 
     if (state.won && !this.won) {
       // Win: the camera drifts towards the exit while it flares.
@@ -305,6 +305,7 @@ export class SceneView {
         this.effects.ring(getPlayer(result.state), MIRROR_COLORS[mirrorAxis(result.state)]);
         break;
       case 'wall-blocked':
+      case 'bridge-blocked':
       case 'pulse-blocked':
       case 'exit-door-blocked':
         this.actors?.nudge(direction);
@@ -324,7 +325,10 @@ export class SceneView {
         this.props.passGate(tile);
         this.effects.ring(getPlayer(result.state), color);
         // The gate lights up together with the switch the echo is standing on at that very moment.
-        this.effects.beam(level.positions.markers[tile], level.positions.markers[gate.ghostSwitch], color);
+        const { farSwitch } = gate;
+        const target = level.positions.markers[tile];
+        this.effects.beam(target, level.positions.markers[gate.ghostSwitch], farSwitch ? NEAR_COLOR : color);
+        if (farSwitch) this.effects.beam(target, level.positions.markers[farSwitch], FAR_COLOR);
         break;
       }
       case 'seal-lit':
@@ -336,14 +340,18 @@ export class SceneView {
         const source = level.positions.markers[door.ghostSwitch];
         this.effects.ring(source, DOOR_COLOR);
         this.effects.ring(target, DOOR_COLOR);
-        this.effects.beam(source, target, DOOR_COLOR);
+        this.effects.beam(source, target, door.farSwitch ? NEAR_COLOR : DOOR_COLOR);
+        if (door.farSwitch) this.effects.beam(level.positions.markers[door.farSwitch], target, FAR_COLOR);
         break;
       }
-      case 'ghost-appeared': {
-        const ghost = getGhost(result.state, level);
+      case 'ghost-appeared':
+      case 'far-ghost-appeared': {
+        const far = result.event === 'far-ghost-appeared';
+        const ghost = far ? getFarGhost(result.state, level) : getGhost(result.state, level);
         if (!ghost) break;
-        if (!level.mechanics.mirror) this.effects.ring(ghost, ECHO_COLOR);
-        this.effects.spark(ghost, ECHO_COLOR);
+        const color = far ? FAR_COLOR : level.mechanics.dualEcho ? NEAR_COLOR : ECHO_COLOR;
+        if (!level.mechanics.mirror) this.effects.ring(ghost, color);
+        this.effects.spark(ghost, color);
         break;
       }
       default:
@@ -411,8 +419,8 @@ export class SceneView {
     this.camera.aspect = width / height;
 
     // Keep shutter numbers and paired paths aligned with the movement keys.
-    const { mirror, rotate, pulse } = this.level.mechanics;
-    const aligned = Boolean(mirror || rotate || pulse);
+    const { mirror, rotate, pulse, dualEcho } = this.level.mechanics;
+    const aligned = Boolean(mirror || rotate || pulse || dualEcho);
     const distance = this.fitDistance(width / height, aligned) * this.zoom.value;
     const azimuth = aligned ? 0 : BASE_AZIMUTH + this.parallaxX;
     const elevation = aligned ? 1.16 + this.tilt.value : BASE_ELEVATION + this.tilt.value + this.parallaxY;

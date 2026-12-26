@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { getGhost, getPlayer, isExitDoorOpen, isInstantGateReady, isSealLit, pointsEqual } from '../core/rules';
+import { getFarGhost, getGhost, getPlayer, isExitDoorOpen, isInstantGateReady, isSealLit, pointsEqual } from '../core/rules';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
-import { doorColor, getMechanisms } from '../ui/mechanisms';
+import { doorColor, getMechanisms, type roleNames } from '../ui/mechanisms';
 import { FLOOR_TOP, glowMaterial, makeLabel } from './helpers';
 
 export const DOOR_COLOR = new THREE.Color(doorColor).getHex();
@@ -16,7 +16,7 @@ const FRAME_HEIGHT = 1.3;
 interface Pad {
   readonly group: THREE.Group;
   readonly tile: Point;
-  readonly playerSwitch: boolean;
+  readonly role: keyof typeof roleNames;
   star?: string;
   readonly ring: THREE.MeshBasicMaterial;
   readonly light: THREE.PointLight;
@@ -67,10 +67,11 @@ export class Props {
     };
     // With no camera azimuth in the mirror level, a side-on doorway reads as a thin pole.
     const runsAcross = ({ x, y }: Point) =>
-      !level.mechanics.mirror && !level.mechanics.rotate && (walkable(x - 1, y) || walkable(x + 1, y));
+      !level.mechanics.mirror && !level.mechanics.rotate && !level.mechanics.dualEcho &&
+      (walkable(x - 1, y) || walkable(x + 1, y));
     const { pads, gates, door: doorConfig } = getMechanisms(level);
     for (const [name, { role, color }] of pads) {
-      const pad = this.buildPad(level.positions.markers[name], color, role === 'player');
+      const pad = this.buildPad(level.positions.markers[name], color, role);
       if (role === 'player' && doorConfig?.secondPlayerSwitch) pad.star = name;
       this.pads.push(pad);
     }
@@ -131,7 +132,7 @@ export class Props {
     this.exit = { halo, beam: beam.material as THREE.MeshBasicMaterial, light, celebrating: false };
   }
 
-  private buildPad(tile: Point, color: string, playerSwitch: boolean): Pad {
+  private buildPad(tile: Point, color: string, role: Pad['role']): Pad {
     const group = new THREE.Group();
     const pad = new THREE.Mesh(
       new THREE.CylinderGeometry(0.34, 0.38, 0.07, 40),
@@ -149,7 +150,7 @@ export class Props {
     return {
       group,
       tile,
-      playerSwitch,
+      role,
       ring: ring.material as THREE.MeshBasicMaterial,
       light,
       phase: tile.x * 1.7,
@@ -215,11 +216,10 @@ export class Props {
   }
 
   update(state: GameState, level: LevelDefinition, assist: boolean, time: number, dt: number): void {
-    const player = getPlayer(state);
-    const ghost = getGhost(state, level);
+    const actors = { player: getPlayer(state), ghost: getGhost(state, level), far: getFarGhost(state, level) };
 
     for (const pad of this.pads) {
-      const actor = pad.playerSwitch ? player : ghost;
+      const actor = actors[pad.role];
       const pressed = actor !== null && pointsEqual(actor, pad.tile);
       pad.sink = THREE.MathUtils.damp(pad.sink, pressed ? 1 : 0, 14, dt);
       pad.group.position.y = -0.035 * pad.sink;

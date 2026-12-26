@@ -2,7 +2,7 @@ import './styles.css';
 import { Sound } from './audio/sound';
 import { findLatestLiveTurn } from './core/deadlock';
 import { createInitialState, reset, rewindTo, step, undo } from './core/engine';
-import { getTurn } from './core/rules';
+import { bridgeAxis, getTurn } from './core/rules';
 import { findShortestSolution } from './core/solver';
 import type { Direction, GameState } from './core/types';
 import { getLevel, levels } from './levels';
@@ -184,6 +184,9 @@ function mountLevel(level: LevelDefinition): Session {
   const move = (direction: Direction): void => {
     const wasWon = state.won;
     const result = step(state, direction, level);
+    if (level.mechanics.rotatingBridges && bridgeAxis(state, level) !== bridgeAxis(result.state, level)) {
+      sound.play('bridge');
+    }
     state = result.state;
     redraw(true);
     view?.play(result, direction, level);
@@ -214,10 +217,12 @@ function mountLevel(level: LevelDefinition): Session {
         break;
       case 'mirror-flipped':
       case 'ghost-appeared':
+      case 'far-ghost-appeared':
         sound.play('echo');
         break;
       case 'wall-blocked':
       case 'pulse-blocked':
+      case 'bridge-blocked':
       case 'exit-door-blocked':
       case 'echo-gate-blocked':
         sound.play('blocked');
@@ -272,7 +277,7 @@ function mountLevel(level: LevelDefinition): Session {
       elements,
       assist
         ? '下一步满足条件的门会亮起。'
-        : '已关闭下一步预告，开关配对仍可见。',
+        : '已关闭门的预告，开关配对仍可见。',
     );
   };
 

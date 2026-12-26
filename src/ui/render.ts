@@ -1,5 +1,7 @@
 import {
+  bridgeAxis,
   echoPosition,
+  getFarGhost,
   getGhost,
   getNextGhost,
   getPlayer,
@@ -8,13 +10,16 @@ import {
   isPulseTile,
   nextBeat,
   pointsEqual,
+  recordedEcho,
+  getTile,
+  turnsUntilRotation,
 } from '../core/rules';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { fragileCountdown } from '../core/fragile';
 import { EchoOverlay } from './echoOverlay';
 import { isMirrorJump } from './echoTrail';
-import { getMechanisms, getMechanismState, mechanismMark, mirrorQueue } from './mechanisms';
+import { bridgeBadge, getMechanisms, getMechanismState, mechanismMark, mirrorQueue } from './mechanisms';
 
 export interface GameElements {
   readonly board: HTMLElement;
@@ -79,10 +84,10 @@ export function collectGameElements(root: ParentNode): GameElements {
   };
 }
 
-function createActor(kind: 'player' | 'ghost', both: boolean): HTMLElement {
+function createActor(kind: 'player' | 'ghost' | 'far', both: boolean, dual: boolean): HTMLElement {
   const actor = document.createElement('div');
   actor.className = `actor ${kind}${both ? ' both' : ''}`;
-  actor.textContent = kind === 'player' ? '我' : '影';
+  actor.textContent = kind === 'player' ? '我' : kind === 'far' ? '蓝' : dual ? '紫' : '影';
   return actor;
 }
 
@@ -92,9 +97,11 @@ function createTile(
   state: GameState,
   level: LevelDefinition,
   status: ReturnType<typeof getMechanismState>,
+  badge?: Point,
 ): HTMLElement {
   const player = getPlayer(state);
   const ghost = getGhost(state, level);
+  const far = getFarGhost(state, level);
   const preview = getNextGhost(state, level);
   const { pads, gates, door } = getMechanisms(level);
   const pad = pads.get(cell);
@@ -103,6 +110,21 @@ function createTile(
   const classes = ['tile'];
 
   if (cell === '#') classes.push('wall');
+  if (cell === 'P' && level.mechanics.rotatingBridges) {
+    classes.push('pivot');
+    if (pointsEqual(ghost, point) || pointsEqual(far, point)) classes.push('active');
+    tile.innerHTML = '<b class="pivot-mark">↻P</b>';
+    tile.setAttribute('aria-label', '转桥台，紫影或蓝影到达时转桥');
+  }
+  if (cell === '+' && level.mechanics.rotatingBridges) {
+    const axis = bridgeAxis(state, level);
+    const next = turnsUntilRotation(state, level);
+    classes.push('bridge', axis);
+    if (next === 1) classes.push('imminent');
+    tile.setAttribute('aria-label', `${axis === 'horizontal' ? '横' : '竖'}桥${next ? '，' + next + ' 步后旋转' : ''}`);
+    tile.innerHTML = '<span class="deck"></span>' + (next && pointsEqual(badge, point)
+      ? `<b class="rotation-mark${next === 1 ? ' imminent' : ''}">↻${next}</b>` : '');
+  }
   if (level.mechanics.mirror) {
     const vertical = mirrorAxis(state) === 'ud';
     if (!vertical && point.x === (level.width - 1) / 2) classes.push('mirror-axis');
@@ -169,9 +191,11 @@ function createTile(
     tile.append(ring);
   }
 
-  const both = pointsEqual(player, point) && pointsEqual(ghost, point);
-  if (pointsEqual(ghost, point)) tile.append(createActor('ghost', both));
-  if (pointsEqual(player, point)) tile.append(createActor('player', both));
+  const both = pointsEqual(player, point) && (pointsEqual(ghost, point) || pointsEqual(far, point));
+  const dual = Boolean(level.mechanics.dualEcho);
+  if (pointsEqual(ghost, point)) tile.append(createActor('ghost', both, dual));
+  if (pointsEqual(far, point)) tile.append(createActor('far', both, dual));
+  if (pointsEqual(player, point)) tile.append(createActor('player', both, dual));
 
   return tile;
 }
@@ -191,6 +215,36 @@ export function renderGame(
   const status = getMechanismState(level, state, options.assist);
 
   elements.turn.textContent = String(turn);
+  if (level.mechanics.dualEcho) {
+    // The same three columns can be compared directly when the trails cross.
+    for (const lane of ['near', 'far']) {
+      const delay = level.delay * (lane === 'near' ? 1 : 2);
+      const name = lane === 'near' ? '紫影' : '蓝影';
+      elements.key.querySelectorAll<HTMLElement>(`[data-${lane}-in]`).forEach((item, i) => {
+        const index = turn + i + 1 - delay;
+        const from = recordedEcho(state, level, index - 1);
+        const to = state.won ? null : recordedEcho(state, level, index);
+        const pivot = to && level.mechanics.rotatingBridges && getTile(level, to) === 'P';
+        item.textContent = from && to ? arrow(from, to) : to ? '◎' : '·';
+        item.classList.toggle('trigger', Boolean(pivot));
+        item.title = `${name} ${i + 1} 步后${pivot ? '踩 P 转桥' : to ? item.textContent : '尚未出现'}`;
+        item.setAttribute('aria-label', item.title);
+      });
+    }
+  }
+  if (level.mechanics.rotatingBridges) {
+    const remaining = turnsUntilRotation(state, level);
+    const prediction = required<HTMLElement>(elements.key, '.bridge-prediction');
+    prediction.textContent = remaining ? `↻ ${remaining} 步后` : '保持';
+    prediction.classList.toggle('imminent', remaining === 1);
+    elements.key.querySelectorAll<HTMLElement>('[data-bridge-in]').forEach((item, i) => {
+      const axis = bridgeAxis(state, level, i);
+      item.textContent = axis === 'horizontal' ? '↔' : '↕';
+      item.title = `${i ? i + ' 步后' : '当前'}${axis === 'horizontal' ? '横' : '竖'}向`;
+      item.setAttribute('aria-label', item.title);
+      item.classList.toggle('change', i > 0 && axis !== bridgeAxis(state, level, i - 1));
+    });
+  }
   if (level.mechanics.switchableMirror) {
     const axis = mirrorAxis(state);
     const label = required<HTMLElement>(elements.key, '[data-mirror]');
@@ -260,11 +314,19 @@ export function renderGame(
     elements.board.style.aspectRatio = `${level.width} / ${level.height}`;
     elements.board.style.setProperty('--ratio', String(level.width / level.height));
     elements.board.setAttribute('aria-label', `${level.width}列${level.height}行迷宫棋盘`);
+    const axis = level.mechanics.rotatingBridges ? bridgeAxis(state, level) : '';
+    const delta = turn - Number(elements.board.dataset.turn);
+    const rotated = axis && axis !== elements.board.dataset.axis && Math.abs(delta) === 1;
+    elements.board.classList.toggle('turning', Boolean(rotated && turn));
+    elements.board.classList.toggle('reversing', delta < 0);
+    elements.board.dataset.turn = String(turn);
+    elements.board.dataset.axis = axis;
     elements.board.replaceChildren();
 
+    const badge = level.mechanics.rotatingBridges ? bridgeBadge(state, level) : undefined;
     level.map.forEach((row, y) => {
       [...row].forEach((cell, x) => {
-        elements.board.append(createTile(cell, { x, y }, state, level, status));
+        elements.board.append(createTile(cell, { x, y }, state, level, status, badge));
       });
     });
     if (level.echoTrail && !state.won) EchoOverlay.flat(elements.board, state, level);

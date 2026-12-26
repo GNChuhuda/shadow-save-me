@@ -1,5 +1,8 @@
 import {
+  bridgeAxis,
   echoPosition,
+  getFarGhost,
+  getGhost,
   getInstantGate,
   getPlayer,
   getTile,
@@ -37,6 +40,8 @@ export function feedbackForEvent(
     ? getInstantGate(level, result.gate.tile)
     : undefined;
   const door = level.mechanics.persistentDoor;
+  const who = level.mechanics.dualEcho ? '紫影' : '影子';
+  const lock = door && `${door.farSwitch ? '蓝影踩 ' + door.farSwitch + '、' : ''}${who}踩 ${door.ghostSwitch}、你踩 ${door.playerSwitch}`;
 
   switch (result.event) {
     case 'already-won':
@@ -46,6 +51,15 @@ export function feedbackForEvent(
       };
     case 'wall-blocked':
       return { message: '前面是墙，这步不计数。', success: false };
+    case 'bridge-blocked': {
+      const direction = bridgeAxis(state, level, 1) === 'horizontal' ? '左右' : '上下';
+      return { message: `下一步桥面只允许${direction}进入。撞桥不计步。`, success: false };
+    }
+    case 'far-ghost-appeared':
+      if (level.mechanics.rotatingBridges && getTile(level, getPlayer(state)) === 'P') {
+        return { message: '两个影子都将经过 P。金色箭头标出转桥的那一步。', success: true };
+      }
+      return { message: '蓝影出现了。两种颜色的 1 都是下一步。', success: true };
     case 'mirror-flipped': {
       const vertical = mirrorAxis(state) === 'ud';
       const name = vertical ? '上下' : '左右';
@@ -73,7 +87,7 @@ export function feedbackForEvent(
       }
       return {
         message: door
-          ? `影子踩 ${door.ghostSwitch}、你踩 ${door.playerSwitch}，同时开 ${door.tile}。`
+          ? `${lock}，同时开 ${door.tile}。`
           : '出口门还锁着。',
         success: false,
       };
@@ -86,7 +100,7 @@ export function feedbackForEvent(
       if (door?.secondPlayerSwitch) return { message: `★ 双星已点亮，${door.tile} 永久开启！`, success: true };
       return {
         message: door
-          ? `影子踩 ${door.ghostSwitch}、你踩 ${door.playerSwitch}，${door.tile} 已永久开启！`
+          ? `${lock}，${door.tile} 已永久开启！`
           : '出口门已永久开启！',
         success: true,
       };
@@ -104,6 +118,14 @@ export function feedbackForEvent(
     case 'standing-on-a': {
       // The echo often appears on the same turn the player first reaches a switch.
       const tile = result.switchTile ?? getTile(level, echoPosition(getPlayer(state), level, mirrorAxis(state)));
+      if (level.mechanics.dualEcho) {
+        const match = level.mechanics.instantGates.find(g => g.ghostSwitch === tile || g.farSwitch === tile);
+        if (match) {
+          const far = match.farSwitch === tile;
+          return { message: `${far ? '蓝影' : '紫影'}将在 ${level.delay * (far ? 2 : 1)} 步后踩 ${tile}，对应 ${match.tile} 门。`, success: false };
+        }
+        return { message: '紫影出现了，蓝影再过三步就到。', success: false };
+      }
       const target = level.mechanics.instantGates.find((gate) => gate.ghostSwitch === tile);
       if (!target && level.mechanics.rotate) return { message: '右院的 1、2、3 是顺时针转过 90° 的三步。', success: false };
       if (!target && level.mechanics.switchableMirror) return { message: '右岸按 1、2、3 落脚。青色 ↔ 左右镜，金色 ↕ 上下镜。', success: false };
@@ -143,6 +165,7 @@ export function feedbackForEvent(
       if (door && isExitDoorOpen(state)) {
         return { message: `${door.tile} 已永久开启。`, success: true };
       }
+      if (door && level.mechanics.dualEcho) return { message: `${lock}，要在同一步到位。`, success: false };
       return {
         message: door
           ? `你已踩到 ${door.playerSwitch}。影子要同时踩 ${door.ghostSwitch} 才能开 ${door.tile}。`
@@ -152,7 +175,7 @@ export function feedbackForEvent(
     case 'moved': {
       const turn = getTurn(state);
       if (door && !isExitDoorOpen(state) && getTile(level, getPlayer(state)) === level.mechanics.exit.tile) {
-        return { message: `出口仍锁着。先让影子踩 ${door.ghostSwitch}、你踩 ${door.playerSwitch}，同时开 ${door.tile}。`, success: false };
+        return { message: `出口仍锁着。先让${lock}，同时开 ${door.tile}。`, success: false };
       }
       // A collapse changes the map for good, so it is always reported, assist or not.
       if (result.collapsed) {
@@ -160,6 +183,19 @@ export function feedbackForEvent(
           message: `已走 ${turn} 步。影子踩塌了一块地板。`,
           success: false,
         };
+      }
+      if (level.mechanics.rotatingBridges) {
+        const near = getGhost(state, level), far = getFarGhost(state, level);
+        const nearPressed = near && getTile(level, near) === 'P';
+        const farPressed = far && getTile(level, far) === 'P';
+        if (nearPressed || farPressed) {
+          const axis = bridgeAxis(state, level) === 'horizontal' ? '横' : '竖';
+          const actor = nearPressed && farPressed ? '双影同时' : nearPressed ? '紫影' : '蓝影';
+          return { message: `${actor}踩 P，桥面现在是${axis}向。`, success: true };
+        }
+        if (getTile(level, getPlayer(state)) === 'P') {
+          return { message: '已踩 P。紫影三步后到，蓝影六步后到。', success: false };
+        }
       }
       if (!options.assist) {
         return { message: `已走 ${turn} 步。`, success: false };

@@ -53,14 +53,17 @@ export function buildArchitecture(level: LevelDefinition, theme: LevelTheme): TH
   const edge = wall.clone().lerp(accent, 0.18);
   const brass = new THREE.Color(0xc9a671).lerp(accent, 0.28);
   const rail = accent.clone().multiplyScalar(0.46);
+  const floating = level.mechanics.rotatingBridges;
 
   const cx = (width - 1) / 2;
   const cz = (height - 1) / 2;
-  plinth.add(cx, -0.13, cz, width + 0.53, 0.26, height + 0.53, wall);
-  plinth.add(cx, -0.43, cz, width + 0.25, 0.34, height + 0.25, slab);
-  light.add(cx, -0.41, cz, width + 0.28, 0.05, height + 0.28, rail);
-  plinth.add(cx, -0.66, cz, width + 0.08, 0.18, height + 0.08, wall);
-  plinth.add(cx, -0.81, cz, width - 0.45, 0.16, height - 0.45, slab);
+  if (!floating) {
+    plinth.add(cx, -0.13, cz, width + 0.53, 0.26, height + 0.53, wall);
+    plinth.add(cx, -0.43, cz, width + 0.25, 0.34, height + 0.25, slab);
+    light.add(cx, -0.41, cz, width + 0.28, 0.05, height + 0.28, rail);
+    plinth.add(cx, -0.66, cz, width + 0.08, 0.18, height + 0.08, wall);
+    plinth.add(cx, -0.81, cz, width - 0.45, 0.16, height - 0.45, slab);
+  }
 
   // Set the corner lights out on the frame, away from the four playable directions.
   for (const sx of [-1, 1]) {
@@ -85,14 +88,21 @@ export function buildArchitecture(level: LevelDefinition, theme: LevelTheme): TH
 
   map.forEach((row, z) => {
     [...row].forEach((cell, x) => {
-      if (cell === '*') return; // A loose slab needs its own animation and material.
+      if (cell === '*' || cell === '+') return; // Moving platforms have their own geometry.
       if (cell !== '#') {
         const shade = ((x + z) % 2 ? -1 : 1) * 0.025 + (random() - 0.5) * theme.floor.variance;
         paving.add(x, FLOOR_TOP / 2, z, 1, 1, 1, floor.clone().offsetHSL(0, 0, shade));
+        if (floating) {
+          const depth = 0.35 + random() * 0.75;
+          plinth.add(x, -depth / 2, z, 0.97, depth, 0.97, wall);
+          light.add(x, -0.21, z, 0.98, 0.055, 0.98, rail);
+          trim.add(x, -0.04, z, 0.99, 0.075, 0.99, brass);
+        }
         return;
       }
 
       const border = x === 0 || x === width - 1 || z === 0 || z === height - 1;
+      if (floating && !border) return; // Look down between islands into the machinery below.
       const [low, high] = border ? theme.wall.border : theme.wall.inner;
       const top = Math.min(border ? 0.62 : 0.46, Math.max(0.34, (low + high) / 2) + random() * 0.045);
       const color = wall.clone().multiplyScalar(0.92 + 0.15 * random());

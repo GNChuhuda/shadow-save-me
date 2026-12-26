@@ -50,7 +50,9 @@ function renderGuide(level: LevelDefinition): string {
     .join('');
   return `
     <h2>第${level.number}关：${level.title}</h2>
-    <div class="role-key"><span>影</span>影子<span>我</span>玩家</div>
+    <div class="role-key">${level.mechanics.dualEcho
+      ? '<span>紫</span>三步前<span class="far">蓝</span>六步前'
+      : '<span>影</span>影子'}<span>我</span>玩家</div>
     ${steps}
     <div class="keyboard">
       <h3>${level.guide.detailTitle}</h3>
@@ -74,6 +76,8 @@ function mapPreview(level: LevelDefinition): string {
       opacity="${fill === 'currentColor' ? 0.39 : 1}"/>`);
     if (cell === 'M') cells.push(`<path transform="${at}" d="M4.5 -2 11 4.5 4.5 11 -2 4.5Z" fill="#78ddff" stroke="#fff1be"/>`);
     if (cell === 'S') cells.push(`<circle transform="${at}" cx="4.5" cy="4.5" r="5" fill="#ffc46b"/>`);
+    if (cell === 'P') cells.push(`<circle transform="${at}" cx="4.5" cy="4.5" r="4" fill="#ffc46b" stroke="#fff2ce"/>`);
+    if (cell === '+') cells.push(`<path transform="${at}" d="M2 0v9M7 0v9" stroke="#70f9da" stroke-width="2"/>`);
     if (cell === 'E') cells.push(`<path transform="${at}" d="M4.5 -3 7 2 12 4.5 7 7 4.5 12 2 7 -3 4.5 2 2Z" fill="white"/>`);
   }));
   if (level.mechanics.mirror) {
@@ -208,7 +212,7 @@ export function showGameScreen(
 ): void {
   const theme = getTheme(level.theme);
   root.innerHTML = `
-    <main class="app game" style="--accent:${theme.inlayColor}">
+    <main class="app game${level.mechanics.dualEcho ? ' dual' : ''}" style="--accent:${theme.inlayColor}">
       <div class="playfield">
         <div class="scene" id="scene"></div>
         <div id="board" class="board" role="grid"></div>

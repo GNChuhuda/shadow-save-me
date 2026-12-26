@@ -11,7 +11,6 @@ import {
   isFragileTile,
   isPulseTile,
   mirrorAxis,
-  pointsEqual,
   shouldUnlockExitDoor,
   syncedPlayerPad,
 } from './rules';
@@ -53,6 +52,9 @@ export function step(
 
   if (blockReason === 'wall') {
     return { state, moved: false, event: 'wall-blocked' };
+  }
+  if (blockReason === 'bridge') {
+    return { state, moved: false, event: 'bridge-blocked' };
   }
   if (blockReason === 'pulse') {
     const pulse = getTile(level, destination);
@@ -136,17 +138,19 @@ export function step(
   if (getTurn(nextState) === level.delay) {
     return finish('ghost-appeared');
   }
+  if (level.mechanics.dualEcho && getTurn(nextState) === 2 * level.delay) {
+    return finish('far-ghost-appeared');
+  }
   const echoTarget = echoPosition(destination, level, mirrorAxis(nextState));
-  const switchTile = level.mechanics.instantGates.find((gate) =>
-    pointsEqual(echoTarget, level.positions.markers[gate.ghostSwitch]),
-  )?.ghostSwitch;
-  if (switchTile) {
+  const switchTile = getTile(level, echoTarget);
+  if (switchTile && level.mechanics.instantGates.some(gate =>
+    gate.ghostSwitch === switchTile || gate.farSwitch === switchTile)) {
     return finish('standing-on-a', { switchTile });
   }
   if (
     door &&
     (tile === door.playerSwitch || tile === door.secondPlayerSwitch) &&
-    !pointsEqual(echoTile, level.positions.markers[door.ghostSwitch])
+    !syncedPlayerPad(nextState, level)
   ) {
     return finish('standing-on-b-without-ghost');
   }

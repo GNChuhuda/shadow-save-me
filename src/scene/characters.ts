@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * The two characters of the game, built from simple shapes so they share one
+ * The characters of the game, built from simple shapes so they share one
  * style and need no external models. The echo is the player as a ghost: the
  * same rounded body, the same face, the same explorer hat.
  */
@@ -64,9 +64,10 @@ function addMesh(
 }
 
 /** The explorer hat worn by both the player and the echo. */
-function buildHat(opacity: number, shadow: boolean): THREE.Group {
+function buildHat(opacity: number, shadow: boolean, tint?: number): THREE.Group {
   const hat = new THREE.Group();
-  const felt = standard(HAT_COLOR, opacity);
+  const felt = standard(tint ?? HAT_COLOR, opacity);
+  if (tint) felt.emissive.setHex(tint).multiplyScalar(0.55);
   addMesh(hat, new THREE.CylinderGeometry(0.19, 0.22, 0.17, 20), felt, [0, 0.115, 0], shadow);
   addMesh(hat, new THREE.CylinderGeometry(0.39, 0.41, 0.03, 28), felt, [0, 0, 0], shadow);
   addMesh(hat, new THREE.CylinderGeometry(0.225, 0.225, 0.05, 20), standard(HAT_BAND_COLOR, opacity), [0, 0.075, 0], false);
@@ -179,13 +180,14 @@ export function createExplorer(): Character {
 }
 
 /** The echo: the same character as a translucent ghost that floats instead of walking. */
-export function createGhost(opacity = 0.55, detail = true): Character {
+export function createGhost(opacity = 0.55, detail = true, tint?: number): Character {
   const group = new THREE.Group();
   const inner = new THREE.Group();
   group.add(inner);
 
   const glow = standard(0xf1ebff, opacity);
-  glow.emissive.set(0x9a6bff);
+  if (tint) glow.color.lerp(new THREE.Color(tint), 0.82);
+  glow.emissive.set(tint ?? 0x9a6bff);
   glow.emissiveIntensity = 0.38;
   glow.side = THREE.DoubleSide;
 
@@ -233,7 +235,7 @@ export function createGhost(opacity = 0.55, detail = true): Character {
       addMesh(inner, new THREE.CapsuleGeometry(0.08, 0.16, 4, 12), glow, [side * 0.58, 0.5, 0.04], false).rotation.z = side * -0.9;
     }
   }
-  const hat = buildHat(opacity, false);
+  const hat = buildHat(opacity, false, tint);
   hat.position.y = 1.02;
   inner.add(hat);
 

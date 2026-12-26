@@ -1,4 +1,4 @@
-import { getGhost, getTurn, mirrorAxis, pointsEqual, recordedEcho } from '../core/rules';
+import { getTurn, mirrorAxis, pointsEqual, recordedEcho } from '../core/rules';
 import type { GameState, MirrorAxis, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 
@@ -13,12 +13,14 @@ export interface EchoTrail {
 }
 
 /** Reconstruct the trail from valid moves so undo and rewind need no UI history. */
-export function echoTrail(state: GameState, level: LevelDefinition): EchoTrail {
+export function echoTrail(state: GameState, level: LevelDefinition, far = false): EchoTrail {
   const trail: EchoTrail = { past: [], upcoming: [] };
-  if (!level.echoTrail) return trail;
+  if (!level.echoTrail || (far && !level.mechanics.dualEcho)) return trail;
 
-  const current = getTurn(state) - level.delay;
-  for (let i = 0; i < current; i++) {
+  const current = getTurn(state) - level.delay * (far ? 2 : 1);
+  // In a shared courtyard the near echo's past is already the far one's future.
+  const start = level.mechanics.dualEcho ? (far ? Math.max(0, current - level.delay) : current) : 0;
+  for (let i = start; i < current; i++) {
     trail.past.push(recordedEcho(state, level, i)!);
   }
   if (state.won) return trail;
@@ -46,9 +48,10 @@ export interface EchoSegment {
 }
 
 /** A mirror change teleports the echo. Never draw a walk through the intervening cells. */
-export function echoSegments(state: GameState, level: LevelDefinition, trail: EchoTrail): EchoSegment[] {
-  if (!level.echoTrail) return [];
-  const ghost = getGhost(state, level);
+export function echoSegments(state: GameState, level: LevelDefinition, trail: EchoTrail, far = false): EchoSegment[] {
+  if (!level.echoTrail || (far && !level.mechanics.dualEcho)) return [];
+  const current = getTurn(state) - level.delay * (far ? 2 : 1);
+  const ghost = recordedEcho(state, level, current);
   const segments: EchoSegment[] = [];
   const append = (point: Point, index: number, history: boolean) => {
     const axis = level.mechanics.switchableMirror ? mirrorAxis(state, index) : undefined;
@@ -56,8 +59,7 @@ export function echoSegments(state: GameState, level: LevelDefinition, trail: Ec
     if (last && last.history === history && last.axis === axis) last.points.push(point);
     else segments.push({ points: [point], axis, history });
   };
-  trail.past.forEach((point, i) => append(point, i, true));
-  const current = getTurn(state) - level.delay;
+  trail.past.forEach((point, i) => append(point, current - trail.past.length + i, true));
   if (ghost) {
     append(ghost, current, true);
     append(ghost, current, false);

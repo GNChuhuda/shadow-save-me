@@ -2,7 +2,7 @@ import type { InstantGateConfig, LevelDefinition } from '../levels/schema';
 import { correspondingPoint } from './space';
 import type { Direction, GameState, MirrorAxis, Point } from './types';
 
-export type BlockReason = 'wall' | 'echo-gate' | 'exit-door' | 'collapsed' | 'pulse' | null;
+export type BlockReason = 'wall' | 'echo-gate' | 'exit-door' | 'collapsed' | 'pulse' | 'bridge' | null;
 
 /** Maps a history point into echo space. Right-hand targets map back to the source tile. */
 export function echoPosition(point: Point, level: LevelDefinition, axis: MirrorAxis = 'lr'): Point {
@@ -76,20 +76,39 @@ export function isCollapsed(state: GameState, level: LevelDefinition, point: Poi
 
 /**
  * Two states with the same key behave identically from now on: the future only
- * depends on the last `delay` positions and their mirror axes, on whether the exit door is open and
+ * depends on pending echoes and their mirror axes, on whether the exit door is open and
  * on the collapsed tiles and the shutter beat when there are timed gates.
  */
 export function getStateKey(state: GameState, level: LevelDefinition): string {
-  const recent = state.path
-    .slice(-level.delay)
-    .map(({ x, y }) => `${x},${y}`)
-    .join(';');
+  const recent = level.mechanics.dualEcho
+    ? dualHistoryKey(state, level)
+    : state.path.slice(-level.delay).map(({ x, y }) => `${x},${y}`).join(';');
   const axes = state.mirrorTrail?.slice(-level.delay).join('') ?? '';
   const phase = level.mechanics.pulse ? String(nextBeat(state)) : '';
   const door = axes + phase + (state.doorUnlockedAt === null ? state.firstSeal?.tile ?? 'locked' : 'open');
   return level.fragile.length === 0
     ? `${door}|${recent}`
     : `${door}|${getCollapsedMask(state, level)}|${recent}`;
+}
+
+// Only the player needs exact coordinates. A pending footprint matters if it can
+// operate a switch, turn a bridge or collapse a specific floor. Once replayed by
+// the near echo it can only affect a far switch or cancel a bridge turn.
+function dualHistoryKey(state: GameState, level: LevelDefinition): string {
+  const turn = getTurn(state);
+  const { instantGates, persistentDoor } = level.mechanics;
+  const player = getPlayer(state);
+  let key = `${player.x},${player.y}:`;
+  for (let i = Math.max(0, turn - 2 * level.delay + 1); i <= turn; i++) {
+    const position = recordedEcho(state, level, i)!;
+    const tile = getTile(level, position);
+    const nearPending = i > turn - level.delay;
+    if (nearPending && isFragileTile(level, position)) key += `*${fragileSlotAt(level, position)};`;
+    else if (tile === 'P' || tile === persistentDoor?.farSwitch || (nearPending && tile === persistentDoor?.ghostSwitch) ||
+      instantGates.some(gate => tile === gate.farSwitch || (nearPending && tile === gate.ghostSwitch))) key += tile;
+    else key += '.';
+  }
+  return key;
 }
 
 export function pointsEqual(
@@ -117,6 +136,36 @@ export function getNextGhost(state: GameState, level: LevelDefinition): Point | 
   return recordedEcho(state, level, historyIndex);
 }
 
+export function getFarGhost(state: GameState, level: LevelDefinition): Point | null {
+  return level.mechanics.dualEcho ? recordedEcho(state, level, getTurn(state) - 2 * level.delay) : null;
+}
+
+export function getNextFarGhost(state: GameState, level: LevelDefinition): Point | null {
+  return level.mechanics.dualEcho ? recordedEcho(state, level, getTurn(state) + 1 - 2 * level.delay) : null;
+}
+
+/** Each P contributes one quarter turn until the far echo replays it.
+ * Only the next `delay` turns can be predicted from existing footsteps. */
+export function bridgeAxis(state: GameState, level: LevelDefinition, ahead = 0): 'horizontal' | 'vertical' {
+  if (!level.mechanics.rotatingBridges) return 'vertical';
+  const turn = getTurn(state) + ahead;
+  let horizontal = false;
+  for (let i = turn - level.delay; i > turn - 2 * level.delay; i--) {
+    const foot = recordedEcho(state, level, i);
+    if (foot && getTile(level, foot) === 'P') horizontal = !horizontal;
+  }
+  return horizontal ? 'horizontal' : 'vertical';
+}
+
+export function turnsUntilRotation(state: GameState, level: LevelDefinition): number | null {
+  if (!level.mechanics.rotatingBridges) return null;
+  const now = bridgeAxis(state, level);
+  for (let i = 1; i <= level.delay; i++) {
+    if (bridgeAxis(state, level, i) !== now) return i;
+  }
+  return null;
+}
+
 export function getTile(level: LevelDefinition, point: Point): string | undefined {
   return level.map[point.y]?.[point.x];
 }
@@ -134,13 +183,8 @@ export function isInstantGateReady(
   gateTile: string,
 ): boolean {
   const gate = getInstantGate(level, gateTile);
-  return Boolean(
-    gate &&
-      pointsEqual(
-        getNextGhost(state, level),
-        level.positions.markers[gate.ghostSwitch],
-      ),
-  );
+  return Boolean(gate && pointsEqual(getNextGhost(state, level), level.positions.markers[gate.ghostSwitch]) &&
+    (!gate.farSwitch || pointsEqual(getNextFarGhost(state, level), level.positions.markers[gate.farSwitch])));
 }
 
 export function isExitDoorOpen(state: GameState): boolean {
@@ -155,6 +199,10 @@ export function getBlockReason(
   const tile = getTile(level, destination);
 
   if (!tile || tile === '#') return 'wall';
+  if (tile === '+' && level.mechanics.rotatingBridges) {
+    const movement = getPlayer(state).x === destination.x ? 'vertical' : 'horizontal';
+    if (movement !== bridgeAxis(state, level, 1)) return 'bridge';
+  }
   if (level.mechanics.pulse && isPulseTile(tile) && Number(tile) !== nextBeat(state)) return 'pulse';
   // A fragile tile closes in the very step the echo arrives on it.
   if (
@@ -184,6 +232,7 @@ export function isSealLit(state: GameState, tile: string): boolean {
 export function syncedPlayerPad(state: GameState, level: LevelDefinition): string | undefined {
   const door = level.mechanics.persistentDoor;
   if (!door || !pointsEqual(getGhost(state, level), level.positions.markers[door.ghostSwitch])) return;
+  if (door.farSwitch && !pointsEqual(getFarGhost(state, level), level.positions.markers[door.farSwitch])) return;
   return [door.playerSwitch, door.secondPlayerSwitch].find((tile) =>
     tile && pointsEqual(getPlayer(state), level.positions.markers[tile]),
   );

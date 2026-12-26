@@ -1,0 +1,86 @@
+import { defineLevel } from './schema';
+
+export const level09 = defineLevel({
+  id: 'level09',
+  number: 9,
+  title: '六步之前',
+  tagline: '你往前走，两个过去的你在身后接力。',
+  description: '紫影晚三步，蓝影晚六步。让它们连续两次同时踩中开关，再过碎桥。',
+  map: [
+    '####################',
+    '###########.*...####',
+    '#...AX.####.###.####',
+    '#.##..B..##.###.N###',
+    '#.####Y.GH..####.*L#',
+    '#I########.#####.###',
+    '#..#####.D.##...F###',
+    '#.K.##E#.#.##.######',
+    '#.#.##.#.#..*.######',
+    '#..C.#...###########',
+    '#S##.###############',
+    '#....###############',
+    '####################',
+  ],
+  delay: 3,
+  theme: 'twin-echoes',
+  echoTrail: true,
+  labelOffsets: {
+    A: [-1.2, -1.3], X: [0.9, -1.3], B: [1.2, -1.1], Y: [0.1, 1.4],
+    G: [-0.9, -0.8], H: [0.9, -0.8], N: [-1.3, -1.2], L: [0, -1.4],
+    F: [1.4, 0.2], D: [-0.3, -1.1],
+  },
+  routes: [
+    { id: 'north', label: '北桥去程', via: { x: 12, y: 1 } },
+    { id: 'south', label: '南桥去程', via: { x: 12, y: 8 } },
+  ],
+  assistByDefault: false,
+  initialFeedback: '先让蓝影踩 C、紫影踩 K。两条线上的 1 都是下一步。',
+  victoryText: '两道回声踏上了各自的开关。最后一座碎桥也把你送回了家。',
+  guide: {
+    steps: [
+      '紫影重走<b>三步前</b>的路，蓝影重走<b>六步前</b>的路。数字和顶部两排箭头各预告三步。',
+      '进门那一步，两道影子要同时踩中各自的开关。',
+      '你站 F、紫影站 N、蓝影站 L，三人同时到位就能永久打开 D。',
+    ],
+    detailTitle: '碎桥何时会塌？',
+    detail: '紫影先到，桥随即塌陷。蓝影仍会沿原路经过。',
+    goal: '最短 62 步',
+  },
+  mechanics: {
+    allowWait: false,
+    dualEcho: true,
+    instantGates: [
+      {
+        tile: 'I', ghostSwitch: 'K', farSwitch: 'C',
+        blockedMessage: '进 I 时，蓝影要在 C，紫影要在 K。',
+        passedMessage: '第一次合拍。前方两扇门各有一对开关。',
+      },
+      {
+        tile: 'G', ghostSwitch: 'B', farSwitch: 'A',
+        blockedMessage: '进 G 时，蓝影要在 A，紫影要在 B。',
+        passedMessage: '已过 G。看两道影子的下一步能不能一起打开 H。',
+      },
+      {
+        tile: 'H', ghostSwitch: 'Y', farSwitch: 'X',
+        blockedMessage: '进 H 时，蓝影要在 X，紫影要在 Y。',
+        passedMessage: '双锁已过。北桥和南桥都通向东岸。',
+      },
+    ],
+    persistentDoor: { tile: 'D', ghostSwitch: 'N', farSwitch: 'L', playerSwitch: 'F', persistent: true },
+    exit: { tile: 'E' },
+  },
+  hints: [
+    '提示 1 / 3：从标着「蓝」的开关出发，第三步到「紫」，第六步进门。想连过两扇门，看看离开两个开关时的第一步。',
+    '提示 2 / 3：先经 C、K 进 I。从 A 走 →→↓ 到 B，再走 ↓→→ 进 G。过 H 走北桥，踏上 L 马上折返，到 N 再向下三步，留南桥回程。',
+    '提示 3 / 3：北桥去程的 62 步路线：↑ → → ↑ ↑ ← ↑ ← ↑ ↑ ↑ ↑ → → → → ↓ → ↓ → → → → → ↑ ↑ ↑ → → → → ↓ ↓ → ↓ → → ← ← ↑ ↓ ↓ ↓ ← ← ← ↓ ↓ ← ← ← ↑ ↑ ← ← ↓ ↓ ↓ ← ← ↑ ↑。',
+  ],
+  verifiedRoute: [
+    'up', 'right', 'right', 'up', 'up', 'left', 'up', 'left', 'up', 'up',
+    'up', 'up', 'right', 'right', 'right', 'right', 'down', 'right', 'down', 'right',
+    'right', 'right', 'right', 'right', 'up', 'up', 'up', 'right', 'right', 'right',
+    'right', 'down', 'down', 'right', 'down', 'right', 'right', 'left', 'left', 'up',
+    'down', 'down', 'down', 'left', 'left', 'left', 'down', 'down', 'left', 'left',
+    'left', 'up', 'up', 'left', 'left', 'down', 'down', 'down', 'left', 'left',
+    'up', 'up',
+  ],
+});

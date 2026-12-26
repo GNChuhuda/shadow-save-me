@@ -2,11 +2,12 @@ import { correspondingPoint } from '../core/space';
 import type { Direction, Point } from '../core/types';
 
 /** Look-and-feel of a level's scene. Each id must exist in `src/scene/themes.ts`. */
-export type ThemeId = 'dusk-corridor' | 'twin-belfry' | 'crumbling-halls' | 'sunken-maze' | 'tidal-clock' | 'mirror-lake' | 'tidal-mirror' | 'star-dial';
+export type ThemeId = 'dusk-corridor' | 'twin-belfry' | 'crumbling-halls' | 'sunken-maze' | 'tidal-clock' | 'mirror-lake' | 'tidal-mirror' | 'star-dial' | 'twin-echoes' | 'clockwork-abyss';
 
 export interface InstantGateConfig {
   readonly tile: string;
   readonly ghostSwitch: string;
+  readonly farSwitch?: string;
   readonly blockedMessage: string;
   readonly passedMessage: string;
 }
@@ -36,10 +37,15 @@ export interface LevelMechanics {
   readonly switchableMirror?: boolean;
   /** The right courtyard is the left courtyard turned clockwise by a quarter turn. */
   readonly rotate?: boolean;
+  /** A second echo replays the same path at twice the normal delay. */
+  readonly dualEcho?: boolean;
+  /** P toggles every + bridge on each echo's arrival. */
+  readonly rotatingBridges?: boolean;
   readonly instantGates: readonly InstantGateConfig[];
   readonly persistentDoor?: {
     readonly tile: string;
     readonly ghostSwitch: string;
+    readonly farSwitch?: string;
     readonly playerSwitch: string;
     /** Both pads must separately synchronise with the shared echo pad when specified. */
     readonly secondPlayerSwitch?: string;
@@ -112,13 +118,23 @@ export function defineLevel(config: LevelConfig): LevelDefinition {
     throw new Error('关卡地图的每一行必须等宽。');
   }
 
-  if (config.mechanics.instantGates.length === 0) {
+  const { dualEcho, rotatingBridges, instantGates, persistentDoor } = config.mechanics;
+  if (!instantGates.length && !rotatingBridges) {
     throw new Error('关卡至少需要配置一道瞬时回声门。');
+  }
+  const locks = persistentDoor ? [...instantGates, persistentDoor] : instantGates;
+  if (locks.some(lock => lock.farSwitch && (!dualEcho || locks.some(other => other.ghostSwitch === lock.farSwitch)))) {
+    throw new Error('蓝影开关需要双影关卡，且不能兼作紫影开关。');
+  }
+  if (rotatingBridges && (!dualEcho || !config.map.some(row => row.includes('P')) ||
+      !config.map.some(row => row.includes('+')))) {
+    throw new Error('旋转桥需要双影、转桥台 P 和桥面 +。');
   }
 
   const markerTiles = new Set([
     'S',
     config.mechanics.exit.tile,
+    ...locks.flatMap(lock => lock.farSwitch ? [lock.farSwitch] : []),
     ...config.mechanics.instantGates.flatMap((gate) => [gate.tile, gate.ghostSwitch]),
     ...(config.mechanics.persistentDoor
       ? [
@@ -130,6 +146,10 @@ export function defineLevel(config: LevelConfig): LevelDefinition {
       : []),
   ]);
   const allowedTiles = new Set(['#', '.', '*', ...markerTiles]);
+  if (rotatingBridges) {
+    allowedTiles.add('P');
+    allowedTiles.add('+');
+  }
   if (config.mechanics.switchableMirror) {
     allowedTiles.add('M');
     const divider = (width - 1) / 2;
@@ -182,11 +202,10 @@ export function defineLevel(config: LevelConfig): LevelDefinition {
     }
     const { instantGates, persistentDoor } = config.mechanics;
     const left = ['S', config.mechanics.exit.tile, ...instantGates.map((gate) => gate.tile)];
-    const right = instantGates.map((gate) => gate.ghostSwitch);
+    const right = locks.flatMap(lock => lock.farSwitch ? [lock.ghostSwitch, lock.farSwitch] : [lock.ghostSwitch]);
     if (persistentDoor) {
       left.push(persistentDoor.tile, persistentDoor.playerSwitch);
       if (second) left.push(second);
-      right.push(persistentDoor.ghostSwitch);
     }
     if (left.some((key) => markers[key].x >= axis) || right.some((key) => markers[key].x <= axis)) {
       throw new Error('双庭院的玩家和门应在左侧，影子开关在右侧。');

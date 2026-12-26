@@ -3,6 +3,7 @@ import { fragileCountdown } from '../core/fragile';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { buildArchitecture } from './architecture';
+import { Clockwork } from './clockwork';
 import { FLOOR_TOP, glowMaterial, seededRandom } from './helpers';
 import type { LevelTheme } from './themes';
 
@@ -30,8 +31,10 @@ export interface Board {
 }
 
 /** Builds the floor, walls and inlays of one level from its map. */
-export function buildBoard(level: LevelDefinition, theme: LevelTheme): Board {
+export function buildBoard(level: LevelDefinition, theme: LevelTheme, motion = true): Board {
   const group = buildArchitecture(level, theme);
+  const clockwork = level.mechanics.rotatingBridges ? new Clockwork(level, motion) : null;
+  if (clockwork) group.add(clockwork.group);
   const random = seededRandom(level.id);
   const slabs: FragileSlab[] = [];
 
@@ -57,6 +60,7 @@ export function buildBoard(level: LevelDefinition, theme: LevelTheme): Board {
   return {
     group,
     sync(state, level, animate) {
+      clockwork?.sync(state, level, animate);
       for (const slab of slabs) {
         const remaining = fragileCountdown(state, level, slab.tile);
         slab.remaining = remaining;
@@ -92,6 +96,7 @@ export function buildBoard(level: LevelDefinition, theme: LevelTheme): Board {
       }
     },
     update(_state, _level, time, dt) {
+      clockwork?.update(time, dt);
       for (const slab of slabs) {
         if (slab.phase === 'falling') {
           slab.age += dt;

@@ -5,6 +5,7 @@ export type SoundName =
   | 'step'
   | 'blocked'
   | 'gate'
+  | 'bridge'
   | 'unlock'
   | 'echo'
   | 'collapse'
@@ -26,6 +27,10 @@ interface Tone {
 const TONES: Readonly<Record<SoundName, readonly Tone[]>> = {
   step: [{ frequency: 620, to: 520, duration: 0.07, gain: 0.06, type: 'triangle' }],
   blocked: [{ frequency: 160, to: 120, duration: 0.14, gain: 0.1, type: 'sawtooth' }],
+  bridge: [
+    { frequency: 88, to: 185, duration: 0.24, gain: 0.055, type: 'triangle' },
+    { frequency: 360, to: 82, duration: 0.08, gain: 0.04, type: 'triangle', delay: 0.19 },
+  ],
   gate: [
     { frequency: 880, duration: 0.5, gain: 0.08 },
     { frequency: 1320, duration: 0.6, gain: 0.05, delay: 0.05 },
@@ -63,6 +68,8 @@ const AMBIENCE: Readonly<Record<ThemeId, readonly number[]>> = {
   'mirror-lake': [110, 165],
   'tidal-mirror': [98, 147, 588],
   'star-dial': [110, 165],
+  'twin-echoes': [110, 165],
+  'clockwork-abyss': [87, 131, 494],
 };
 
 interface Ambience {

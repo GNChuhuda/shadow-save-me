@@ -1,9 +1,9 @@
 import { Vector3, type Camera } from 'three';
-import { getGhost, getPlayer, isPulseTile, mirrorAxis, nextBeat, pointsEqual } from '../core/rules';
+import { getFarGhost, getGhost, getPlayer, isPulseTile, mirrorAxis, nextBeat, pointsEqual, turnsUntilRotation } from '../core/rules';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { EchoOverlay } from '../ui/echoOverlay';
-import { getMechanisms, mechanismMark } from '../ui/mechanisms';
+import { bridgeBadge, getMechanisms, mechanismMark } from '../ui/mechanisms';
 import { FLOOR_TOP } from './helpers';
 
 interface Label {
@@ -21,7 +21,7 @@ interface Label {
 export class BoardLabels {
   private readonly root = document.createElement('div');
   private readonly labels: Label[] = [];
-  private readonly floorMarks: { node: HTMLElement; point: Point; beat: number; x: number; y: number }[] = [];
+  private readonly floorMarks: { node: HTMLElement; point: Point; tile: string; x: number; y: number }[] = [];
   private readonly point = new Vector3();
   private actors: Point[] = [];
   private readonly trace?: EchoOverlay;
@@ -31,15 +31,21 @@ export class BoardLabels {
     this.root.setAttribute('aria-hidden', 'true');
     if (level.echoTrail) this.trace = new EchoOverlay(this.root, level);
     const { gates, pads, door } = getMechanisms(level);
-    if (level.mechanics.pulse || level.mechanics.switchableMirror) {
+    if (level.mechanics.dualEcho) this.root.classList.add('dual', 'dense');
+    if (level.mechanics.pulse || level.mechanics.switchableMirror || level.mechanics.rotatingBridges) {
       this.root.classList.add('dense');
       level.map.forEach((row, y) => [...row].forEach((cell, x) => {
-        if (!isPulseTile(cell) && cell !== 'M') return;
+        if (!isPulseTile(cell) && cell !== 'M' && cell !== 'P' && cell !== '+') return;
         const node = document.createElement('b');
-        node.className = cell === 'M' ? 'pulse-mark mirror-switch' : 'pulse-mark';
-        node.textContent = cell === 'M' ? '◈' : cell;
+        if (cell === 'P' || cell === '+') {
+          node.className = cell === 'P' ? 'pivot-mark' : 'rotation-mark';
+          node.textContent = cell === 'P' ? '↻P' : '';
+        } else {
+          node.className = cell === 'M' ? 'pulse-mark mirror-switch' : 'pulse-mark';
+          node.textContent = cell === 'M' ? '◈' : cell;
+        }
         this.root.append(node);
-        this.floorMarks.push({ node, point: { x, y }, beat: cell === 'M' ? 0 : Number(cell), x: 0, y: 0 });
+        this.floorMarks.push({ node, point: { x, y }, tile: cell, x: 0, y: 0 });
       }));
     }
     // Place gates first so adjacent pads can move away from their frames.
@@ -65,12 +71,20 @@ export class BoardLabels {
 
   sync(state: GameState, level: LevelDefinition): void {
     this.trace?.sync(state, level);
-    const ghost = getGhost(state, level);
-    this.actors = ghost ? [getPlayer(state), ghost] : [getPlayer(state)];
-    for (const { node, point, beat } of this.floorMarks) {
-      if (beat === 0) node.dataset.axis = mirrorAxis(state);
-      else node.classList.toggle('open', beat === nextBeat(state));
-      node.classList.toggle('occupied', pointsEqual(point, getPlayer(state)));
+    const player = getPlayer(state);
+    this.actors = [player, getGhost(state, level), getFarGhost(state, level)]
+      .filter((point): point is Point => point !== null);
+    const countdown = turnsUntilRotation(state, level);
+    const badge = countdown ? bridgeBadge(state, level) : undefined;
+    for (const { node, point, tile } of this.floorMarks) {
+      if (tile === '+') {
+        node.hidden = !pointsEqual(point, badge);
+        node.textContent = countdown ? '↻' + countdown : '';
+        node.classList.toggle('imminent', countdown === 1);
+      } else if (tile === 'M') node.dataset.axis = mirrorAxis(state);
+      else if (isPulseTile(tile)) node.classList.toggle('open', Number(tile) === nextBeat(state));
+      node.classList.toggle('occupied', tile === 'P'
+        ? this.actors.some(actor => pointsEqual(point, actor)) : pointsEqual(point, player));
     }
   }
 
@@ -92,7 +106,16 @@ export class BoardLabels {
       for (const mark of this.trace.marks) {
         const p = this.point.set(mark.point.x, FLOOR_TOP + 0.08, mark.point.y);
         // Put a return visit by the echo's feet unless the next badge is directly below it.
-        if (pointsEqual(mark.point, this.actors[1])) {
+        if (mark.lane) {
+          // The blue trail passes above the violet one. Spread repeated visits out
+          // to opposite corners so both counts and the actor remain readable.
+          const occupied = this.actors.some(actor => pointsEqual(actor, mark.point));
+          const shared = this.trace.marks.some(other => other !== mark && pointsEqual(other.point, mark.point));
+          const offset = shared || occupied ? (tiny ? 0.335 : 0.295) : 0.155;
+          const sign = mark.lane === 'far' ? -1 : 1;
+          p.x += offset * sign;
+          p.z += offset * sign;
+        } else if (pointsEqual(mark.point, this.actors[1])) {
           const below = this.trace.marks.some(other =>
             other.point.x === mark.point.x && other.point.y === mark.point.y + 1);
           if (below) p.x += 0.30;
@@ -105,8 +128,17 @@ export class BoardLabels {
       }
     }
     for (const shutter of this.floorMarks) {
-      const { point, node } = shutter;
-      const p = this.point.set(point.x, FLOOR_TOP + 0.24, point.y).project(camera);
+      const { point, node, tile } = shutter;
+      if (node.hidden) continue;
+      const p = this.point.set(point.x, FLOOR_TOP + 0.24, point.y);
+      // Keep the deck's directional arrows clear. Move the P glyph off the
+      // central hub only when a character or a pending echo needs that space.
+      if (tile === '+' || (tile === 'P' && (node.classList.contains('occupied') ||
+          this.trace?.marks.some(mark => pointsEqual(mark.point, point))))) {
+        p.x += 0.35;
+        p.z -= 0.3;
+      }
+      p.project(camera);
       const x = Math.round((p.x + 1) * width / 2);
       const y = Math.round((1 - p.y) * height / 2);
       shutter.x = x;
@@ -172,6 +204,7 @@ export class BoardLabels {
           if (left < label.width / 2 + 4 || left > width - label.width / 2 - 4 ||
               top < halfHeight + 3 || top > height - halfHeight - 3) return true;
           for (const gate of this.floorMarks) {
+            if (gate.node.hidden) continue;
             if (Math.abs(left - gate.x) < label.width / 2 + radius + 2 &&
                 Math.abs(top - gate.y) < halfHeight + radius + 2) return true;
           }
