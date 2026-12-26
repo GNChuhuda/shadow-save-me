@@ -25,6 +25,7 @@ export interface Feedback {
 export interface FeedbackOptions {
   /** Also reveal when a gate's condition lines up for the very next step. */
   readonly assist?: boolean;
+  readonly showTrail?: boolean;
 }
 
 export function initialFeedback(level: LevelDefinition): string {
@@ -61,10 +62,13 @@ export function feedbackForEvent(
       if (level.mechanics.rotatingBridges && getTile(level, getPlayer(state)) === 'P') {
         return { message: '两个影子都将经过 P。金色箭头标出转桥的那一步。', success: true };
       }
-      return { message: '蓝影出现了。两种颜色的 1 都是下一步。', success: true };
+      return { message: '蓝影出现了。顶部两排箭头分别预告紫影和蓝影的脚步。', success: true };
     case 'mirror-flipped': {
       const vertical = mirrorAxis(state) === 'ud';
       const name = vertical ? '上下' : '左右';
+      if (!options.showTrail) {
+        return { message: `已切到${name}镜像。影子将在 ${level.delay} 步后换镜。`, success: true };
+      }
       const color = vertical ? '金色' : '青色';
       return { message: `已切到${name}镜像。${level.delay} 步后跳到${color}菱形。`, success: true };
     }
@@ -129,6 +133,9 @@ export function feedbackForEvent(
         return { message: '紫影出现了，蓝影再过三步就到。', success: false };
       }
       const target = level.mechanics.instantGates.find((gate) => gate.ghostSwitch === tile);
+      if (!target && level.echoTrail && !options.showTrail) {
+        return { message: '影子出现了。可在上方开启轨迹。', success: false };
+      }
       if (!target && level.mechanics.rotate) return { message: '右院的 1、2、3 是顺时针转过 90° 的三步。', success: false };
       if (!target && level.mechanics.switchableMirror) return { message: '右岸按 1、2、3 落脚。青色 ↔ 左右镜，金色 ↕ 上下镜。', success: false };
       if (!target && level.echoTrail) return { message: '沿亮线看 1、2、3，就是影子接下来的三步。', success: false };

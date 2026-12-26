@@ -27,6 +27,7 @@ export interface GameElements {
   readonly key: HTMLElement;
   readonly undoButton: HTMLButtonElement;
   readonly assistButton: HTMLButtonElement;
+  readonly trailButton: HTMLButtonElement | null;
   readonly soundButton: HTMLButtonElement;
   readonly guideToggle: HTMLButtonElement;
   readonly guide: HTMLElement;
@@ -48,6 +49,7 @@ export interface GameElements {
 export interface RenderOptions {
   /** Reveal whether a gate lines up for the next step, on the board and in the status bar. */
   readonly assist: boolean;
+  readonly showTrail: boolean;
   /** Draw the CSS tile grid. Off while the 3D scene draws the board instead. */
   readonly board: boolean;
 }
@@ -65,6 +67,7 @@ export function collectGameElements(root: ParentNode): GameElements {
     key: required(root, '.mechanism-key'),
     undoButton: required(root, '#undo'),
     assistButton: required(root, '#assist'),
+    trailButton: root.querySelector<HTMLButtonElement>('#trail'),
     soundButton: required(root, '#sound'),
     guideToggle: required(root, '#guide-toggle'),
     guide: required(root, '#guide'),
@@ -97,6 +100,7 @@ function createTile(
   state: GameState,
   level: LevelDefinition,
   status: ReturnType<typeof getMechanismState>,
+  showTrail: boolean,
   badge?: Point,
 ): HTMLElement {
   const player = getPlayer(state);
@@ -135,7 +139,7 @@ function createTile(
       tile.setAttribute('aria-label', `换镜台，踏入切换为${vertical ? '左右' : '上下'}镜像`);
     }
     const start = level.positions.start;
-    if (getTurn(state) === level.delay && ghost && point.y === start.y &&
+    if (showTrail && getTurn(state) === level.delay && ghost && point.y === start.y &&
         point.x >= start.x && point.x <= ghost.x) classes.push('echo-guide');
   }
   if (level.mechanics.rotate) {
@@ -259,7 +263,7 @@ export function renderGame(
       item.dataset.axis = mode ?? '';
       item.textContent = mode === 'lr' ? '↔' : mode === 'ud' ? '↕' : '·';
       const name = mode === 'lr' ? '左右镜像' : mode === 'ud' ? '上下镜像' : '尚未出现';
-      item.setAttribute('aria-label', `${i + 1} 步后影子${name}${jump ? '，跳到菱形标记' : ''}`);
+      item.setAttribute('aria-label', `${i + 1} 步后影子${name}${jump ? '，切换镜面' : ''}`);
     });
   }
   if (level.mechanics.rotate) {
@@ -309,8 +313,12 @@ export function renderGame(
     if (label.textContent !== text) label.textContent = text;
   }
   elements.undoButton.disabled = turn === 0 || state.won;
-  elements.assistButton.textContent = options.assist ? '辅助显示：开' : '辅助显示：关';
+  elements.assistButton.textContent = `${level.echoTrail ? '门预告' : '辅助显示'}：${options.assist ? '开' : '关'}`;
   elements.assistButton.setAttribute('aria-pressed', String(options.assist));
+  if (elements.trailButton) {
+    elements.trailButton.textContent = options.showTrail ? '轨迹：开' : '轨迹：关';
+    elements.trailButton.setAttribute('aria-pressed', String(options.showTrail));
+  }
 
   if (options.board) {
     elements.board.style.gridTemplateColumns = `repeat(${level.width}, minmax(0, 1fr))`;
@@ -330,10 +338,10 @@ export function renderGame(
     const badge = level.mechanics.rotatingBridges ? bridgeBadge(state, level) : undefined;
     level.map.forEach((row, y) => {
       [...row].forEach((cell, x) => {
-        elements.board.append(createTile(cell, { x, y }, state, level, status, badge));
+        elements.board.append(createTile(cell, { x, y }, state, level, status, options.showTrail, badge));
       });
     });
-    if (level.echoTrail && !state.won) EchoOverlay.flat(elements.board, state, level);
+    if (options.showTrail && !state.won) EchoOverlay.flat(elements.board, state, level);
   }
 
   // The win card itself is timed by the session so the camera can reach the exit first.

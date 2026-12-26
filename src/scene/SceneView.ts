@@ -50,6 +50,7 @@ function backgroundTexture(theme: LevelTheme): THREE.CanvasTexture {
 
 export interface SyncOptions {
   readonly assist: boolean;
+  readonly showTrail: boolean;
   /** Walk to the new positions instead of jumping to them. */
   readonly animate: boolean;
 }
@@ -92,6 +93,7 @@ export class SceneView {
   private effects: Effects | null = null;
   private state: GameState | null = null;
   private assist = false;
+  private showTrail = false;
   private won = false;
   private time = 0;
   private shake = 0;
@@ -223,7 +225,7 @@ export class SceneView {
     this.loadLevel(level);
     const state = createInitialState(level);
     this.attract = { level, state, index: 0, wait: this.moveTime ? 1.4 : Infinity };
-    this.sync(state, level, { assist: false, animate: false });
+    this.sync(state, level, { assist: false, showTrail: false, animate: false });
   }
 
   stopAttract(): void {
@@ -242,7 +244,7 @@ export class SceneView {
       attract.state = createInitialState(attract.level);
       attract.index = 0;
       attract.wait = 2.8;
-      this.sync(attract.state, attract.level, { assist: false, animate: false });
+      this.sync(attract.state, attract.level, { assist: false, showTrail: false, animate: false });
       return;
     }
 
@@ -251,16 +253,17 @@ export class SceneView {
     attract.state = result.state;
     attract.index += 1;
     attract.wait = 0.9;
-    this.sync(result.state, attract.level, { assist: false, animate: true });
+    this.sync(result.state, attract.level, { assist: false, showTrail: false, animate: true });
     this.play(result, direction, attract.level);
   }
 
   /** Makes the scene match the game state. Call after every move, undo, rewind or reset. */
   sync(state: GameState, level: LevelDefinition, options: SyncOptions): void {
-    if (this.state !== state) this.effects?.clearReflection();
+    if (this.state !== state || !options.showTrail) this.effects?.clearReflection();
     this.state = state;
     this.assist = options.assist;
-    this.labels?.sync(state, level);
+    this.showTrail = options.showTrail;
+    this.labels?.sync(state, level, options.showTrail);
     this.special?.sync(state, options.animate && this.moveTime > 0);
     this.actors?.sync(state, level, options.animate && this.moveTime > 0);
     this.board?.sync(state, level, options.animate && this.moveTime > 0);
@@ -290,7 +293,7 @@ export class SceneView {
 
     // Demonstrate the opening two reflections, then let the player infer the switch positions.
     // A mirror change is shown only when that recorded step reaches the echo, even on gate moves.
-    if (result.moved && level.mechanics.mirror) {
+    if (this.showTrail && result.moved && level.mechanics.mirror) {
       const state = result.state;
       const i = getTurn(state) - level.delay;
       const ghost = getGhost(state, level);

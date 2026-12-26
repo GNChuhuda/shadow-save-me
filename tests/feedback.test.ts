@@ -35,9 +35,12 @@ describe('反馈文字与辅助显示', () => {
     for (const [turn, mode, color] of [[12, '上下', '金色'], [18, '左右', '青色']] as const) {
       const before = follow(level07.verifiedRoute.slice(0, turn - 1), level07);
       const result = step(before, level07.verifiedRoute[turn - 1], level07);
-      const { message } = feedbackForEvent(result, result.state, level07);
+      const { message } = feedbackForEvent(result, result.state, level07, { showTrail: true });
       expect(message).toContain(`已切到${mode}镜像`);
       expect(message).toContain(`3 步后跳到${color}菱形`);
+      const hidden = feedbackForEvent(result, result.state, level07, { showTrail: false });
+      expect(hidden.message).toContain(`已切到${mode}镜像`);
+      expect(hidden.message).not.toContain('菱形');
     }
   });
 

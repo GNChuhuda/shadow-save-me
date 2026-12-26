@@ -73,6 +73,11 @@ export class EchoOverlay {
     });
   }
 
+  remove(): void {
+    this.svg.remove();
+    for (const mark of this.marks) mark.node.remove();
+  }
+
   /** Coordinates are either projected screen pixels or tile units on the flat board. */
   draw(project: (point: Point) => string): void {
     const paths = new Map<string, string>();

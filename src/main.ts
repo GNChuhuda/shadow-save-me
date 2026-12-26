@@ -22,8 +22,10 @@ import {
 import {
   loadAssistOverride,
   loadProgress,
+  loadTrailEnabled,
   recordWin,
   saveAssistOverride,
+  saveTrailEnabled,
 } from './ui/settings';
 import { showGameScreen, showLevelSelect, showMainMenu } from './ui/screens';
 
@@ -142,6 +144,7 @@ function mountLevel(level: LevelDefinition): Session {
   let hintIndex = -1;
   // The player's own choice wins; otherwise each level decides how much help to show.
   let assist = loadAssistOverride() ?? level.assistByDefault;
+  let showTrail = Boolean(level.echoTrail && loadTrailEnabled());
   let view: SceneView | null = null;
 
   elements.par.textContent = par === null ? '–' : String(par);
@@ -175,8 +178,8 @@ function mountLevel(level: LevelDefinition): Session {
   };
 
   const redraw = (animate: boolean): void => {
-    renderGame(elements, state, level, { assist, board: view === null });
-    view?.sync(state, level, { assist, animate });
+    renderGame(elements, state, level, { assist, showTrail, board: view === null });
+    view?.sync(state, level, { assist, showTrail, animate });
     showDeadEnd(elements, findLatestLiveTurn(state, level));
     syncWinCard();
   };
@@ -190,7 +193,7 @@ function mountLevel(level: LevelDefinition): Session {
     state = result.state;
     redraw(true);
     view?.play(result, direction, level);
-    const feedback = feedbackForEvent(result, state, level, { assist });
+    const feedback = feedbackForEvent(result, state, level, { assist, showTrail });
     showFeedback(elements, feedback.message, feedback.success);
 
     switch (result.event) {
@@ -287,6 +290,14 @@ function mountLevel(level: LevelDefinition): Session {
     sound.play('tap');
   };
 
+  const toggleTrail = (): void => {
+    showTrail = !showTrail;
+    saveTrailEnabled(showTrail);
+    redraw(false);
+    sound.play('tap');
+    showFeedback(elements, showTrail ? '虚线是过去的脚印，1 是下一步。' : '影子轨迹已隐藏。');
+  };
+
   const toggleGuide = (): void => {
     const open = !elements.guide.classList.contains('open');
     elements.guide.classList.toggle('open', open);
@@ -310,6 +321,7 @@ function mountLevel(level: LevelDefinition): Session {
     onWinRestart: resetLevel,
   });
   elements.assistButton.addEventListener('click', toggleAssist);
+  elements.trailButton?.addEventListener('click', toggleTrail);
   elements.soundButton.addEventListener('click', toggleSound);
   elements.guideToggle.addEventListener('click', toggleGuide);
   elements.rewindButton.addEventListener('click', rewindMove);
@@ -321,6 +333,8 @@ function mountLevel(level: LevelDefinition): Session {
     level,
     useScene(sceneView) {
       view = sceneView;
+      // Drop the temporary flat grid, including any trails drawn while WebGL loaded.
+      elements.board.replaceChildren();
       redraw(false);
     },
   };

@@ -253,24 +253,24 @@ kbd:last-child { margin-left: 15px; }
 .tile.wall.mirror-row { background: linear-gradient(#142139, #734623 42%, #ffd586 47% 53%, #734623 58%, #142139); border: none; }
 .tile .preview[data-axis] { border-color: var(--mirror-color); }
 .tile.echo-guide::after { content: ""; position: absolute; inset: 45% 0; background: #78ddff; box-shadow: 0 0 8px #60bfff; animation: guide-fade 1.8s ease-out forwards; }
-@keyframes guide-fade { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes guide-fade { 0%, 40% { opacity: .52; } 100% { opacity: 0; } }
 .tile.wall.mirror-axis { background: linear-gradient(to right, #142139, #285874 42%, #9aeaff 47% 53%, #285874 58%, #142139); border: none; }
 
-/* Levels 6–8. The muted dashed path ends at the echo. Solid numbers count down to arrival. */
+/* Optional trails on levels 6–10. Keep the next landing clearer than earlier footprints. */
 .echo-trace { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.echo-history { stroke: #7040b3; stroke-opacity: .64; stroke-width: 3px; stroke-dasharray: 2 6; }
-.echo-outline { stroke: #291955; stroke-width: 6px; }
-.echo-path { stroke: #dcc8ff; stroke-width: 3px; }
-.echo-step { position: absolute; z-index: 2; display: grid; place-items: center; left: 0; top: 0; min-width: 19px; height: 19px; padding: 0 3px; color: #eee2ff; background: #392363; border: 1px solid #d5baff; border-radius: 20px; box-shadow: 0 0 0 1px #281943, 0 1px 4px #25144899; font: 800 13px/1 "Segoe UI", sans-serif; pointer-events: none; }
-.echo-step[data-in="1"] { color: #271646; background: #f6edff; border-color: #fff; box-shadow: 0 0 0 2px #622cca, 0 0 8px #a887fd; }
-.echo-step[data-in="3"] { background: #563988; }
+.echo-history { stroke: #815bb7; stroke-opacity: .34; stroke-width: 2px; stroke-dasharray: 2 6; }
+.echo-outline { stroke: #463475; stroke-opacity: .46; stroke-width: 4px; }
+.echo-path { stroke: #ede1ff; stroke-opacity: .76; stroke-width: 2px; }
+.echo-step { position: absolute; z-index: 2; opacity: .75; display: grid; place-items: center; left: 0; top: 0; min-width: 19px; height: 19px; padding: 0 3px; color: #eee2ff; background: #483270; border: 1px solid #d5baff; border-radius: 20px; box-shadow: 0 0 0 1px #281943, 0 1px 2px #25144855; font: 800 13px/1 "Segoe UI", sans-serif; pointer-events: none; }
+.echo-step[data-in="1"] { opacity: .9; color: #271646; background: #f6edff; border-color: #fff; box-shadow: 0 0 0 1px #622cca, 0 0 4px #a887fd88; }
+.echo-step[data-in="3"] { opacity: .67; background: #563988; }
 .echo-step.repeat { font-size: 12px; padding: 0 4px; }
 .compact .echo-step { min-width: 12px; height: 12px; font-size: 10px; padding: 0 1px; border: 0; }
 .compact .echo-step.repeat { font-size: 9px; letter-spacing: -0.5px; }
 .compact .echo-step[data-in="1"] { box-shadow: 0 0 0 1px #622cca; }
-.compact .echo-history { stroke-width: 2px; stroke-dasharray: 1 4; }
-.compact .echo-outline { stroke-width: 4px; }
-.compact .echo-path { stroke-width: 2px; }
+.compact .echo-history { stroke-width: 1.5px; stroke-dasharray: 1 4; }
+.compact .echo-outline { stroke-width: 3px; }
+.compact .echo-path { stroke-width: 1.5px; }
 /* The flat board is only shown when the browser cannot run the 3D scene. */
 .board { display: none; }
 .app.game:not(.has-scene) .board {
@@ -300,13 +300,13 @@ kbd:last-child { margin-left: 15px; }
 .board .tile.switch:has(.echo-step) { background-color: color-mix(in srgb, var(--ink) 28%, #14223b); }
 
 /* Each recorded step keeps its own mirror. Diamonds land without an incoming line. */
-.echo-trace .echo-history[data-axis] { stroke: var(--mirror-ink); stroke-opacity: .7; }
+.echo-trace .echo-history[data-axis] { stroke: var(--mirror-ink); }
 .board .echo-history[data-axis], .echo-path[data-axis] { stroke: var(--mirror-color); }
 .echo-step[data-axis] { color: var(--mirror-color); background: var(--mirror-ink); border-color: var(--mirror-color); box-shadow: 0 0 0 1px #05182d; }
-.echo-step[data-axis][data-in="1"] { background: var(--mirror-color); color: #06192c; border-color: white; box-shadow: 0 0 0 2px #0b1b35, 0 0 7px var(--mirror-color); }
+.echo-step[data-axis][data-in="1"] { background: var(--mirror-color); color: #06192c; border-color: white; box-shadow: 0 0 0 1px #0b1b35; }
 .echo-step[data-axis].jump { isolation: isolate; color: #0e172b; background: transparent; box-shadow: none; border-color: transparent; }
-.echo-step.jump::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--mirror-color); border-radius: 22%; transform: rotate(45deg); box-shadow: 0 0 0 2px #0b1b35, 0 0 9px 2px var(--mirror-color); }
-.echo-step.jump[data-in="1"]::before { box-shadow: inset 0 0 0 2px white, 0 0 0 2px #0b1b35, 0 0 10px 2px var(--mirror-color); }
+.echo-step.jump::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--mirror-color); border-radius: 22%; transform: rotate(45deg); box-shadow: 0 0 0 1px #0b1b35; }
+.echo-step.jump[data-in="1"]::before { box-shadow: inset 0 0 0 2px white, 0 0 0 1px #0b1b35, 0 0 4px var(--mirror-color); }
 .dense.compact .echo-step, .board .echo-step[data-axis] { box-shadow: 0 0 0 1px #19172e; }
 .dense.compact .echo-step.jump, .board .tile .echo-step.jump { box-shadow: none; }
 .dense.compact .echo-step.jump::before, .board .echo-step.jump::before { inset: 8%; box-shadow: 0 0 0 1px #0b1b35, 0 0 4px var(--mirror-color); }
@@ -453,6 +453,7 @@ kbd:last-child { margin-left: 15px; }
 @media (max-width: 590px) {
   .hud-top { grid-template-columns: 1fr; }
   .hud-actions, .hud-group { justify-content: center; gap: 4px; }
+  .hud-actions:has(#trail) .chip { padding-inline: clamp(2px, 7vw - 21px, 7px); }
   .pill:first-child { font-size: 12px; }
   .pill, .pill + .pill { background: none; border: none; padding: 0 5px; }
   .mechanism-key { flex-wrap: wrap; gap: 6px 10px; }
@@ -519,16 +520,16 @@ kbd:last-child { margin-left: 15px; }
 .bridge-key .change { color: #ffd283; background: #533823; }
 .bridge-prediction { min-width: 58px; padding-inline-start: 3px; }
 .bridge-prediction.imminent { color: #ffe09a; text-shadow: 0 0 9px #ffab4b; }
-.dual .echo-path[data-lane="near"] { stroke: #e7bcff; }
-.dual .echo-path[data-lane="far"] { stroke: #71dcff; }
+.dual .echo-path[data-lane="near"] { stroke: #efd5ff; }
+.dual .echo-path[data-lane="far"] { stroke: #98e6ff; }
 .dual .echo-outline[data-lane="far"] { stroke: #05304d; }
-.dual .echo-history[data-lane="far"] { stroke: #126ab8; stroke-opacity: .6; }
+.dual .echo-history[data-lane="far"] { stroke: #2983bd; }
 .dual .echo-step[data-lane="far"] {
   color: #b1eeff; background: #083c62; border-radius: 4px;
   border-color: #89deff; box-shadow: 0 0 0 1px #082b55;
 }
 .dual .echo-step[data-lane="far"][data-in="1"] {
-  background: var(--far); color: #05203c; border-color: white; box-shadow: 0 0 0 2px #044380, 0 0 6px #62c2ff;
+  background: var(--far); color: #05203c; border-color: white; box-shadow: 0 0 0 1px #044380, 0 0 3px #62c2ff88;
 }
 .dual .echo-step[data-lane="near"][data-in="1"] { background: var(--near); color: #210842; }
 .dual .compact .echo-step[data-lane="far"] { box-shadow: 0 0 0 1px #032848; }

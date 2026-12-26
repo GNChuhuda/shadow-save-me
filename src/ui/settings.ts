@@ -39,6 +39,14 @@ export function saveAssistOverride(enabled: boolean): void {
   write('assist', enabled ? 'on' : 'off');
 }
 
+export function loadTrailEnabled(): boolean {
+  return read('trail') === 'on';
+}
+
+export function saveTrailEnabled(enabled: boolean): void {
+  write('trail', enabled ? 'on' : 'off');
+}
+
 export function loadMuted(): boolean {
   return read('muted') === 'on';
 }

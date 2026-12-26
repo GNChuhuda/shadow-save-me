@@ -209,8 +209,8 @@ export class Effects {
     if (link?.group.visible) {
       link.age += dt;
       const strength = 1 - THREE.MathUtils.smoothstep(link.age, 0.9, MIRROR_LIFE);
-      link.core.opacity = 0.95 * strength;
-      link.rim.opacity = 0.7 * strength;
+      link.core.opacity = 0.55 * strength;
+      link.rim.opacity = 0.32 * strength;
       link.group.visible = strength > 0;
     }
     const style = this.particleStyle;

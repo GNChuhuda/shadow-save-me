@@ -34,12 +34,12 @@ export const level06 = defineLevel({
     { id: 'outer', label: '北廊回程', via: { x: 9, y: 3 }, afterUnlock: true },
   ],
   assistByDefault: false,
-  initialFeedback: '你向左，影子向右。右岸的数字表示影子还差几步到达。',
+  initialFeedback: '你向左，影子向右。开启轨迹可查看右岸的落点。',
   victoryText: '去程开锁，回程穿门。两次经过同一格，影子都准时踩到了 B。',
   guide: {
     steps: [
       '影子在右岸重走你<b>三步前</b>的镜像路线。你向左，它向右。',
-      '右岸虚线是影子走过的路。沿亮线看 <b>1、2、3</b>，就能预知它接下来的落点。',
+      '开启轨迹后，虚线是影子走过的路，<b>1、2、3</b> 是它接下来的落点。',
       '影子踩 <b class="b-text">B</b> 时，你踩 <b class="f-text">F</b> 可永久打开 <b class="door-text">D</b>，你也可以在它踩 B 时穿过 I。',
     ],
     detailTitle: '怎么认准镜中的位置？',

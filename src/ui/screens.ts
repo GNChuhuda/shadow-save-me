@@ -31,7 +31,8 @@ function renderHud(level: LevelDefinition): string {
       <span class="pill">步数 <b id="turn">0</b><span class="par"> · 最短 <b id="par">–</b></span></span>
     </div>
     <div class="hud-actions">
-      <button class="chip" id="assist" aria-pressed="false">辅助显示：关</button>
+      ${level.echoTrail ? '<button class="chip" id="trail" aria-label="影子轨迹" aria-pressed="false" title="显示影子走过的路线和接下来三步的落点">轨迹：关</button>' : ''}
+      <button class="chip" id="assist" aria-pressed="false" title="提示下一步可以穿过的门">${level.echoTrail ? '门预告' : '辅助显示'}：关</button>
       <button class="chip" id="sound" aria-pressed="false">声音：开</button>
       <button class="chip" id="guide-toggle" aria-expanded="false" aria-controls="guide">玩法</button>
       <button class="chip" id="game-levels">关卡选择</button>

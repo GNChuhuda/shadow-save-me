@@ -24,12 +24,11 @@ export class BoardLabels {
   private readonly floorMarks: { node: HTMLElement; point: Point; tile: string; x: number; y: number }[] = [];
   private readonly point = new Vector3();
   private actors: Point[] = [];
-  private readonly trace?: EchoOverlay;
+  private trace?: EchoOverlay;
 
   constructor(level: LevelDefinition, container: HTMLElement) {
     this.root.className = 'board-labels';
     this.root.setAttribute('aria-hidden', 'true');
-    if (level.echoTrail) this.trace = new EchoOverlay(this.root, level);
     const { gates, pads, door } = getMechanisms(level);
     if (level.mechanics.dualEcho) this.root.classList.add('dual', 'dense');
     if (level.mechanics.pulse || level.mechanics.switchableMirror || level.mechanics.rotatingBridges) {
@@ -69,8 +68,15 @@ export class BoardLabels {
     container.append(this.root);
   }
 
-  sync(state: GameState, level: LevelDefinition): void {
-    this.trace?.sync(state, level);
+  sync(state: GameState, level: LevelDefinition, showTrail: boolean): void {
+    if (showTrail) {
+      this.trace ??= new EchoOverlay(this.root, level);
+      this.trace.sync(state, level);
+    } else if (this.trace) {
+      // Hidden numbers must no longer displace switch labels.
+      this.trace.remove();
+      this.trace = undefined;
+    }
     const player = getPlayer(state);
     this.actors = [player, getGhost(state, level), getFarGhost(state, level)]
       .filter((point): point is Point => point !== null);
