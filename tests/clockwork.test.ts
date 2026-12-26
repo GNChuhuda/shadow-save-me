@@ -13,7 +13,6 @@ const level = defineLevel({
   ...level01,
   id: 'test-folded-bridge',
   theme: 'clockwork-abyss',
-  echoTrail: true,
   map: [
     '########',
     '#SP..###',

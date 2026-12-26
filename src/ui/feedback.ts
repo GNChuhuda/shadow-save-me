@@ -16,6 +16,7 @@ import {
 } from '../core/rules';
 import type { GameState, StepResult } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
+import { usesPreviewRing } from './echoTrail';
 
 export interface Feedback {
   readonly message: string;
@@ -133,16 +134,15 @@ export function feedbackForEvent(
         return { message: '紫影出现了，蓝影再过三步就到。', success: false };
       }
       const target = level.mechanics.instantGates.find((gate) => gate.ghostSwitch === tile);
-      if (!target && level.echoTrail && !options.showTrail) {
+      if (!target && usesPreviewRing(level, options.showTrail ?? false)) {
+        return { message: '影子出现了！光圈标出它的下一步。', success: false };
+      }
+      if (!target && !options.showTrail) {
         return { message: '影子出现了。可在上方开启轨迹。', success: false };
       }
       if (!target && level.mechanics.rotate) return { message: '右院的 1、2、3 是顺时针转过 90° 的三步。', success: false };
       if (!target && level.mechanics.switchableMirror) return { message: '右岸按 1、2、3 落脚。青色 ↔ 左右镜，金色 ↕ 上下镜。', success: false };
-      if (!target && level.echoTrail) return { message: '沿亮线看 1、2、3，就是影子接下来的三步。', success: false };
-      if (!target) return {
-        message: level.mechanics.mirror ? '右边是三步前的你，左右相反。' : '影子出现了！光圈标出它的下一步。',
-        success: false,
-      };
+      if (!target) return { message: '沿亮线看 1、2、3，就是影子接下来的三步。', success: false };
       // Let players infer the matching squares after the opening demonstration.
       if (level.mechanics.mirror && !options.assist) {
         return { message: `已走 ${getTurn(state)} 步。`, success: false };

@@ -18,7 +18,7 @@ import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { fragileCountdown } from '../core/fragile';
 import { EchoOverlay } from './echoOverlay';
-import { isMirrorJump } from './echoTrail';
+import { isMirrorJump, usesPreviewRing } from './echoTrail';
 import { bridgeBadge, getMechanisms, getMechanismState, mechanismMark, mirrorQueue, padCountdowns } from './mechanisms';
 
 export interface GameElements {
@@ -27,7 +27,8 @@ export interface GameElements {
   readonly key: HTMLElement;
   readonly undoButton: HTMLButtonElement;
   readonly assistButton: HTMLButtonElement;
-  readonly trailButton: HTMLButtonElement | null;
+  readonly trailButton: HTMLButtonElement;
+  readonly lettersButton: HTMLButtonElement;
   readonly soundButton: HTMLButtonElement;
   readonly guideToggle: HTMLButtonElement;
   readonly guide: HTMLElement;
@@ -50,6 +51,7 @@ export interface RenderOptions {
   /** Reveal whether a gate lines up for the next step, on the board and in the status bar. */
   readonly assist: boolean;
   readonly showTrail: boolean;
+  readonly showLetters: boolean;
   /** Draw the CSS tile grid. Off while the 3D scene draws the board instead. */
   readonly board: boolean;
 }
@@ -67,7 +69,8 @@ export function collectGameElements(root: ParentNode): GameElements {
     key: required(root, '.mechanism-key'),
     undoButton: required(root, '#undo'),
     assistButton: required(root, '#assist'),
-    trailButton: root.querySelector<HTMLButtonElement>('#trail'),
+    trailButton: required(root, '#trail'),
+    lettersButton: required(root, '#letters'),
     soundButton: required(root, '#sound'),
     guideToggle: required(root, '#guide-toggle'),
     guide: required(root, '#guide'),
@@ -117,7 +120,7 @@ function createTile(
   if (cell === 'P' && level.mechanics.rotatingBridges) {
     classes.push('pivot');
     if (pointsEqual(ghost, point) || pointsEqual(far, point)) classes.push('active');
-    tile.innerHTML = '<b class="pivot-mark">↻P</b>';
+    tile.innerHTML = '<b class="pivot-mark">↻<span class="letter">P</span></b>';
     tile.setAttribute('aria-label', '转桥台，紫影或蓝影到达时转桥');
   }
   if (cell === '+' && level.mechanics.rotatingBridges) {
@@ -171,6 +174,7 @@ function createTile(
     classes.push(pad ? 'switch' : 'gate');
     tile.style.setProperty('--ink', (pad ?? gate)!.color);
     tile.innerHTML = mechanismMark(level, cell);
+    tile.setAttribute('aria-label', pad ? `${tile.textContent} 开关` : `${cell} 门`);
     if (status.lit.has(cell)) tile.firstElementChild?.classList.add('lit');
     if (status.pressed.has(cell)) classes.push('pressed');
     if (status.ready.has(cell) || (cell === door?.tile && status.unlocked)) classes.push('ready');
@@ -187,7 +191,7 @@ function createTile(
     tile.append(symbol);
   }
 
-  if (!level.echoTrail && preview && pointsEqual(preview, point) && !pointsEqual(ghost, point)) {
+  if (usesPreviewRing(level, showTrail) && preview && pointsEqual(preview, point) && !pointsEqual(ghost, point)) {
     const ring = document.createElement('div');
     ring.className = 'preview';
     ring.title = '下回合影子会到这里';
@@ -313,14 +317,12 @@ export function renderGame(
     if (label.textContent !== text) label.textContent = text;
   }
   elements.undoButton.disabled = turn === 0 || state.won;
-  elements.assistButton.textContent = `${level.echoTrail ? '门预告' : '辅助显示'}：${options.assist ? '开' : '关'}`;
   elements.assistButton.setAttribute('aria-pressed', String(options.assist));
-  if (elements.trailButton) {
-    elements.trailButton.textContent = options.showTrail ? '轨迹：开' : '轨迹：关';
-    elements.trailButton.setAttribute('aria-pressed', String(options.showTrail));
-  }
+  elements.trailButton.setAttribute('aria-pressed', String(options.showTrail));
+  elements.lettersButton.setAttribute('aria-pressed', String(options.showLetters));
 
   if (options.board) {
+    elements.board.classList.toggle('no-letters', !options.showLetters);
     elements.board.style.gridTemplateColumns = `repeat(${level.width}, minmax(0, 1fr))`;
     elements.board.style.gridTemplateRows = `repeat(${level.height}, minmax(0, 1fr))`;
     elements.board.style.aspectRatio = `${level.width} / ${level.height}`;

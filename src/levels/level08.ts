@@ -23,7 +23,6 @@ export const level08 = defineLevel({
   ],
   delay: 3,
   theme: 'star-dial',
-  echoTrail: true,
   labelOffsets: {
     A: [-1.7, -1.3], C: [1.5, -1.2], B: [-1.8, 0.6], K: [1.5, 1.2],
     G: [-1.5, 0.3], H: [-1.6, -0.5], I: [0.9, -1.35], J: [-1.5, 0.6],

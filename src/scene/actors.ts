@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getFarGhost, getGhost, getNextGhost, getPlayer, getTurn, mirrorAxis, pointsEqual, recordedEcho } from '../core/rules';
 import type { Direction, GameState, MirrorAxis } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
+import { usesPreviewRing } from '../ui/echoTrail';
 import { createExplorer, createGhost } from './characters';
 import type { Character } from './characters';
 import { FLOOR_TOP, glowMaterial } from './helpers';
@@ -114,7 +115,7 @@ export class Actors {
   }
 
   /** Moves every actor to where `state` says it should be. With `animate`, they walk there. */
-  sync(state: GameState, level: LevelDefinition, animate: boolean): void {
+  sync(state: GameState, level: LevelDefinition, animate: boolean, showTrail = false): void {
     const turn = getTurn(state);
     const player = getPlayer(state);
     const ghost = getGhost(state, level);
@@ -172,7 +173,7 @@ export class Actors {
     }
     for (let i = turn; i < this.trail.length; i += 1) this.trail[i].visible = false;
 
-    this.preview.visible = next !== null && !level.echoTrail;
+    this.preview.visible = next !== null && usesPreviewRing(level, showTrail);
     if (next) this.preview.position.set(next.x, FLOOR_TOP + 0.012, next.y);
     if (level.mechanics.switchableMirror) {
       this.ghost.halo.material.color.setHex(MIRROR_COLORS[axis]);

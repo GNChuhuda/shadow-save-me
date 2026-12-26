@@ -13,7 +13,7 @@ import { feedbackForEvent } from '../src/ui/feedback';
 import { bridgeBadge, getMechanisms, getMechanismState, mechanismKey } from '../src/ui/mechanisms';
 
 const bridge = defineLevel({
-  ...level01, map: ['SP..+E', '...+##'], echoTrail: true,
+  ...level01, map: ['SP..+E', '...+##'],
   mechanics: { dualEcho: true, rotatingBridges: true, instantGates: [], allowWait: false, exit: { tile: 'E' } },
 });
 

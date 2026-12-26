@@ -21,10 +21,12 @@ import {
 } from './ui/render';
 import {
   loadAssistOverride,
+  loadLettersEnabled,
   loadProgress,
   loadTrailEnabled,
   recordWin,
   saveAssistOverride,
+  saveLettersEnabled,
   saveTrailEnabled,
 } from './ui/settings';
 import { showGameScreen, showLevelSelect, showMainMenu } from './ui/screens';
@@ -144,7 +146,8 @@ function mountLevel(level: LevelDefinition): Session {
   let hintIndex = -1;
   // The player's own choice wins; otherwise each level decides how much help to show.
   let assist = loadAssistOverride() ?? level.assistByDefault;
-  let showTrail = Boolean(level.echoTrail && loadTrailEnabled());
+  let showTrail = loadTrailEnabled();
+  let showLetters = loadLettersEnabled();
   let view: SceneView | null = null;
 
   elements.par.textContent = par === null ? '–' : String(par);
@@ -152,7 +155,6 @@ function mountLevel(level: LevelDefinition): Session {
   sound.setAmbience(level.theme);
 
   const syncSoundButton = (): void => {
-    elements.soundButton.textContent = sound.isMuted ? '声音：关' : '声音：开';
     elements.soundButton.setAttribute('aria-pressed', String(!sound.isMuted));
   };
 
@@ -178,8 +180,8 @@ function mountLevel(level: LevelDefinition): Session {
   };
 
   const redraw = (animate: boolean): void => {
-    renderGame(elements, state, level, { assist, showTrail, board: view === null });
-    view?.sync(state, level, { assist, showTrail, animate });
+    renderGame(elements, state, level, { assist, showTrail, showLetters, board: view === null });
+    view?.sync(state, level, { assist, showTrail, showLetters, animate });
     showDeadEnd(elements, findLatestLiveTurn(state, level));
     syncWinCard();
   };
@@ -298,6 +300,14 @@ function mountLevel(level: LevelDefinition): Session {
     showFeedback(elements, showTrail ? '虚线是过去的脚印，1 是下一步。' : '影子轨迹已隐藏。');
   };
 
+  const toggleLetters = (): void => {
+    showLetters = !showLetters;
+    saveLettersEnabled(showLetters);
+    redraw(false);
+    sound.play('tap');
+    showFeedback(elements, showLetters ? '已显示棋盘字母。' : '同色开关对应同色门。顶部图例保留字母。');
+  };
+
   const toggleGuide = (): void => {
     const open = !elements.guide.classList.contains('open');
     elements.guide.classList.toggle('open', open);
@@ -321,7 +331,8 @@ function mountLevel(level: LevelDefinition): Session {
     onWinRestart: resetLevel,
   });
   elements.assistButton.addEventListener('click', toggleAssist);
-  elements.trailButton?.addEventListener('click', toggleTrail);
+  elements.trailButton.addEventListener('click', toggleTrail);
+  elements.lettersButton.addEventListener('click', toggleLetters);
   elements.soundButton.addEventListener('click', toggleSound);
   elements.guideToggle.addEventListener('click', toggleGuide);
   elements.rewindButton.addEventListener('click', rewindMove);

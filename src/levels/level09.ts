@@ -22,7 +22,6 @@ export const level09 = defineLevel({
   ],
   delay: 3,
   theme: 'twin-echoes',
-  echoTrail: true,
   labelOffsets: {
     A: [-0.6, -1.3], K: [-1.4, 0.1], X: [-0.7, -1.4], Y: [0.5, 1.5],
     G: [0.7, 0], B: [0.6, 1.5], C: [-1.3, -1.3], L: [1.1, 1.4],

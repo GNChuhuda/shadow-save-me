@@ -47,6 +47,14 @@ export function saveTrailEnabled(enabled: boolean): void {
   write('trail', enabled ? 'on' : 'off');
 }
 
+export function loadLettersEnabled(): boolean {
+  return read('letters') !== 'off';
+}
+
+export function saveLettersEnabled(enabled: boolean): void {
+  write('letters', enabled ? 'on' : 'off');
+}
+
 export function loadMuted(): boolean {
   return read('muted') === 'on';
 }

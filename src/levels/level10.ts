@@ -24,7 +24,6 @@ export const level10 = defineLevel({
   ],
   delay: 3,
   theme: 'clockwork-abyss',
-  echoTrail: true,
   labelOffsets: {
     A: [-0.85, -1.4], B: [0.85, -1.4], F: [0, -1.4],
     X: [-1.6, 0.5], C: [0.8, -1.5], G: [-1.1, 0], D: [0.15, -0.65],

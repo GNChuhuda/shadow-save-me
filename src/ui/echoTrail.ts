@@ -2,6 +2,12 @@ import { getTurn, mirrorAxis, pointsEqual, recordedEcho } from '../core/rules';
 import type { GameState, MirrorAxis, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 
+/** The original single-echo rooms keep their one-step ring when trails are hidden. */
+export function usesPreviewRing(level: LevelDefinition, showTrail: boolean): boolean {
+  const { mirror, rotate, dualEcho } = level.mechanics;
+  return !showTrail && !mirror && !rotate && !dualEcho;
+}
+
 /** A change takes effect when this footprint is replayed, even if another flip is pending. */
 export function isMirrorJump(state: GameState, index: number): boolean {
   return index > 0 && mirrorAxis(state, index) !== mirrorAxis(state, index - 1);
@@ -15,7 +21,7 @@ export interface EchoTrail {
 /** Reconstruct the trail from valid moves so undo and rewind need no UI history. */
 export function echoTrail(state: GameState, level: LevelDefinition, far = false): EchoTrail {
   const trail: EchoTrail = { past: [], upcoming: [] };
-  if (!level.echoTrail || (far && !level.mechanics.dualEcho)) return trail;
+  if (far && !level.mechanics.dualEcho) return trail;
 
   const current = getTurn(state) - level.delay * (far ? 2 : 1);
   // In a shared courtyard the near echo's past is already the far one's future.
@@ -49,7 +55,7 @@ export interface EchoSegment {
 
 /** A mirror change teleports the echo. Never draw a walk through the intervening cells. */
 export function echoSegments(state: GameState, level: LevelDefinition, trail: EchoTrail, far = false): EchoSegment[] {
-  if (!level.echoTrail || (far && !level.mechanics.dualEcho)) return [];
+  if (far && !level.mechanics.dualEcho) return [];
   const current = getTurn(state) - level.delay * (far ? 2 : 1);
   const ghost = recordedEcho(state, level, current);
   const segments: EchoSegment[] = [];

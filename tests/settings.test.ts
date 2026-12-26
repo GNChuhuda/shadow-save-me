@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { level05 } from '../src/levels/level05';
 import { routeBadges } from '../src/ui/routes';
 import {
-  loadAssistOverride, loadMuted, loadProgress, loadTrailEnabled, recordWin, saveAssistOverride, saveTrailEnabled,
+  loadAssistOverride, loadLettersEnabled, loadMuted, loadProgress, loadTrailEnabled, recordWin,
+  saveAssistOverride, saveLettersEnabled, saveTrailEnabled,
 } from '../src/ui/settings';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -20,7 +21,20 @@ function saveFile(scores: object) {
   return () => JSON.parse(data.get('shadow-save-me:progress')!);
 }
 
-describe('轨迹显示偏好', () => {
+describe('棋盘显示偏好', () => {
+  it('默认显示字母，切换字母、轨迹和门预告互不影响', () => {
+    saveFile({});
+    expect(loadLettersEnabled()).toBe(true);
+    saveLettersEnabled(false);
+    saveTrailEnabled(true);
+    saveAssistOverride(true);
+    expect(loadLettersEnabled()).toBe(false);
+    saveLettersEnabled(true);
+    expect(loadLettersEnabled()).toBe(true);
+    expect(loadTrailEnabled()).toBe(true);
+    expect(loadAssistOverride()).toBe(true);
+  });
+
   it('默认关闭，保存开关且与门预告、声音和成绩互不影响', () => {
     const progress = { level01: { completed: true, bestTurns: 11 } };
     const readSaved = saveFile(progress);
@@ -38,6 +52,8 @@ describe('轨迹显示偏好', () => {
 
   it('浏览器不允许存储时仍可进入游戏', () => {
     vi.stubGlobal('localStorage', undefined);
+    expect(() => saveLettersEnabled(false)).not.toThrow();
+    expect(loadLettersEnabled()).toBe(true);
     expect(loadTrailEnabled()).toBe(false);
     expect(() => saveTrailEnabled(true)).not.toThrow();
   });

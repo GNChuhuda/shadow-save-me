@@ -38,7 +38,7 @@ export class BoardLabels {
         const node = document.createElement('b');
         if (cell === 'P' || cell === '+') {
           node.className = cell === 'P' ? 'pivot-mark' : 'rotation-mark';
-          node.textContent = cell === 'P' ? '↻P' : '';
+          if (cell === 'P') node.innerHTML = '↻<span class="letter">P</span>';
         } else {
           node.className = cell === 'M' ? 'pulse-mark mirror-switch' : 'pulse-mark';
           node.textContent = cell === 'M' ? '◈' : cell;
@@ -68,7 +68,8 @@ export class BoardLabels {
     container.append(this.root);
   }
 
-  sync(state: GameState, level: LevelDefinition, showTrail: boolean): void {
+  sync(state: GameState, level: LevelDefinition, showTrail: boolean, showLetters: boolean): void {
+    this.root.classList.toggle('no-letters', !showLetters);
     if (showTrail) {
       this.trace ??= new EchoOverlay(this.root, level);
       this.trace.sync(state, level);
@@ -100,6 +101,7 @@ export class BoardLabels {
     const small = Math.min(width, height) < 480;
     this.root.classList.toggle('compact', small);
     const dense = this.root.classList.contains('dense');
+    const symbols = this.root.classList.contains('no-letters');
     const tiny = small && dense;
     const halfHeight = tiny ? 8 : small ? 10 : 12;
     const focalLength = height * camera.projectionMatrix.elements[5] / 2;
@@ -121,7 +123,8 @@ export class BoardLabels {
           const sign = mark.lane === 'far' ? -1 : 1;
           p.x += offset * sign;
           p.z += offset * sign;
-        } else if (pointsEqual(mark.point, this.actors[1])) {
+        } else if (this.actors.some(actor => pointsEqual(mark.point, actor)) ||
+                   this.floorMarks.some(floor => pointsEqual(floor.point, mark.point))) {
           const below = this.trace.marks.some(other =>
             other.point.x === mark.point.x && other.point.y === mark.point.y + 1);
           if (below) p.x += 0.30;
@@ -156,8 +159,13 @@ export class BoardLabels {
       const p = this.point.copy(label.anchor).project(camera);
       const x = (p.x + 1) * width / 2;
       const y = (1 - p.y) * height / 2;
-      label.width = label.pad ? (tiny ? 27 : small ? 32 : 41) : (tiny ? 16 : small ? 19 : 24);
-      if (label.offset) {
+      label.width = symbols ? 2 * halfHeight : label.pad ? (tiny ? 27 : small ? 32 : 41) : (tiny ? 16 : small ? 19 : 24);
+      if (symbols) {
+        // Short colour bars sit on the lintel. Role icons stay on their own pads
+        // unless a character, a countdown or a neighbouring icon needs the space.
+        label.x = x;
+        label.y = y;
+      } else if (label.offset) {
         label.x = x + label.offset[0] * 2 * halfHeight;
         label.y = y + label.offset[1] * 2 * halfHeight;
       } else {
@@ -205,7 +213,7 @@ export class BoardLabels {
         }
       }
       // The digits belong to particular squares. Move a badge, never the digit.
-      if (dense || (this.trace && label.pad)) {
+      if (dense || symbols || this.trace) {
         const blocked = (left: number, top: number): boolean => {
           if (left < label.width / 2 + 4 || left > width - label.width / 2 - 4 ||
               top < halfHeight + 3 || top > height - halfHeight - 3) return true;

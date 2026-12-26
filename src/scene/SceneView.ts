@@ -51,6 +51,7 @@ function backgroundTexture(theme: LevelTheme): THREE.CanvasTexture {
 export interface SyncOptions {
   readonly assist: boolean;
   readonly showTrail: boolean;
+  readonly showLetters: boolean;
   /** Walk to the new positions instead of jumping to them. */
   readonly animate: boolean;
 }
@@ -225,7 +226,7 @@ export class SceneView {
     this.loadLevel(level);
     const state = createInitialState(level);
     this.attract = { level, state, index: 0, wait: this.moveTime ? 1.4 : Infinity };
-    this.sync(state, level, { assist: false, showTrail: false, animate: false });
+    this.sync(state, level, { assist: false, showTrail: false, showLetters: false, animate: false });
   }
 
   stopAttract(): void {
@@ -244,7 +245,7 @@ export class SceneView {
       attract.state = createInitialState(attract.level);
       attract.index = 0;
       attract.wait = 2.8;
-      this.sync(attract.state, attract.level, { assist: false, showTrail: false, animate: false });
+      this.sync(attract.state, attract.level, { assist: false, showTrail: false, showLetters: false, animate: false });
       return;
     }
 
@@ -253,7 +254,7 @@ export class SceneView {
     attract.state = result.state;
     attract.index += 1;
     attract.wait = 0.9;
-    this.sync(result.state, attract.level, { assist: false, showTrail: false, animate: true });
+    this.sync(result.state, attract.level, { assist: false, showTrail: false, showLetters: false, animate: true });
     this.play(result, direction, attract.level);
   }
 
@@ -263,9 +264,9 @@ export class SceneView {
     this.state = state;
     this.assist = options.assist;
     this.showTrail = options.showTrail;
-    this.labels?.sync(state, level, options.showTrail);
+    this.labels?.sync(state, level, options.showTrail, options.showLetters);
     this.special?.sync(state, options.animate && this.moveTime > 0);
-    this.actors?.sync(state, level, options.animate && this.moveTime > 0);
+    this.actors?.sync(state, level, options.animate && this.moveTime > 0, options.showTrail);
     this.board?.sync(state, level, options.animate && this.moveTime > 0);
 
     if (state.won && !this.won) {

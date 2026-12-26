@@ -7,7 +7,7 @@ import { level06 } from '../src/levels/level06';
 import { level07 } from '../src/levels/level07';
 import { level08 } from '../src/levels/level08';
 import type { LevelDefinition } from '../src/levels/schema';
-import { echoSegments, echoTrail } from '../src/ui/echoTrail';
+import { echoSegments, echoTrail, usesPreviewRing } from '../src/ui/echoTrail';
 
 function route(arrows: string): Direction[] {
   const names = { '↑': 'up', '↓': 'down', '←': 'left', '→': 'right' } as const;
@@ -45,6 +45,9 @@ describe('影子轨迹', () => {
   });
 
   it.each([
+    ...levels.filter(level => level.number <= 5).map(level => ({
+      name: level.title, level, moves: level.verifiedRoute,
+    })),
     { name: '南廊', level: level06, moves: level06.verifiedRoute },
     { name: '北廊', level: level06, moves: route('↑↑→→→↓↓↓↓→↓→→→→↑↑↑↑↑←←←↓↓→↓↓←↓↓↑←←←←↓←↓↓↓↓→→') },
     { name: '直穿换镜', level: level07, moves: level07.verifiedRoute },
@@ -165,12 +168,10 @@ describe('影子轨迹', () => {
     }
   });
 
-  it('第一至五关不显示轨迹', () => {
-    for (const level of levels.filter(level => level.number <= 5)) {
-      const states = play(level, level.verifiedRoute.slice(0, 5));
-      const trail = echoTrail(states[5], level);
-      expect(trail).toEqual({ past: [], upcoming: [] });
-      expect(echoSegments(states[5], level, trail)).toEqual([]);
+  it('轨迹替代单步光圈，关闭后仅在前五关恢复光圈', () => {
+    for (const level of levels) {
+      expect(usesPreviewRing(level, true)).toBe(false);
+      expect(usesPreviewRing(level, false)).toBe(level.number <= 5);
     }
   });
 });

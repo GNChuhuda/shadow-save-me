@@ -25,7 +25,6 @@ export const level07 = defineLevel({
   ],
   delay: 3,
   theme: 'tidal-mirror',
-  echoTrail: true,
   labelOffsets: {
     A: [-1.1, -1.3], K: [0.8, 1.4], B: [1.4, -1.2], C: [1.5, 0.9],
     G: [-0.1, -1.4], H: [0.1, -0.4], F: [0.5, 1.3],

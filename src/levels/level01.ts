@@ -27,8 +27,8 @@ export const level01 = defineLevel({
       '你进 <b class="echo-text">G</b> 的那一步，影子要踩在 <b class="a-text">A</b> 上。',
       '影子踩 <b class="a-text">A</b>、你踩 <b class="door-text">B</b>，<b>同时到位</b>就能永久打开 D。走到 ✦ 即可通关。',
     ],
-    detailTitle: '看地上的光圈',
-    detail: '光圈标出影子的下一步。不能原地等待，撞墙和撞门都不计步。',
+    detailTitle: '看影子的落点',
+    detail: '光圈标出下一步，开启轨迹后数字标出未来三步。不能原地等待，撞墙和撞门都不计步。',
     goal: '最短 11 步',
   },
   mechanics: {

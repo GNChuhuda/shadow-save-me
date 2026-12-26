@@ -127,10 +127,10 @@ export function mechanismMark(level: LevelDefinition, tile: string): string {
     const star = door?.secondPlayerSwitch && pad.role === 'player' ? ' star-pad' : '';
     const name = level.mechanics.dualEcho && pad.role === 'ghost' ? '紫' : roleNames[pad.role];
     return `<span class="mark pad-mark ${pad.role}${star}${shared ? ' shared' : ''}" data-pad="${tile}"
-      style="--ink:${pad.color}"><span>${name}</span><b>${tile}</b></span>`;
+      style="--ink:${pad.color}"><span>${name}</span><b class="letter">${tile}</b></span>`;
   }
   const color = gates.get(tile)?.color ?? doorColor;
-  return `<b class="mark gate-mark" data-gate="${tile}" style="--ink:${color}">${tile}</b>`;
+  return `<b class="mark gate-mark" data-gate="${tile}" style="--ink:${color}"><span class="letter">${tile}</span></b>`;
 }
 
 export function mechanismKey(level: LevelDefinition): string {

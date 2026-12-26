@@ -31,6 +31,15 @@ describe('反馈文字与辅助显示', () => {
     expect(feedbackForEvent(moved, moved.state, level, { assist: true }).message).toContain('影子踩 A');
   });
 
+  it('第一关出现影子时，提示与光圈或三步轨迹一致', () => {
+    const result = step(follow(['down', 'down'], level01), 'down', level01);
+    expect(result.event).toBe('ghost-appeared');
+    expect(feedbackForEvent(result, result.state, level01).message).toContain('光圈');
+    const visible = feedbackForEvent(result, result.state, level01, { showTrail: true });
+    expect(visible.message).toContain('1、2、3');
+    expect(visible.message).not.toContain('光圈');
+  });
+
   it('踩换镜台立即显示新镜面', () => {
     for (const [turn, mode, color] of [[12, '上下', '金色'], [18, '左右', '青色']] as const) {
       const before = follow(level07.verifiedRoute.slice(0, turn - 1), level07);

@@ -31,12 +31,13 @@ function renderHud(level: LevelDefinition): string {
       <span class="pill">步数 <b id="turn">0</b><span class="par"> · 最短 <b id="par">–</b></span></span>
     </div>
     <div class="hud-actions">
-      ${level.echoTrail ? '<button class="chip" id="trail" aria-label="影子轨迹" aria-pressed="false" title="显示影子走过的路线和接下来三步的落点">轨迹：关</button>' : ''}
-      <button class="chip" id="assist" aria-pressed="false" title="提示下一步可以穿过的门">${level.echoTrail ? '门预告' : '辅助显示'}：关</button>
-      <button class="chip" id="sound" aria-pressed="false">声音：开</button>
+      <button class="chip" id="trail" aria-label="影子轨迹" aria-pressed="false" title="显示影子走过的路线和接下来三步的落点">轨迹</button>
+      <button class="chip" id="letters" aria-label="棋盘字母" aria-pressed="true" title="显示棋盘上门和开关的字母">字母</button>
+      <button class="chip" id="assist" aria-label="门预告" aria-pressed="false" title="提示下一步可以穿过的门">门预告</button>
+      <button class="chip" id="sound" aria-label="声音" aria-pressed="false">声音</button>
       <button class="chip" id="guide-toggle" aria-expanded="false" aria-controls="guide">玩法</button>
-      <button class="chip" id="game-levels">关卡选择</button>
-      <button class="chip" id="game-menu">主菜单</button>
+      <button class="chip" id="game-levels" aria-label="关卡选择">选关</button>
+      <button class="chip" id="game-menu" aria-label="主菜单">菜单</button>
     </div>
     ${mechanismKey(level)}
   `;

@@ -23,7 +23,6 @@ export const level06 = defineLevel({
   ],
   delay: 3,
   theme: 'mirror-lake',
-  echoTrail: true,
   labelOffsets: {
     A: [0.6, -1.4], C: [1.5, -0.8], B: [1.6, 0.8], K: [-1.4, 0.9],
     G: [0.2, -1.4], H: [-0.6, -1.2], F: [0.3, 1.4],
