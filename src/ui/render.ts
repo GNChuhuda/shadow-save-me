@@ -19,7 +19,7 @@ import type { LevelDefinition } from '../levels/schema';
 import { fragileCountdown } from '../core/fragile';
 import { EchoOverlay } from './echoOverlay';
 import { isMirrorJump } from './echoTrail';
-import { bridgeBadge, getMechanisms, getMechanismState, mechanismMark, mirrorQueue } from './mechanisms';
+import { bridgeBadge, getMechanisms, getMechanismState, mechanismMark, mirrorQueue, padCountdowns } from './mechanisms';
 
 export interface GameElements {
   readonly board: HTMLElement;
@@ -277,6 +277,7 @@ export function renderGame(
     required(elements.key, '.beat-state').textContent = beat === 3 ? '全闭' : `${beat} 号开`;
   }
   const door = level.mechanics.persistentDoor;
+  const arrivals = padCountdowns(state, level);
   for (const root of [elements.key, elements.scene]) {
     root.querySelectorAll<HTMLElement>('[data-pad]').forEach((mark) => {
       const pressed = status.pressed.has(mark.dataset.pad!);
@@ -284,7 +285,10 @@ export function renderGame(
       const lit = status.lit.has(mark.dataset.pad!);
       mark.classList.toggle('lit', lit);
       const label = mark.classList.contains('star-pad') ? (lit ? '已点亮' : '未点亮') : (pressed ? '已到位' : '未到位');
-      mark.setAttribute('aria-label', `${mark.textContent?.trim()} ${label}`);
+      const remaining = root === elements.key && arrivals.get(mark.dataset.pad!);
+      if (remaining) mark.dataset.arrival = String(remaining);
+      else delete mark.dataset.arrival;
+      mark.setAttribute('aria-label', `${mark.textContent?.trim()} ${label}${remaining ? '，' + remaining + ' 步后到达' : ''}`);
     });
     root.querySelectorAll<HTMLElement>('[data-gate]').forEach((mark) => {
       const tile = mark.dataset.gate!;

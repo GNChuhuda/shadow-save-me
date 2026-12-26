@@ -1,4 +1,4 @@
-import { getFarGhost, getGhost, getPlayer, getTile, getTurn, mirrorAxis, isExitDoorOpen, isInstantGateReady, isSealLit, pointsEqual } from '../core/rules';
+import { getFarGhost, getGhost, getPlayer, getTile, getTurn, mirrorAxis, isExitDoorOpen, isInstantGateReady, isSealLit, pointsEqual, recordedEcho } from '../core/rules';
 import type { GameState, MirrorAxis, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 
@@ -82,6 +82,23 @@ export function getMechanisms(level: LevelDefinition): Mechanisms {
   return result;
 }
 
+// At the fork the blue pad is still four steps away, beyond the board's three-step trail.
+// Count only recorded footsteps. A detour may queue the same pad more than once.
+export function padCountdowns(state: GameState, level: LevelDefinition): Map<string, number> {
+  const arrivals = new Map<string, number>();
+  if (state.won || !level.mechanics.dualEcho || !level.mechanics.persistentDoor?.secondPlayerSwitch) return arrivals;
+  const { pads } = getMechanisms(level);
+  const turn = getTurn(state);
+  for (let age = Math.min(turn, 2 * level.delay - 1); age >= 0; age--) {
+    const tile = getTile(level, recordedEcho(state, level, turn - age)!)!;
+    const role = pads.get(tile)?.role;
+    if (!role || role === 'player' || arrivals.has(tile)) continue;
+    const remaining = (role === 'far' ? 2 : 1) * level.delay - age;
+    if (remaining > 0) arrivals.set(tile, remaining);
+  }
+  return arrivals;
+}
+
 /** Live occupancy and next-turn predictions are deliberately separate. */
 export function getMechanismState(level: LevelDefinition, state: GameState, assist: boolean) {
   const actors = { ghost: getGhost(state, level), far: getFarGhost(state, level), player: getPlayer(state) };
@@ -131,8 +148,8 @@ export function mechanismKey(level: LevelDefinition): string {
     </span>`,
   );
   const sync = door?.secondPlayerSwitch ? `
-    <span class="pair duo stars" role="group" aria-label="影子踩 ${door.ghostSwitch} 时，分别点亮 ${door.playerSwitch} 和 ${door.secondPlayerSwitch}，顺序不限">
-      ${mark(door.ghostSwitch)}<span>分别配合</span>${mark(door.playerSwitch)}${mark(door.secondPlayerSwitch)}
+    <span class="pair duo stars" role="group" aria-label="${voices(door)} 时，分别点亮 ${door.playerSwitch} 和 ${door.secondPlayerSwitch}，顺序不限">
+      ${contacts(door)}<span>${door.farSwitch ? '分次' : '分别配合'}</span>${mark(door.playerSwitch)}${mark(door.secondPlayerSwitch)}
       ${link}${mark(door.tile)}<span class="door-state" role="status"></span>
     </span>` : door ? `
     <span class="pair duo" role="group" aria-label="同一步，${voices(door)}，你踩 ${door.playerSwitch}，永久开启 ${door.tile} 门">

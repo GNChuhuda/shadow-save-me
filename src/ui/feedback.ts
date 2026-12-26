@@ -12,6 +12,7 @@ import {
   isSealLit,
   nextBeat,
   mirrorAxis,
+  pointsEqual,
 } from '../core/rules';
 import type { GameState, StepResult } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
@@ -41,7 +42,8 @@ export function feedbackForEvent(
     : undefined;
   const door = level.mechanics.persistentDoor;
   const who = level.mechanics.dualEcho ? '紫影' : '影子';
-  const lock = door && `${door.farSwitch ? '蓝影踩 ' + door.farSwitch + '、' : ''}${who}踩 ${door.ghostSwitch}、你踩 ${door.playerSwitch}`;
+  const echoes = door && `${door.farSwitch ? '蓝影踩 ' + door.farSwitch + '、' : ''}${who}踩 ${door.ghostSwitch}`;
+  const lock = door && `${echoes}、你踩 ${door.playerSwitch}`;
 
   switch (result.event) {
     case 'already-won':
@@ -83,7 +85,7 @@ export function feedbackForEvent(
     case 'exit-door-blocked':
       if (door?.secondPlayerSwitch) {
         const pending = [door.playerSwitch, door.secondPlayerSwitch].filter((tile) => !isSealLit(state, tile));
-        return { message: `还需点亮 ${pending.join(' 和 ')}。等影子踩 ${door.ghostSwitch} 时踩星印。`, success: false };
+        return { message: `还需点亮 ${pending.join(' 和 ')}。等${echoes} 时踩星印。`, success: false };
       }
       return {
         message: door
@@ -94,7 +96,7 @@ export function feedbackForEvent(
     case 'seal-lit': {
       const first = state.firstSeal?.tile;
       const other = first === door?.playerSwitch ? door?.secondPlayerSwitch : door?.playerSwitch;
-      return { message: `★ ${first} 已点亮。下次让影子踩 ${door?.ghostSwitch}，你踩 ${other}。`, success: true };
+      return { message: `★ ${first} 已点亮。下次让${echoes}，你踩 ${other}。`, success: true };
     }
     case 'door-unlocked':
       if (door?.secondPlayerSwitch) return { message: `★ 双星已点亮，${door.tile} 永久开启！`, success: true };
@@ -158,9 +160,16 @@ export function feedbackForEvent(
     case 'standing-on-b-without-ghost':
       if (door?.secondPlayerSwitch) {
         const tile = getTile(level, getPlayer(state))!;
-        return isSealLit(state, tile)
-          ? { message: `★ ${tile} 已点亮，离开后仍会亮着。`, success: true }
-          : { message: `你到了 ${tile}，影子还没踩中 ${door.ghostSwitch}。`, success: false };
+        if (isSealLit(state, tile)) return { message: `★ ${tile} 已点亮，离开后仍会亮着。`, success: true };
+        if (door.farSwitch) {
+          const blue = pointsEqual(getFarGhost(state, level), level.positions.markers[door.farSwitch]);
+          const purple = pointsEqual(getGhost(state, level), level.positions.markers[door.ghostSwitch]);
+          return {
+            message: `${tile} 未亮。蓝影${blue ? '已' : '没'}踩 ${door.farSwitch}，紫影${purple ? '已' : '没'}踩 ${door.ghostSwitch}。`,
+            success: false,
+          };
+        }
+        return { message: `你到了 ${tile}，影子还没踩中 ${door.ghostSwitch}。`, success: false };
       }
       if (door && isExitDoorOpen(state)) {
         return { message: `${door.tile} 已永久开启。`, success: true };

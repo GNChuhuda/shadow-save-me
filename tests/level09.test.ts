@@ -8,16 +8,21 @@ import {
 import { findShortestSolution } from '../src/core/solver';
 import type { Direction } from '../src/core/types';
 import { level09 } from '../src/levels/level09';
+import { feedbackForEvent } from '../src/ui/feedback';
+import { mechanismKey, padCountdowns } from '../src/ui/mechanisms';
 import { completedRoute } from '../src/ui/routes';
 
 const { markers } = level09.positions;
 const north = level09.verifiedRoute;
-const south: readonly Direction[] = [
-  ...north.slice(0, 23),
-  'down', 'down', 'down', 'down', 'right', 'right', 'right', 'up', 'up', 'right',
-  'right', 'right', 'up', 'up', 'right', 'right', 'left', 'left', 'up', 'down',
-  'down', 'down', 'up', 'up', 'up', 'left', 'up', 'up', 'left', 'left',
-  'left', 'left', 'down', 'down', 'down', 'left', 'down', 'down', 'left',
+const viaH = north.slice(6, 15); // K → X → 北桥 → G → B → 南桥 → L → H → N
+const viaI = north.slice(42, 51);
+const east: readonly Direction[] = [
+  ...north.slice(0, 15),
+  'right', 'right', 'right', 'down', 'down', 'left', 'left', 'down', 'down', 'left',
+  'down', 'down', 'left', 'left', 'left', 'down', 'left', 'left', 'left', 'up',
+  'up', 'up', 'left', 'left', 'right', 'right', 'up',
+  ...viaI,
+  'up', 'up', 'down', 'down', 'right', 'right', 'right',
   ...north.slice(54),
 ];
 
@@ -35,94 +40,115 @@ function follow(moves: readonly Direction[]) {
 
 describe('第九关 六步之前', () => {
   it.each([
-    { id: 'north', moves: north, turns: 62, unlock: 43, returnRow: 8 },
-    { id: 'south', moves: south, turns: 70, unlock: 45, returnRow: 1 },
-  ])('$id 线最短 $turns 步，依次过三道双锁，三人同步开启 D', ({
-    id, moves, turns, unlock, returnRow,
-  }) => {
-    const won = follow(moves);
-    expect(won.won).toBe(true);
-    expect(getTurn(won)).toBe(turns);
-    expect(completedRoute(level09, won)?.id).toBe(id);
-    expect(won.doorUnlockedAt).toBe(unlock);
-    for (const [turn, player, near, far] of [
-      [9, 'I', 'K', 'C'], [21, 'G', 'B', 'A'], [22, 'H', 'Y', 'X'], [unlock, 'F', 'N', 'L'],
-    ] as const) {
-      const state = rewindTo(won, turn);
-      expect(getPlayer(state)).toEqual(markers[player]);
-      expect(getGhost(state, level09)).toEqual(markers[near]);
-      expect(getFarGhost(state, level09)).toEqual(markers[far]);
+    { id: 'north', moves: north, turns: 64, first: 'F', second: 'W' },
+    { id: 'east', moves: east, turns: 68, first: 'W', second: 'F' },
+  ])('$id 线 $turns 步，两种过门顺序都能分两趟点亮双星', ({ id, moves, turns, first, second }) => {
+    for (const swap of [false, true]) {
+      const won = follow(swap ? [
+        ...moves.slice(0, 6), ...viaI, ...moves.slice(15, 42), ...viaH, ...moves.slice(51),
+      ] : moves);
+      expect(won.won).toBe(true);
+      expect(getTurn(won)).toBe(turns);
+      expect(completedRoute(level09, won)?.id).toBe(id);
+      expect(won.firstSeal).toEqual({ tile: first, turn: 18 });
+      expect(won.doorUnlockedAt).toBe(54);
+      const h = ['H', 'B', 'X'], i = ['I', 'C', 'Y'];
+      for (const [turn, player, near, far] of [
+        [9, 'G', 'K', 'A'], [13, ...(swap ? i : h)], [18, first, 'N', 'L'],
+        [45, 'G', 'K', 'A'], [49, ...(swap ? h : i)], [54, second, 'N', 'L'],
+      ] as const) {
+        const state = rewindTo(won, turn);
+        expect(getPlayer(state)).toEqual(markers[player]);
+        expect(getGhost(state, level09)).toEqual(markers[near]);
+        expect(getFarGhost(state, level09)).toEqual(markers[far]);
+      }
+      expect(undo(rewindTo(won, 18)).firstSeal).toBeUndefined();
+      const before = undo(rewindTo(won, 54));
+      expect(before.firstSeal?.tile).toBe(first);
+      expect(before.doorUnlockedAt).toBeNull();
+      expect(step(before, moves[53], level09).event).toBe('door-unlocked');
     }
-    const before = undo(rewindTo(won, unlock));
-    expect(before.doorUnlockedAt).toBeNull();
-    expect(step(before, 'down', level09).event).toBe('door-unlocked');
-
-    // Both bridges are mandatory. For each search keep the return bridge locked
-    // until F, retaining its fragile slot so that it still collapses on return.
-    const map = level09.map.map((row, y) => y === returnRow ? row.replace('*', 'D') : row);
-    expect(findShortestSolution({ ...level09, map })?.turns).toBe(turns);
   });
 
-  it('同一步进 G，离开 A 或 B 的方向错一次就会被 H 挡住', () => {
-    const correct = follow(north.slice(0, 21));
-    const missedX = follow([...north.slice(0, 15), 'down', 'right', 'right', ...north.slice(18, 21)]);
-    const missedY = follow([...north.slice(0, 18), 'right', 'right', 'down']);
-    expect(getNextGhost(missedX, level09)).toEqual(markers.Y);
-    expect(getNextFarGhost(missedY, level09)).toEqual(markers.X);
-    expect(missedX.path.slice(-3)).toEqual(correct.path.slice(-3));
-    expect(getStateKey(missedX, level09)).not.toBe(getStateKey(correct, level09));
-    for (const state of [missedX, missedY]) {
-      expect(getPlayer(state)).toEqual(markers.G);
-      expect(isInstantGateReady(state, level09, 'H')).toBe(false);
-      const result = step(state, 'right', level09);
-      expect(result.event).toBe('echo-gate-blocked');
-      expect(result.state).toBe(state);
-    }
-    expect(isInstantGateReady(correct, level09, 'H')).toBe(true);
-    expect(step(correct, 'right', level09).gate?.tile).toBe('H');
-  });
-
-  it('L 前的碎桥允许立即折返，紫影踏塌后蓝影仍会重演', () => {
+  it('进 G 时能看到四步后的蓝影选择，倒数跟随行动、折返和回溯', () => {
     const won = follow(north);
-    const bridge = won.path[36];
-    expect(won.path[38]).toEqual(bridge);
-    expect(isCollapsed(rewindTo(won, 38), level09, bridge)).toBe(false);
-    const collapsed = rewindTo(won, 39);
-    expect(isCollapsed(collapsed, level09, bridge)).toBe(true);
-    expect(getGhost(collapsed, level09)).toEqual(bridge);
-    expect(getFarGhost(rewindTo(won, 42), level09)).toEqual(bridge);
-    const blocked = step(collapsed, 'right', level09);
-    expect(blocked.event).toBe('floor-blocked');
-    expect(blocked.state).toBe(collapsed);
+    const countdown = (turn: number) => Object.fromEntries(padCountdowns(rewindTo(won, turn), level09));
+    expect(countdown(9)).toEqual({ X: 4 });
+    expect(countdown(10)).toEqual({ X: 3, B: 3 });
+    expect(countdown(12)).toEqual({ X: 1, B: 1, L: 6 });
+    expect(countdown(15)).toEqual({ L: 3, N: 3 });
+    expect(countdown(45)).toEqual({ Y: 4 });
+    const twice = follow([...north.slice(0, 3), 'right', 'left']);
+    expect(padCountdowns(twice, level09).get('A')).toBe(4);
+    expect(padCountdowns(undo(twice), level09).get('A')).toBe(5);
   });
 
-  it('去程经过 F 不算解锁，错过 N 后回溯到折返点可以挽回', () => {
-    const withoutFar = follow([...north.slice(0, 34), 'down', 'down', 'down']);
-    expect(getPlayer(withoutFar)).toEqual(markers.F);
-    expect(getGhost(withoutFar, level09)).toEqual(markers.N);
-    expect(withoutFar.doorUnlockedAt).toBeNull();
-    const missedN = follow([...north.slice(0, 39), 'down', 'down', 'up', 'down']);
-    expect(getPlayer(missedN)).toEqual(markers.F);
-    expect(getFarGhost(missedN, level09)).toEqual(markers.L);
-    expect(missedN.doorUnlockedAt).toBeNull();
-    expect(findLatestLiveTurn(missedN, level09)).toBe(39);
-    const corrected = north.slice(39, 43).reduce(
-      (state, move) => step(state, move, level09).state, rewindTo(missedN, 39),
-    );
-    expect(corrected.doorUnlockedAt).toBe(43);
+  it('最后五格相同，只有蓝影的岔路不同，H 的判定随之改变', () => {
+    const correct = follow(north.slice(0, 12));
+    // From Y the same bridge is accessible from below. Both paths merge on turn 8.
+    const wrong = follow([...north.slice(0, 6), 'right', 'up', ...north.slice(8, 12)]);
+    expect(wrong.path.slice(-5)).toEqual(correct.path.slice(-5));
+    expect(getStateKey(wrong, level09)).not.toBe(getStateKey(correct, level09));
+    expect(getNextGhost(wrong, level09)).toEqual(markers.B);
+    expect(getNextFarGhost(wrong, level09)).toEqual(markers.Y);
+    expect(isInstantGateReady(correct, level09, 'H')).toBe(true);
+    expect(isInstantGateReady(wrong, level09, 'H')).toBe(false);
+    for (const dir of ['up', 'right'] as const) {
+      const result = step(wrong, dir, level09);
+      expect(result.event).toBe('echo-gate-blocked');
+      expect(result.state).toBe(wrong);
+    }
   });
 
-  it('封任何一座碎桥都无法来回，去除蓝影条件会缩短八步', () => {
-    for (const bridge of level09.fragile) {
-      const map = level09.map.map((row, y) => y === bridge.y ? row.replace('*', '#') : row);
+  it('蓝影走对了，出 G 时走错紫影的岔路仍会被挡，回溯到 G 可以改道', () => {
+    const wrong = follow([...north.slice(0, 9), ...viaI.slice(3, 6)]);
+    expect(getNextFarGhost(wrong, level09)).toEqual(markers.X);
+    expect(getNextGhost(wrong, level09)).toEqual(markers.C);
+    expect(step(wrong, 'up', level09).event).toBe('echo-gate-blocked');
+    expect(findLatestLiveTurn(wrong, level09)).toBe(9);
+    const fixed = viaH.slice(3).reduce((state, dir) => step(state, dir, level09).state, rewindTo(wrong, 9));
+    expect(fixed).toEqual(follow(north.slice(0, 15)));
+  });
+
+  it('两趟必须用完四块碎桥，紫影踩塌后蓝影仍能踏空重演', () => {
+    const won = follow(north);
+    for (const turn of [8, 11, 44, 47]) {
+      const bridge = won.path[turn];
+      expect(isCollapsed(rewindTo(won, turn + 2), level09, bridge)).toBe(false);
+      const collapsed = rewindTo(won, turn + 3);
+      expect(isCollapsed(collapsed, level09, bridge)).toBe(true);
+      expect(getGhost(collapsed, level09)).toEqual(bridge);
+      expect(getFarGhost(rewindTo(won, turn + 6), level09)).toEqual(bridge);
+      const map = level09.map.map((row, y) => y === bridge.y
+        ? row.slice(0, bridge.x) + '#' + row.slice(bridge.x + 1)
+        : row);
       expect(findShortestSolution({ ...level09, map })).toBeNull();
     }
+  });
+
+  it('路过北星不会提前点亮，从北星直走东星也不能连亮，反馈指出哪只影子错位', () => {
+    const early = follow(north.slice(0, 16));
+    expect(early.firstSeal).toBeUndefined();
+    const lit = step(follow(north.slice(0, 17)), 'down', level09);
+    expect(lit.event).toBe('seal-lit');
+    expect(feedbackForEvent(lit, lit.state, level09).message).toContain('蓝影踩 L、紫影踩 N');
+    expect(mechanismKey(level09)).toContain('蓝影踩 L，紫影踩 N 时，分别点亮 F 和 W');
+    const shortcut = follow([...north.slice(0, 18), 'down', 'right', 'right']);
+    const missed = step(shortcut, 'right', level09);
+    expect(missed.event).toBe('standing-on-b-without-ghost');
+    expect(missed.state.doorUnlockedAt).toBeNull();
+    expect(feedbackForEvent(missed, missed.state, level09).message).toContain('蓝影没踩 L，紫影已踩 N');
+  });
+
+  it('只去掉 X、Y 的蓝影检查就能从外圈抄近路，去掉全部蓝影条件只需一趟', () => {
     const rules = level09.mechanics;
+    const noFork = rules.instantGates.map(gate => gate.tile === 'G' ? gate : { ...gate, farSwitch: undefined });
+    expect(findShortestSolution({ ...level09, mechanics: { ...rules, instantGates: noFork } })?.turns).toBe(44);
     const mechanics = {
       ...rules,
       instantGates: rules.instantGates.map(gate => ({ ...gate, farSwitch: undefined })),
       persistentDoor: { ...rules.persistentDoor!, farSwitch: undefined },
     };
-    expect(findShortestSolution({ ...level09, mechanics })?.turns).toBe(54);
+    expect(findShortestSolution({ ...level09, mechanics })?.turns).toBe(32);
   });
 });

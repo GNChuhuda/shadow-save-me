@@ -52,6 +52,7 @@ describe('改版后的关卡成绩', () => {
     ['level04-v2', 'level04-v3', 'upper', 45],
     ['level06', 'level06-v2', 'inner', 38],
     ['level07', 'level07-v2', 'inner', 53],
+    ['level09', 'level09-v2', 'north', 62],
   ] as const)('%s 的旧通关记录保留，刷新成绩只改新版分数', (id, key, route, turns) => {
     const old = { completed: true, bestTurns: turns, routeBests: { [route]: turns } };
     const fifth = { completed: true, bestTurns: 48, routeBests: { second: 48 } };

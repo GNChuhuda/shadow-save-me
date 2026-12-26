@@ -494,6 +494,15 @@ kbd:last-child { margin-left: 15px; }
 .dual .mechanism-key { gap: 9px 18px; }
 .dual .pair { gap: 3px; white-space: nowrap; }
 .dual .duo { padding: 5px 8px; }
+.dual .stars .star-pad { margin-left: 4px; }
+.dual .mechanism-key .pad-mark[data-arrival]:not(.pressed)::after {
+  content: attr(data-arrival);
+  position: absolute; top: -8px; right: -5px;
+  display: grid; place-items: center; width: 14px; height: 14px;
+  color: #100b24; background: var(--near); border-radius: 50%;
+  font: 800 11px/1 "Segoe UI", sans-serif; box-shadow: 0 0 0 1px #081025;
+}
+.dual .mechanism-key .far[data-arrival]:not(.pressed)::after { background: var(--far); border-radius: 3px; }
 .dual .duo strong { display: none; }
 .echo-key { display: grid; gap: 3px; color: var(--near); font-size: 12px; }
 .echo-key b { display: flex; align-items: center; gap: 5px; }

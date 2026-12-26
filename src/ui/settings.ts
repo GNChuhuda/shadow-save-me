@@ -61,6 +61,7 @@ const SCORE_KEYS = new Map([
   ['level05', 'level05-v2'],
   ['level06', 'level06-v2'],
   ['level07', 'level07-v2'],
+  ['level09', 'level09-v2'],
 ]);
 
 function readScores(): Record<string, LevelProgress> {
