@@ -23,7 +23,10 @@ interface Tone {
   readonly type?: OscillatorType;
 }
 
-// Every sound is a handful of soft sine or triangle tones; nothing is sampled.
+// One mono file holds three equal-length spoon taps, each with a faded tail.
+const STEP_COUNT = 3;
+
+// Keep the original step as an immediate fallback while loading or if decoding fails.
 const TONES: Readonly<Record<SoundName, readonly Tone[]>> = {
   step: [{ frequency: 620, to: 520, duration: 0.07, gain: 0.06, type: 'triangle' }],
   blocked: [{ frequency: 160, to: 120, duration: 0.14, gain: 0.1, type: 'sawtooth' }],
@@ -77,10 +80,12 @@ interface Ambience {
   readonly sources: OscillatorNode[];
 }
 
-/** Synthesised sound effects and ambience. Nothing plays until `unlock` is called from a user gesture. */
+/** Sampled steps and synthesised cues share the same master volume. */
 export class Sound {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
+  private steps: AudioBuffer | null = null;
+  private nextStep = 0;
   private ambience: Ambience | null = null;
   private wantedAmbience: ThemeId | null = null;
   private muted = loadMuted();
@@ -100,9 +105,19 @@ export class Sound {
       this.master = this.context.createGain();
       this.master.gain.value = this.muted ? 0 : 1;
       this.master.connect(this.context.destination);
+      void this.loadSteps(this.context);
       if (this.wantedAmbience) this.startAmbience(this.wantedAmbience);
     }
     if (this.context.state === 'suspended') void this.context.resume();
+  }
+
+  private async loadSteps(context: AudioContext): Promise<void> {
+    try {
+      const response = await fetch(new URL('./spoon-steps.wav', import.meta.url));
+      if (response.ok) this.steps = await context.decodeAudioData(await response.arrayBuffer());
+    } catch {
+      // Stay on the synthesised step. Never replay a late footfall.
+    }
   }
 
   setMuted(muted: boolean): void {
@@ -116,7 +131,17 @@ export class Sound {
   play(name: SoundName): void {
     const context = this.context;
     const master = this.master;
-    if (!context || !master || context.state !== 'running') return;
+    if (this.muted || !context || !master || context.state !== 'running') return;
+
+    if (name === 'step' && this.steps) {
+      const source = context.createBufferSource();
+      source.buffer = this.steps;
+      source.connect(master);
+      const duration = this.steps.duration / STEP_COUNT;
+      source.start(0, this.nextStep * duration, duration);
+      this.nextStep = (this.nextStep + 1) % STEP_COUNT;
+      return;
+    }
 
     for (const tone of TONES[name]) {
       const start = context.currentTime + (tone.delay ?? 0);

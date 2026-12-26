@@ -189,6 +189,7 @@ function mountLevel(level: LevelDefinition): Session {
   const move = (direction: Direction): void => {
     const wasWon = state.won;
     const result = step(state, direction, level);
+    if (result.event !== 'already-won') sound.play(result.moved ? 'step' : 'blocked');
     if (level.mechanics.rotatingBridges && bridgeAxis(state, level) !== bridgeAxis(result.state, level)) {
       sound.play('bridge');
     }
@@ -225,17 +226,6 @@ function mountLevel(level: LevelDefinition): Session {
       case 'far-ghost-appeared':
         sound.play('echo');
         break;
-      case 'wall-blocked':
-      case 'pulse-blocked':
-      case 'bridge-blocked':
-      case 'exit-door-blocked':
-      case 'echo-gate-blocked':
-        sound.play('blocked');
-        break;
-      case 'already-won':
-        break;
-      default:
-        sound.play('step');
     }
 
     if (result.collapsed) sound.play('collapse');
