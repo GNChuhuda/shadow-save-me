@@ -26,12 +26,10 @@ export class BoardLabels {
 
   constructor(level: LevelDefinition, container: HTMLElement) {
     this.root.className = 'board-labels';
-    if (level.mechanics.pulse && (level.mechanics.rotate || level.mechanics.mirror)) {
-      this.root.classList.add('dense');
-    }
     this.root.setAttribute('aria-hidden', 'true');
     const { gates, pads, door } = getMechanisms(level);
     if (level.mechanics.pulse) {
+      this.root.classList.add('dense');
       level.map.forEach((row, y) => [...row].forEach((cell, x) => {
         if (!isPulseTile(cell)) return;
         const node = document.createElement('b');

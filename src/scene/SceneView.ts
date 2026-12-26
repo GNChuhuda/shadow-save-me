@@ -212,8 +212,7 @@ export class SceneView {
     // Intro: start high and far away, then settle in front of the board.
     // Offset the focus to allow for the nearer, larger edge of the board.
     this.look.snap(center.x, center.y - level.height * 0.055, center.z);
-    const dense = level.mechanics.pulse && (level.mechanics.rotate || level.mechanics.mirror);
-    this.zoom.snap(this.moveTime ? (dense ? 1.06 : 1.24) : 1);
+    this.zoom.snap(this.moveTime ? (level.mechanics.pulse ? 1.06 : 1.24) : 1);
     this.tilt.snap(this.moveTime ? 0.18 : 0);
     this.zoom.set(1);
     this.tilt.set(0);
@@ -374,11 +373,10 @@ export class SceneView {
   };
 
   /** Distance at which the whole board fits the viewport, whatever its shape. */
-  private fitDistance(aspect: number): number {
+  private fitDistance(aspect: number, aligned: boolean): number {
     if (!this.level) return 16;
     const halfWidth = this.level.width / 2 + 0.5;
     const halfHeight = this.level.height / 2 + 0.5;
-    const aligned = this.level.mechanics.mirror || this.level.mechanics.rotate;
     const cosAzimuth = aligned ? 1 : Math.cos(BASE_AZIMUTH);
     const sinAzimuth = aligned ? 0 : Math.sin(BASE_AZIMUTH);
     const halfTan = Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2));
@@ -395,8 +393,10 @@ export class SceneView {
     const height = this.container?.clientHeight || 1;
     this.camera.aspect = width / height;
 
-    const distance = this.fitDistance(width / height) * this.zoom.value;
-    const aligned = this.level.mechanics.mirror || this.level.mechanics.rotate;
+    // Keep shutter numbers and paired paths aligned with the movement keys.
+    const { mirror, rotate, pulse } = this.level.mechanics;
+    const aligned = Boolean(mirror || rotate || pulse);
+    const distance = this.fitDistance(width / height, aligned) * this.zoom.value;
     const azimuth = aligned ? 0 : BASE_AZIMUTH + this.parallaxX;
     const elevation = aligned ? 1.16 + this.tilt.value : BASE_ELEVATION + this.tilt.value + this.parallaxY;
     this.look.applyTo(this.scratch);

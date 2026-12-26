@@ -53,29 +53,42 @@ export interface LevelProgress {
   readonly routeBests?: Readonly<Record<string, number>>;
 }
 
-const EMPTY_PROGRESS: Readonly<Record<string, LevelProgress>> = {};
+// The remade fifth level keeps its public id. Keep scores separate so that
+// even an older tab saving a win cannot replace the new layout's scores.
+const LEVEL05_SCORES = 'level05-v2';
 
-export function loadProgress(): Readonly<Record<string, LevelProgress>> {
+function readScores(): Record<string, LevelProgress> {
   try {
     const parsed: unknown = JSON.parse(read('progress') ?? '{}');
-    return parsed && typeof parsed === 'object'
-      ? (parsed as Readonly<Record<string, LevelProgress>>)
-      : EMPTY_PROGRESS;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, LevelProgress>)
+      : {};
   } catch {
-    return EMPTY_PROGRESS;
+    return {};
   }
 }
 
+export function loadProgress(): Readonly<Record<string, LevelProgress>> {
+  const { [LEVEL05_SCORES]: current, ...progress } = readScores();
+  if (current) {
+    progress.level05 = current;
+  } else if (progress.level05) {
+    progress.level05 = { completed: progress.level05.completed, bestTurns: null };
+  }
+  return progress;
+}
+
 export function recordWin(levelId: string, turns: number, routeId?: string): LevelProgress {
-  const progress = { ...loadProgress() };
-  const previous = progress[levelId]?.bestTurns ?? null;
-  const routeBests = { ...progress[levelId]?.routeBests };
+  const progress = readScores();
+  const key = levelId === 'level05' ? LEVEL05_SCORES : levelId;
+  const previous = progress[key]?.bestTurns ?? null;
+  const routeBests = { ...progress[key]?.routeBests };
   if (routeId) routeBests[routeId] = Math.min(routeBests[routeId] ?? turns, turns);
-  progress[levelId] = {
+  progress[key] = {
     completed: true,
     bestTurns: previous === null ? turns : Math.min(previous, turns),
     routeBests,
   };
   write('progress', JSON.stringify(progress));
-  return progress[levelId];
+  return progress[key];
 }

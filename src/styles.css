@@ -205,11 +205,13 @@ kbd:last-child { margin-left: 15px; }
 .tile .star-pad::before { left: 0; top: 0; transform: translate(-20%, -18%) scale(.74); }
 .tile:has(.star-pad.lit) { border-color: #ffd454; background: #a47728; }
 @media (max-width: 590px) {
-  .mechanism-key:has(.turn-key) .pair-list { gap: 8px; }
-  .mechanism-key:has(.turn-key) .pair-list .mark { --size: 18px; }
-  .mechanism-key:has(.turn-key) .pair-list .pad-mark { gap: 1px; }
-  .mechanism-key:has(.turn-key) .pair-list .pair { gap: 2px; }
-  .mechanism-key:has(.turn-key) .pair-list .link { font-size: 13px; }
+  .pair-list:has(> :nth-child(4)) {
+    gap: 8px;
+    .mark { --size: 18px; }
+    .pad-mark { gap: 1px; }
+    .pair { gap: 2px; }
+    .link { font-size: 13px; }
+  }
   .turn-key { gap: 3px; font-size: 11px; }
   .star-pad::before { font-size: 10px; width: 12px; height: 12px; line-height: 11px; top: -5px; left: -5px; }
 }
