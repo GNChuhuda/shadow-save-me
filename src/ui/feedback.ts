@@ -8,6 +8,7 @@ import {
   isInstantGateReady,
   isSealLit,
   nextBeat,
+  mirrorAxis,
 } from '../core/rules';
 import type { GameState, StepResult } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
@@ -45,6 +46,10 @@ export function feedbackForEvent(
       };
     case 'wall-blocked':
       return { message: '前面是墙，这步不计数。', success: false };
+    case 'mirror-flipped': {
+      const name = mirrorAxis(state) === 'ud' ? '上下' : '左右';
+      return { message: `已切到${name}镜像。${level.delay} 步后影子重演这一步。`, success: true };
+    }
     case 'pulse-blocked':
       return { message: `下一步是第 ${nextBeat(state)} 拍，${result.pulse} 号闸关闭。撞闸不计步。`, success: false };
     case 'echo-gate-blocked':
@@ -96,13 +101,17 @@ export function feedbackForEvent(
     case 'ghost-appeared':
     case 'standing-on-a': {
       // The echo often appears on the same turn the player first reaches a switch.
-      const tile = result.switchTile ?? getTile(level, echoPosition(getPlayer(state), level));
+      const tile = result.switchTile ?? getTile(level, echoPosition(getPlayer(state), level, mirrorAxis(state)));
       const target = level.mechanics.instantGates.find((gate) => gate.ghostSwitch === tile);
       if (!target && level.mechanics.rotate) return { message: '看右院，三步前的路线顺时针转了 90°。', success: false };
       if (!target) return {
         message: level.mechanics.mirror ? '右边是三步前的你，左右相反。' : '影子出现了！光圈标出它的下一步。',
         success: false,
       };
+      // Let players infer the matching squares after the opening demonstration.
+      if (level.mechanics.mirror && !options.assist) {
+        return { message: `已走 ${getTurn(state)} 步。`, success: false };
+      }
       if (options.assist && isInstantGateReady(state, level, target.tile)) {
         return { message: `下一步影子踩 ${tile}，可进 ${target.tile}。`, success: true };
       }

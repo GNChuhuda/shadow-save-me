@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getNextGhost, isCollapsed, pointsEqual } from '../core/rules';
+import { fragileCountdown } from '../core/fragile';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { buildArchitecture } from './architecture';
@@ -14,7 +14,10 @@ interface FragileSlab {
   readonly tile: Point;
   readonly group: THREE.Group;
   readonly material: THREE.MeshStandardMaterial;
+  readonly crack: THREE.Mesh;
+  readonly counter: THREE.Mesh;
   readonly hole: THREE.Group;
+  remaining: number | null;
   phase: 'intact' | 'falling' | 'gone';
   age: number;
 }
@@ -32,7 +35,7 @@ export function buildBoard(level: LevelDefinition, theme: LevelTheme): Board {
   const random = seededRandom(level.id);
   const slabs: FragileSlab[] = [];
 
-  for (const tile of level.fragile) group.add(buildFragileSlab(tile, theme, random, slabs));
+  for (const tile of level.fragile) group.add(buildFragileSlab(tile, theme, random, slabs, level.delay));
 
   for (const [fromTile, toTile] of theme.inlays) {
     const from = level.positions.markers[fromTile];
@@ -55,7 +58,16 @@ export function buildBoard(level: LevelDefinition, theme: LevelTheme): Board {
     group,
     sync(state, level, animate) {
       for (const slab of slabs) {
-        if (isCollapsed(state, level, slab.tile)) {
+        const remaining = fragileCountdown(state, level, slab.tile);
+        slab.remaining = remaining;
+        slab.counter.visible = remaining !== null && remaining > 0;
+        if (remaining !== null) {
+          slab.counter.children.forEach((dot, i) => { dot.visible = i < remaining; });
+        }
+        // Grow the fracture along its local axes, staying inside the slab even at full size.
+        const damage = remaining === null ? 0 : Math.min(1, (level.delay + 1 - remaining) / level.delay);
+        slab.crack.scale.set(0.78 + 0.48 * damage, 0.76 + 0.24 * damage, 1);
+        if (remaining === 0) {
           if (slab.phase !== 'intact') continue;
           // The echo has arrived: the slab drops out of sight and leaves a hole.
           slab.age = 0;
@@ -79,8 +91,7 @@ export function buildBoard(level: LevelDefinition, theme: LevelTheme): Board {
         }
       }
     },
-    update(state, level, time, dt) {
-      const nextEcho = getNextGhost(state, level);
+    update(_state, _level, time, dt) {
       for (const slab of slabs) {
         if (slab.phase === 'falling') {
           slab.age += dt;
@@ -94,13 +105,37 @@ export function buildBoard(level: LevelDefinition, theme: LevelTheme): Board {
           }
         } else if (slab.phase === 'intact') {
           // A slab the echo is about to step on glows, so the player can see it is about to go.
-          const warned = nextEcho !== null && pointsEqual(nextEcho, slab.tile);
           slab.material.emissive.copy(WARNING_COLOR);
-          slab.material.emissiveIntensity = warned ? 0.3 + 0.2 * Math.sin(time * 9) : 0;
+          slab.material.emissiveIntensity = slab.remaining === 1 ? 0.3 + 0.2 * Math.sin(time * 9) : 0;
         }
       }
     },
   };
+}
+
+/** A dark inset along the front lip keeps each light distinct under the player's halo. */
+function buildCountdown(delay: number): THREE.Mesh {
+  const overlay = { transparent: true, depthTest: false, depthWrite: false };
+  const backing = new THREE.Shape();
+  backing.absarc(-0.28, 0, 0.13, Math.PI / 2, Math.PI * 1.5, false);
+  backing.absarc(0.28, 0, 0.13, -Math.PI / 2, Math.PI / 2, false);
+  backing.closePath();
+  const counter = new THREE.Mesh(new THREE.ShapeGeometry(backing),
+    new THREE.MeshBasicMaterial({ ...overlay, color: 0x2a120d }));
+  counter.name = 'fragile-countdown';
+  counter.visible = false;
+  counter.rotation.x = -Math.PI / 2;
+  counter.position.set(0, FLOOR_TOP + 0.03, 0.32);
+  counter.renderOrder = 11;
+  const lens = new THREE.CircleGeometry(0.085, 16);
+  const light = new THREE.MeshBasicMaterial({ ...overlay, color: 0xffec8b });
+  for (let i = 0; i < delay; i++) {
+    const dot = new THREE.Mesh(lens, light);
+    dot.position.x = ((i + 0.5) / delay - 0.5) * 0.76;
+    dot.renderOrder = 12;
+    counter.add(dot);
+  }
+  return counter;
 }
 
 /** A loose-looking flagstone with cracks on top, and the dark hole that shows once it falls. */
@@ -109,9 +144,13 @@ function buildFragileSlab(
   theme: LevelTheme,
   random: () => number,
   slabs: FragileSlab[],
+  delay: number,
 ): THREE.Group {
   const root = new THREE.Group();
   root.position.set(tile.x, 0, tile.y);
+  // The rim and pit stay in place when the stone drops.
+  const stone = new THREE.Group();
+  root.add(stone);
 
   const material = new THREE.MeshStandardMaterial({
     color: new THREE.Color(theme.fragile.color).lerp(new THREE.Color(0xf7b360), 0.55),
@@ -123,7 +162,7 @@ function buildFragileSlab(
   flagstone.position.y = FLOOR_TOP / 2;
   flagstone.castShadow = true;
   flagstone.receiveShadow = true;
-  root.add(flagstone);
+  stone.add(flagstone);
 
   // A single connected fracture stays legible even on the smallest boards.
   const fissure = new THREE.Shape();
@@ -139,9 +178,11 @@ function buildFragileSlab(
   fissure.closePath();
   const crack = new THREE.Mesh(new THREE.ShapeGeometry(fissure),
     new THREE.MeshBasicMaterial({ color: theme.fragile.crack, side: THREE.DoubleSide }));
+  crack.name = 'fragile-crack';
   crack.rotation.set(-Math.PI / 2, 0, Math.floor(random() * 4) * Math.PI / 2);
   crack.position.y = FLOOR_TOP + 0.004;
-  root.add(crack);
+  const counter = buildCountdown(delay);
+  stone.add(crack, counter);
 
   const hole = new THREE.Group();
   const pit = new THREE.Mesh(
@@ -157,6 +198,6 @@ function buildFragileSlab(
   hole.visible = false;
   root.add(hole);
 
-  slabs.push({ tile, group: root, material, hole, phase: 'intact', age: 0 });
+  slabs.push({ tile, group: stone, material, crack, counter, hole, remaining: null, phase: 'intact', age: 0 });
   return root;
 }

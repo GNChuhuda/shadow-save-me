@@ -1,5 +1,5 @@
 import { Vector3, type Camera } from 'three';
-import { getGhost, getPlayer, isPulseTile, nextBeat, pointsEqual } from '../core/rules';
+import { getGhost, getPlayer, isPulseTile, mirrorAxis, nextBeat, pointsEqual } from '../core/rules';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { getMechanisms, mechanismMark } from '../ui/mechanisms';
@@ -20,7 +20,7 @@ interface Label {
 export class BoardLabels {
   private readonly root = document.createElement('div');
   private readonly labels: Label[] = [];
-  private readonly shutters: { node: HTMLElement; point: Point; beat: number; x: number; y: number }[] = [];
+  private readonly floorMarks: { node: HTMLElement; point: Point; beat: number; x: number; y: number }[] = [];
   private readonly point = new Vector3();
   private actors: Point[] = [];
 
@@ -28,15 +28,15 @@ export class BoardLabels {
     this.root.className = 'board-labels';
     this.root.setAttribute('aria-hidden', 'true');
     const { gates, pads, door } = getMechanisms(level);
-    if (level.mechanics.pulse) {
+    if (level.mechanics.pulse || level.mechanics.switchableMirror) {
       this.root.classList.add('dense');
       level.map.forEach((row, y) => [...row].forEach((cell, x) => {
-        if (!isPulseTile(cell)) return;
+        if (!isPulseTile(cell) && cell !== 'M') return;
         const node = document.createElement('b');
-        node.className = 'pulse-mark';
-        node.textContent = cell;
+        node.className = cell === 'M' ? 'pulse-mark mirror-switch' : 'pulse-mark';
+        node.textContent = cell === 'M' ? '◈' : cell;
         this.root.append(node);
-        this.shutters.push({ node, point: { x, y }, beat: Number(cell), x: 0, y: 0 });
+        this.floorMarks.push({ node, point: { x, y }, beat: cell === 'M' ? 0 : Number(cell), x: 0, y: 0 });
       }));
     }
     // Place gates first so adjacent pads can move away from their frames.
@@ -63,8 +63,9 @@ export class BoardLabels {
   sync(state: GameState, level: LevelDefinition): void {
     const ghost = getGhost(state, level);
     this.actors = ghost ? [getPlayer(state), ghost] : [getPlayer(state)];
-    for (const { node, point, beat } of this.shutters) {
-      node.classList.toggle('open', beat === nextBeat(state));
+    for (const { node, point, beat } of this.floorMarks) {
+      if (beat === 0) node.dataset.axis = mirrorAxis(state);
+      else node.classList.toggle('open', beat === nextBeat(state));
       node.classList.toggle('occupied', pointsEqual(point, getPlayer(state)));
     }
   }
@@ -79,7 +80,7 @@ export class BoardLabels {
     const halfHeight = tiny ? 8 : small ? 10 : 12;
     const focalLength = height * camera.projectionMatrix.elements[5] / 2;
     const radius = tiny ? 6 : small ? 7.5 : 11;
-    for (const shutter of this.shutters) {
+    for (const shutter of this.floorMarks) {
       const { point, node } = shutter;
       const p = this.point.set(point.x, FLOOR_TOP + 0.24, point.y).project(camera);
       const x = Math.round((p.x + 1) * width / 2);
@@ -146,7 +147,7 @@ export class BoardLabels {
         const blocked = (left: number, top: number): boolean => {
           if (left < label.width / 2 + 4 || left > width - label.width / 2 - 4 ||
               top < halfHeight + 3 || top > height - halfHeight - 3) return true;
-          for (const gate of this.shutters) {
+          for (const gate of this.floorMarks) {
             if (Math.abs(left - gate.x) < label.width / 2 + radius + 2 &&
                 Math.abs(top - gate.y) < halfHeight + radius + 2) return true;
           }

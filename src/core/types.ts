@@ -5,9 +5,14 @@ export interface Point {
   readonly y: number;
 }
 
+/** Which coordinates are reversed in the destination courtyard. */
+export type MirrorAxis = 'lr' | 'ud';
+
 export interface GameState {
   readonly levelId: string;
   readonly path: readonly Point[];
+  /** Only switchable mirrors record an axis alongside each footprint. */
+  readonly mirrorTrail?: readonly MirrorAxis[];
   readonly firstSeal?: { readonly tile: string; readonly turn: number };
   readonly doorUnlockedAt: number | null;
   readonly won: boolean;
@@ -22,6 +27,7 @@ export type MoveEvent =
   | 'exit-door-blocked'
   | 'moved'
   | 'echo-gate-passed'
+  | 'mirror-flipped'
   | 'seal-lit'
   | 'door-unlocked'
   | 'ghost-appeared'

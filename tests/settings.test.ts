@@ -18,7 +18,7 @@ function saveFile(scores: object) {
   return () => JSON.parse(data.get('shadow-save-me:progress')!);
 }
 
-describe('第五关改版后的成绩', () => {
+describe('改版后的关卡成绩', () => {
   it('保留旧通关标记，旧步数不再显示或参与新版路线排名', () => {
     const old = { completed: true, bestTurns: 39, routeBests: { first: 45, second: 39 } };
     const readSaved = saveFile({ level05: old });
@@ -41,9 +41,30 @@ describe('第五关改版后的成绩', () => {
     const scores = { level01: { completed: true, bestTurns: 11 } };
     const readSaved = saveFile(scores);
     expect(loadProgress()).toEqual(scores);
-    const level06 = recordWin('level06', 38, 'inner');
-    expect(readSaved()).toEqual({ ...scores, level06 });
+    const level08 = recordWin('level08', 66, 'north');
+    expect(readSaved()).toEqual({ ...scores, level08 });
     recordWin(level05.id, 50, 'first');
-    expect(loadProgress()).toMatchObject({ ...scores, level06, level05: { bestTurns: 50 } });
+    expect(loadProgress()).toMatchObject({ ...scores, level08, level05: { bestTurns: 50 } });
+  });
+
+  it.each([
+    ['level03-v2', 'level03-v3', 'lower', 29],
+    ['level04-v2', 'level04-v3', 'upper', 45],
+    ['level06', 'level06-v2', 'inner', 38],
+    ['level07', 'level07-v2', 'inner', 53],
+  ] as const)('%s 的旧通关记录保留，刷新成绩只改新版分数', (id, key, route, turns) => {
+    const old = { completed: true, bestTurns: turns, routeBests: { [route]: turns } };
+    const fifth = { completed: true, bestTurns: 48, routeBests: { second: 48 } };
+    const saved = { [id]: old, 'level05-v2': fifth };
+    const readSaved = saveFile(saved);
+    expect(loadProgress()).toEqual({ [id]: { completed: true, bestTurns: null }, level05: fifth });
+    expect(readSaved()).toEqual(saved);
+
+    const current = recordWin(id, 70, route);
+    expect(current).toEqual({ completed: true, bestTurns: 70, routeBests: { [route]: 70 } });
+    expect(readSaved()).toEqual({ ...saved, [key]: current });
+    expect(loadProgress()).toEqual({ [id]: current, level05: fifth });
+    expect(loadAssistOverride()).toBe(false);
+    expect(loadMuted()).toBe(true);
   });
 });

@@ -14,8 +14,8 @@ describe('路线挑战', () => {
     const arrows = { '↑': 'up', '↓': 'down', '←': 'left', '→': 'right' } as const;
     for (const [level, primary, alternate, alternateRoute] of [
       [level02, 'inner', 'outer', '↑↑↑→→↓↓→→→↓↓↓→→→→→↑↑↑↑↑'],
-      [level03, 'lower', 'upper', '↑←←←↓↓↓→→→→→↑↑→→↑→→→↓↓↓↓←↓↓↓←←←'],
-      [level04, 'lower', 'upper', '←←←←←↓↓↓↓↓→→↑→→↑↑←←←←↑↑←←←←↓↓↓↓↓→→→→↓↓→→→↓→→↑'],
+      [level03, 'lower', 'upper', '↓↓←←←←←↓↓←↓↓→→→→→→↑↑→→↑→→→↓↓↓↓←↓↓↓←←←'],
+      [level04, 'upper', 'lower', '→↓↓←←←←←←↓↓↓↓→→↑→→↑↑↑→→↑↑←←←←←←←←↓↓↓↓↓↓→→↓↓→→→↓→→↑'],
     ] as const) {
       const other = Array.from(alternateRoute, (symbol) => arrows[symbol as keyof typeof arrows]);
       for (const [moves, id] of [[level.verifiedRoute, primary], [other, alternate]] as const) {

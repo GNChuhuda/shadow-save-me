@@ -24,6 +24,7 @@ interface Sparks {
 
 const RING_LIFE = 0.6;
 const BEAM_LIFE = 0.9;
+const MIRROR_LIFE = 1.8;
 const SPARK_LIFE = 1.4;
 const SPARK_COUNT = 48;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -37,6 +38,7 @@ export class Effects {
   private bounds = { x0: 0, x1: 1, z0: 0, z1: 1 };
   private readonly rings: Burst[] = [];
   private readonly beams: Beam[] = [];
+  private mirrorLink?: { group: THREE.Group; rim: THREE.MeshBasicMaterial; core: THREE.MeshBasicMaterial; age: number };
   private readonly sparks: Sparks[] = [];
   private readonly lowQuality: boolean;
 
@@ -85,6 +87,39 @@ export class Effects {
     burst.mesh.position.set(at.x, FLOOR_TOP + 0.014, at.y);
     burst.age = 0;
     burst.mesh.visible = true;
+  }
+
+  /** Show a single recorded step and its reflection, above the wall separating the courts. */
+  showReflection(from: Point, to: Point, color: number): void {
+    if (!this.mirrorLink) {
+      const group = new THREE.Group();
+      const layer = { transparent: true, depthTest: false, depthWrite: false };
+      const rim = new THREE.MeshBasicMaterial({ ...layer, color: 0x102343 });
+      const core = new THREE.MeshBasicMaterial(layer);
+      const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.22), rim);
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.115), core);
+      backdrop.rotation.x = stripe.rotation.x = -Math.PI / 2;
+      backdrop.renderOrder = 5;
+      stripe.renderOrder = 6;
+      group.add(backdrop, stripe);
+      this.group.add(group);
+      this.mirrorLink = { group, rim, core, age: 0 };
+    }
+    const link = this.mirrorLink;
+    const dx = to.x - from.x;
+    const dz = to.y - from.y;
+    link.group.position.set((from.x + to.x) / 2, FLOOR_TOP + 0.02, (from.y + to.y) / 2);
+    link.group.rotation.y = Math.atan2(-dz, dx);
+    link.group.scale.x = Math.hypot(dx, dz) - 0.6;
+    link.core.color.setHex(color);
+    link.group.visible = true;
+    link.age = 0;
+    this.ring(from, color);
+    this.ring(to, color);
+  }
+
+  clearReflection(): void {
+    if (this.mirrorLink) this.mirrorLink.group.visible = false;
   }
 
   /** A line of light joining two tiles for a moment, e.g. a gate and the switch that opened it. */
@@ -170,6 +205,14 @@ export class Effects {
   }
 
   update(dt: number, time: number): void {
+    const link = this.mirrorLink;
+    if (link?.group.visible) {
+      link.age += dt;
+      const strength = 1 - THREE.MathUtils.smoothstep(link.age, 0.9, MIRROR_LIFE);
+      link.core.opacity = 0.95 * strength;
+      link.rim.opacity = 0.7 * strength;
+      link.group.visible = strength > 0;
+    }
     const style = this.particleStyle;
     if (this.ambient && style) {
       const positions = this.ambient.geometry.getAttribute('position') as THREE.BufferAttribute;

@@ -10,6 +10,7 @@ import {
   isCollapsed,
   isFragileTile,
   isPulseTile,
+  mirrorAxis,
   pointsEqual,
   shouldUnlockExitDoor,
   syncedPlayerPad,
@@ -26,6 +27,7 @@ const directionVectors: Record<Direction, Point> = {
 export function createInitialState(level: LevelDefinition): GameState {
   return {
     levelId: level.id,
+    ...(level.mechanics.switchableMirror ? { mirrorTrail: ['lr'] as const } : {}),
     path: [{ ...level.positions.start }],
     doorUnlockedAt: null,
     won: false,
@@ -80,6 +82,11 @@ export function step(
     ...state,
     path: [...state.path, destination],
   };
+  if (state.mirrorTrail) {
+    const axis = mirrorAxis(state);
+    const next = tile === 'M' ? (axis === 'lr' ? 'ud' : 'lr') : axis;
+    nextState = { ...nextState, mirrorTrail: [...state.mirrorTrail, next] };
+  }
   // The echo has just moved onto the tile the player left `delay` turns ago.
   const echoTile = getGhost(nextState, level);
   const collapsed =
@@ -125,10 +132,11 @@ export function step(
       gate: { tile: instantGate.tile, ghostSwitch: instantGate.ghostSwitch },
     });
   }
+  if (tile === 'M' && state.mirrorTrail) return finish('mirror-flipped');
   if (getTurn(nextState) === level.delay) {
     return finish('ghost-appeared');
   }
-  const echoTarget = echoPosition(destination, level);
+  const echoTarget = echoPosition(destination, level, mirrorAxis(nextState));
   const switchTile = level.mechanics.instantGates.find((gate) =>
     pointsEqual(echoTarget, level.positions.markers[gate.ghostSwitch]),
   )?.ghostSwitch;
@@ -153,6 +161,7 @@ export function rewindTo(state: GameState, turn: number): GameState {
   return {
     ...state,
     path,
+    ...(state.mirrorTrail ? { mirrorTrail: state.mirrorTrail.slice(0, turn + 1) } : {}),
     ...(state.firstSeal && turn < state.firstSeal.turn ? { firstSeal: undefined } : {}),
     doorUnlockedAt:
       state.doorUnlockedAt !== null && turn < state.doorUnlockedAt

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getGhost, getPlayer, isPulseTile, nextBeat, pointsEqual } from '../core/rules';
+import { getGhost, getPlayer, isPulseTile, mirrorAxis, nextBeat, pointsEqual } from '../core/rules';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { FLOOR_TOP, glowMaterial } from './helpers';
@@ -72,6 +72,9 @@ export class SpecialTiles {
   readonly group = new THREE.Group();
   private readonly shutters: Shutter[] = [];
   private readonly seam = glowMaterial(0x7ddfff, 0.5);
+  private alternateAxis?: THREE.Group;
+  private switchRims?: THREE.MeshBasicMaterial;
+  private glass?: THREE.MeshBasicMaterial;
   private inlay?: THREE.MeshBasicMaterial;
 
   constructor(private readonly level: LevelDefinition) {
@@ -127,6 +130,7 @@ export class SpecialTiles {
     line.position.set(center, 0.68, (level.height - 1) / 2);
     this.group.add(line);
     const glass = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.77, level.height), glowMaterial(0x61cfff, 0.19));
+    this.glass = glass.material;
     glass.position.copy(line.position);
     this.group.add(glass);
     const tick = new THREE.BoxGeometry(0.47, 0.03, 0.045);
@@ -137,6 +141,30 @@ export class SpecialTiles {
       mark.position.set(center, 0.74, y);
       this.group.add(mark);
     }
+    if (!level.mechanics.switchableMirror) return;
+
+    // The warm guide rests on the walls, leaving all walkable tiles unobstructed.
+    const mid = (level.height - 1) / 2;
+    this.alternateAxis = new THREE.Group();
+    const segment = new THREE.BoxGeometry(0.94, 0.04, 0.07);
+    const gold = glowMaterial(0xffbf68, 0.85);
+    for (let x = 0; x < level.width; x++) {
+      if (level.map[mid]?.[x] !== '#') continue;
+      const mark = new THREE.Mesh(segment, gold);
+      mark.position.set(x, 0.68, mid);
+      this.alternateAxis.add(mark);
+    }
+    this.group.add(this.alternateAxis);
+
+    this.switchRims = new THREE.MeshBasicMaterial({ color: 0x78ddff });
+    const rim = new THREE.RingGeometry(0.4, 0.52, 4);
+    level.map.forEach((row, z) => [...row].forEach((cell, x) => {
+      if (cell !== 'M') return;
+      const frame = new THREE.Mesh(rim, this.switchRims);
+      frame.rotation.x = -Math.PI / 2;
+      frame.position.set(x, FLOOR_TOP + 0.035, z);
+      this.group.add(frame);
+    }));
   }
 
   private buildShutter(point: Point, beat: number): void {
@@ -161,6 +189,12 @@ export class SpecialTiles {
   }
 
   sync(state: GameState, animate: boolean): void {
+    if (this.alternateAxis && this.switchRims && this.glass) {
+      const vertical = mirrorAxis(state) === 'ud';
+      this.alternateAxis.visible = vertical;
+      this.glass.opacity = vertical ? 0.04 : 0.19;
+      this.switchRims.color.setHex(vertical ? 0xffbf68 : 0x78ddff);
+    }
     const ghost = getGhost(state, this.level);
     for (const gate of this.shutters) {
       const open = gate.beat === nextBeat(state);
@@ -172,7 +206,7 @@ export class SpecialTiles {
 
   update(dt: number, time: number): void {
     if (this.inlay) this.inlay.opacity = 0.94 + 0.06 * Math.sin(time * 1.7);
-    this.seam.opacity = 0.68 + Math.sin(time * 1.9) * 0.13;
+    this.seam.opacity = this.alternateAxis?.visible ? 0.1 : 0.68 + Math.sin(time * 1.9) * 0.13;
     for (const { panel, raised } of this.shutters) {
       panel.scale.y = THREE.MathUtils.damp(panel.scale.y, raised ? 1 : 0.015, 18, dt);
     }

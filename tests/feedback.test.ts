@@ -6,6 +6,8 @@ import { level01 } from '../src/levels/level01';
 import { level02 } from '../src/levels/level02';
 import { level03 } from '../src/levels/level03';
 import { level04 } from '../src/levels/level04';
+import { level06 } from '../src/levels/level06';
+import { level07 } from '../src/levels/level07';
 import type { LevelDefinition } from '../src/levels/schema';
 import { feedbackForEvent } from '../src/ui/feedback';
 
@@ -20,6 +22,22 @@ describe('反馈文字与辅助显示', () => {
   // 离开 A 两步后，影子下一步会回到 A：此刻回声门是对齐的。
   const aligned = follow(['down', 'down', 'right', 'left', 'up'], level01);
   const gateAlignedMove = step(follow(['down', 'down', 'right', 'left'], level01), 'up', level01);
+
+  it.each([[level06, 7], [level07, 11]] as const)('镜像关 $0.id 仅在辅助开启时预告对称位置的开关', (level, turn) => {
+    const before = follow(level.verifiedRoute.slice(0, turn - 1), level);
+    const moved = step(before, level.verifiedRoute[turn - 1], level);
+    expect(moved.switchTile).toBe('A');
+    expect(feedbackForEvent(moved, moved.state, level).message).toBe(`已走 ${turn} 步。`);
+    expect(feedbackForEvent(moved, moved.state, level, { assist: true }).message).toContain('影子踩 A');
+  });
+
+  it('踩换镜台立即显示新镜面', () => {
+    for (const [turn, mode] of [[12, '上下'], [18, '左右']] as const) {
+      const before = follow(level07.verifiedRoute.slice(0, turn - 1), level07);
+      const result = step(before, level07.verifiedRoute[turn - 1], level07);
+      expect(feedbackForEvent(result, result.state, level07).message).toContain(`已切到${mode}镜像`);
+    }
+  });
 
   it('测试前提：这确实是一步普通移动，且门已经对齐', () => {
     expect(gateAlignedMove.moved).toBe(true);
@@ -66,20 +84,20 @@ describe('反馈文字与辅助显示', () => {
   });
 
   it('影子踩塌地板会如实告知，不依赖辅助显示', () => {
-    const before = follow(level03.verifiedRoute.slice(0, 12), level03);
-    const collapse = step(before, 'down', level03);
+    const before = follow(level03.verifiedRoute.slice(0, 3), level03);
+    const collapse = step(before, 'left', level03);
 
     expect(collapse.collapsed).toHaveLength(1);
     for (const assist of [false, true]) {
       const feedback = feedbackForEvent(collapse, collapse.state, level03, { assist });
       expect(feedback.message).toContain('踩塌');
-      expect(feedback.message).toContain('已走 13 步');
+      expect(feedback.message).toContain('已走 4 步');
     }
   });
 
   it('被塌陷挡住时说明原因，并提示这一步没有计入回合', () => {
     const beside = follow(
-      ['down', 'down', 'left', 'left', 'right'],
+      [...level03.verifiedRoute.slice(0, 4), 'down', 'down', 'down', 'down', 'left', 'left', 'right'],
       level03,
     );
     const blocked = step(beside, 'right', level03);
@@ -91,7 +109,7 @@ describe('反馈文字与辅助显示', () => {
   });
 
   it('出口门的提示文字跟随本关实际使用的开关', () => {
-    const junction = follow(['left', 'down', 'down', 'down', 'down', 'left'], level04);
+    const junction = follow(['right', 'down', 'down', 'down', 'down', 'down', 'left', 'left', 'left'], level04);
     const onF = step(junction, 'left', level04);
     const feedback = feedbackForEvent(onF, onF.state, level04);
 
@@ -101,14 +119,14 @@ describe('反馈文字与辅助显示', () => {
 
   it('第四关提示区分两人的位置，并说明共同开启 D', () => {
     expect(level04.initialFeedback).toMatch(/影子踩 B.*你踩 F.*同时.*D/);
-    const beforeB = follow(level04.verifiedRoute.slice(0, 9), level04);
+    const beforeB = follow(level04.verifiedRoute.slice(0, 12), level04);
     const onB = step(beforeB, 'down', level04);
     const feedback = feedbackForEvent(onB, onB.state, level04);
     expect(feedback.message).toMatch(/影子踩 B.*进 I.*同时踩 F 开 D/);
   });
 
   it('第四关永久开门后再踩 F，不再提示影子缺席', () => {
-    const afterUnlock = follow(level04.verifiedRoute.slice(0, 14), level04);
+    const afterUnlock = follow(level04.verifiedRoute.slice(0, 17), level04);
     const backToF = step(afterUnlock, 'left', level04);
     const feedback = feedbackForEvent(backToF, backToF.state, level04);
     expect(feedback.message).toContain('D 已永久开启');
@@ -117,8 +135,8 @@ describe('反馈文字与辅助显示', () => {
 
   it('未开 D 就从 I 抵达终点，应解释出口为何不通', () => {
     const before = follow([
-      ...level04.verifiedRoute.slice(0, 10), 'left', 'right', 'down', 'down', 'right',
-      ...level04.verifiedRoute.slice(39, 44),
+      ...level04.verifiedRoute.slice(0, 13), 'left', 'right', 'down', 'down', 'right',
+      ...level04.verifiedRoute.slice(40, 45),
     ], level04);
     const exit = step(before, 'up', level04);
     expect(exit.state.won).toBe(false);

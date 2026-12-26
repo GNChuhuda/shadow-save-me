@@ -212,6 +212,7 @@ function mountLevel(level: LevelDefinition): Session {
       case 'echo-gate-passed':
         sound.play('gate');
         break;
+      case 'mirror-flipped':
       case 'ghost-appeared':
         sound.play('echo');
         break;

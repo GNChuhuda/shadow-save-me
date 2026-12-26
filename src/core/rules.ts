@@ -1,12 +1,22 @@
 import type { InstantGateConfig, LevelDefinition } from '../levels/schema';
 import { correspondingPoint } from './space';
-import type { Direction, GameState, Point } from './types';
+import type { Direction, GameState, MirrorAxis, Point } from './types';
 
 export type BlockReason = 'wall' | 'echo-gate' | 'exit-door' | 'collapsed' | 'pulse' | null;
 
 /** Maps a history point into echo space. Right-hand targets map back to the source tile. */
-export function echoPosition(point: Point, level: LevelDefinition): Point {
-  return correspondingPoint(point, level.width, level.mechanics);
+export function echoPosition(point: Point, level: LevelDefinition, axis: MirrorAxis = 'lr'): Point {
+  return correspondingPoint(point, level.width, level.mechanics, level.height, axis);
+}
+
+export function mirrorAxis(state: GameState, index = getTurn(state)): MirrorAxis {
+  return state.mirrorTrail?.[index] ?? 'lr';
+}
+
+/** Switching the mirror never rewrites the past or changes a queued echo. */
+export function recordedEcho(state: GameState, level: LevelDefinition, index: number): Point | null {
+  const point = state.path[index];
+  return point ? echoPosition(point, level, mirrorAxis(state, index)) : null;
 }
 
 /** The HUD and shutters always show the beat of the move being considered. */
@@ -53,7 +63,7 @@ export function getCollapsedMask(state: GameState, level: LevelDefinition): numb
   let mask = 0;
   const last = getTurn(state) - level.delay;
   for (let index = 0; index <= last; index += 1) {
-    const slot = fragileSlotAt(level, echoPosition(state.path[index], level));
+    const slot = fragileSlotAt(level, recordedEcho(state, level, index)!);
     if (slot >= 0) mask |= 1 << slot;
   }
   return mask;
@@ -66,7 +76,7 @@ export function isCollapsed(state: GameState, level: LevelDefinition, point: Poi
 
 /**
  * Two states with the same key behave identically from now on: the future only
- * depends on the last `delay` positions, on whether the exit door is open and
+ * depends on the last `delay` positions and their mirror axes, on whether the exit door is open and
  * on the collapsed tiles and the shutter beat when there are timed gates.
  */
 export function getStateKey(state: GameState, level: LevelDefinition): string {
@@ -74,8 +84,9 @@ export function getStateKey(state: GameState, level: LevelDefinition): string {
     .slice(-level.delay)
     .map(({ x, y }) => `${x},${y}`)
     .join(';');
+  const axes = state.mirrorTrail?.slice(-level.delay).join('') ?? '';
   const phase = level.mechanics.pulse ? String(nextBeat(state)) : '';
-  const door = phase + (state.doorUnlockedAt === null ? state.firstSeal?.tile ?? 'locked' : 'open');
+  const door = axes + phase + (state.doorUnlockedAt === null ? state.firstSeal?.tile ?? 'locked' : 'open');
   return level.fragile.length === 0
     ? `${door}|${recent}`
     : `${door}|${getCollapsedMask(state, level)}|${recent}`;
@@ -98,12 +109,12 @@ export function getPlayer(state: GameState): Point {
 
 export function getGhost(state: GameState, level: LevelDefinition): Point | null {
   const historyIndex = getTurn(state) - level.delay;
-  return historyIndex >= 0 ? echoPosition(state.path[historyIndex], level) : null;
+  return recordedEcho(state, level, historyIndex);
 }
 
 export function getNextGhost(state: GameState, level: LevelDefinition): Point | null {
   const historyIndex = getTurn(state) + 1 - level.delay;
-  return historyIndex >= 0 ? echoPosition(state.path[historyIndex], level) : null;
+  return recordedEcho(state, level, historyIndex);
 }
 
 export function getTile(level: LevelDefinition, point: Point): string | undefined {

@@ -67,16 +67,16 @@ describe('死局检测', () => {
     expect(rewindTo(unlocked, 0)).toEqual(createInitialState(level01));
   });
 
-  it('第三关：提前消耗第一座桥或错过 B，回溯到最后一个可行分支', () => {
-    const bridge = follow(['down', 'down'], level03);
+  it('第三关：提前消耗 G 前的桥或错过 B，回溯到最后一个可行分支', () => {
+    const bridge = follow([...level03.verifiedRoute.slice(0, 4), 'down', 'down', 'down', 'down'], level03);
     expect(isDeadEnd(bridge, level03)).toBe(true);
-    expect(findLatestLiveTurn(bridge, level03)).toBe(1);
+    expect(findLatestLiveTurn(bridge, level03)).toBe(7);
 
-    const trapped = follow([...level03.verifiedRoute.slice(0, 22), 'down', 'left'], level03);
-    expect(getTurn(trapped)).toBe(24);
+    const trapped = follow([...level03.verifiedRoute.slice(0, 28), 'down', 'left'], level03);
+    expect(getTurn(trapped)).toBe(30);
     expect(isDeadEnd(trapped, level03)).toBe(true);
-    expect(findLatestLiveTurn(trapped, level03)).toBe(22);
-    expect(follow(level03.verifiedRoute.slice(22), level03, rewindTo(trapped, 22)).won).toBe(true);
+    expect(findLatestLiveTurn(trapped, level03)).toBe(28);
+    expect(follow(level03.verifiedRoute.slice(28), level03, rewindTo(trapped, 28)).won).toBe(true);
   });
 
   it('第三关：通关路线上的每一步都不是死局', () => {
@@ -88,18 +88,18 @@ describe('死局检测', () => {
   });
 
   it('第四关：还未解锁 D 就过 I，会被困在出口一侧', () => {
-    const pastI = follow([...level04.verifiedRoute.slice(0, 10), 'left', 'right', 'down', 'down', 'right'], level04);
-    expect(pastI.path[15]).toEqual(level04.positions.markers.I);
+    const pastI = follow([...level04.verifiedRoute.slice(0, 13), 'left', 'right', 'down', 'down', 'right'], level04);
+    expect(pastI.path[18]).toEqual(level04.positions.markers.I);
     expect(pastI.doorUnlockedAt).toBeNull();
     expect(isDeadEnd(pastI, level04)).toBe(true);
-    expect(findLatestLiveTurn(pastI, level04)).toBe(14);
+    expect(findLatestLiveTurn(pastI, level04)).toBe(17);
   });
 
-  it('第四关：回头走掉第二座碎桥，导致回程中断', () => {
-    const wasted = follow([...level04.verifiedRoute.slice(0, 7), 'up', 'up', 'right', 'right'], level04);
-    expect(getTurn(wasted)).toBe(11);
+  it('第四关：走上桥后提前踩掉连接板，下桥就无法接通回程', () => {
+    const wasted = follow([...level04.verifiedRoute.slice(0, 3), 'down'], level04);
+    expect(getTurn(wasted)).toBe(4);
     expect(isDeadEnd(wasted, level04)).toBe(true);
-    expect(findLatestLiveTurn(wasted, level04)).toBe(10);
+    expect(findLatestLiveTurn(wasted, level04)).toBe(3);
     expect(isDeadEnd(undo(wasted), level04)).toBe(false);
   });
 });

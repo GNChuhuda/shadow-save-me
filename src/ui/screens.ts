@@ -72,6 +72,7 @@ function mapPreview(level: LevelDefinition): string {
     const at = `translate(${x * 10} ${y * 10})`;
     cells.push(`<rect transform="${at}" width="9" height="9" rx="1.4" fill="${fill}"
       opacity="${fill === 'currentColor' ? 0.39 : 1}"/>`);
+    if (cell === 'M') cells.push(`<path transform="${at}" d="M4.5 -2 11 4.5 4.5 11 -2 4.5Z" fill="#78ddff" stroke="#fff1be"/>`);
     if (cell === 'S') cells.push(`<circle transform="${at}" cx="4.5" cy="4.5" r="5" fill="#ffc46b"/>`);
     if (cell === 'E') cells.push(`<path transform="${at}" d="M4.5 -3 7 2 12 4.5 7 7 4.5 12 2 7 -3 4.5 2 2Z" fill="white"/>`);
   }));

@@ -190,6 +190,12 @@ kbd:last-child { margin-left: 15px; }
 
 /* Independent stars stay gold after the player leaves. A check only indicates occupancy. */
 .k-text { color: #d3adff; }
+[data-axis="lr"] { --mirror-color: #78ddff; }
+[data-axis="ud"] { --mirror-color: #ffbf68; }
+.mirror-key { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.mirror-key b { color: var(--mirror-color); margin-right: 5px; }
+.mirror-key i { display: grid; place-items: center; width: 21px; height: 21px; background: #1d3049; color: var(--mirror-color, #7385a3); border-radius: 5px; font: bold 16px/1 "Segoe UI Symbol", sans-serif; }
+.mirror-key i:first-of-type { box-shadow: inset 0 0 0 1px currentColor; }
 .turn-key { display: inline-flex; gap: 9px; align-items: center; white-space: nowrap; color: #ccc4df; font-size: 13px; }
 .turn-key b { color: #ffd06c; display: flex; align-items: center; gap: 2px; }
 .turn-key b:last-child { color: #cfb4ff; }
@@ -239,6 +245,13 @@ kbd:last-child { margin-left: 15px; }
 .tile.pulse-tile { container-type: size; border-color: #ff987b; background: #4b2229; }
 .tile.pulse-tile.open { border-color: #80ffda; background: #114438; }
 .tile .pulse-mark { width: min(90cqw, 26px); height: min(90cqh, 26px); font-size: clamp(10px, 60cqw, 16px); }
+.tile.mirror-tile { container-type: size; background: #14223b; }
+.pulse-mark.mirror-switch { color: #0c2139; background: var(--mirror-color); font-family: "Segoe UI Symbol", sans-serif; border: 1px solid white; box-shadow: 0 0 7px var(--mirror-color); border-radius: 25%; }
+.mirror-tile:has(.actor) .mirror-switch { visibility: hidden; }
+.tile.wall.mirror-row { background: linear-gradient(#142139, #734623 42%, #ffd586 47% 53%, #734623 58%, #142139); border: none; }
+.tile .preview[data-axis] { border-color: var(--mirror-color); }
+.tile.echo-guide::after { content: ""; position: absolute; inset: 45% 0; background: #78ddff; box-shadow: 0 0 8px #60bfff; animation: guide-fade 1.8s ease-out forwards; }
+@keyframes guide-fade { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
 .tile.wall.mirror-axis { background: linear-gradient(to right, #142139, #285874 42%, #9aeaff 47% 53%, #285874 58%, #142139); border: none; }
 
 /* The flat board is only shown when the browser cannot run the 3D scene. */
@@ -273,6 +286,12 @@ kbd:last-child { margin-left: 15px; }
 
 /* Fragile floor: a cracked slab that glows when the echo is one step away and goes dark once it has caved in. */
 .tile.fragile { background: linear-gradient(135deg, #8f8465 0 48%, #7d7358 48% 100%); border: 1px dashed #d9cfa8; box-shadow: inset 0 0 10px #00000055; }
+.fragile .dots { position: absolute; inset: 4% 0 auto; display: flex; justify-content: center; gap: 6%; z-index: 5; }
+.fragile .dots i { width: 15%; aspect-ratio: 1; border-radius: 50%; background: #ffe9b7; box-shadow: 0 0 2px #34241b; }
+.fragile.closing .dots i { background: #ff972d; box-shadow: 0 0 4px #ff9027; }
+.fragile .crack { position: absolute; inset: 20% 40% 0; background: #3c2e24; clip-path: polygon(72% 0, 20% 45%, 55% 55%, 0 100%, 85% 58%, 58% 44%, 100% 0); }
+.fragile[data-countdown="2"] .crack { inset-inline: 34%; }
+.fragile.closing .crack { inset-inline: 25%; background: #542c18; }
 .tile.fragile.closing { border-color: #ffb056; box-shadow: inset 0 0 14px #ff9a3daa, 0 0 10px #ff9a3d88; }
 .tile.fragile.collapsed { background: #050805; border: 1px solid #3a3a34; box-shadow: inset 0 0 12px #000; }
 .symbol { font-size: clamp(11px, 2vw, 21px); color: #ffe4ae; opacity: .72; line-height: 1; }
@@ -387,6 +406,9 @@ kbd:last-child { margin-left: 15px; }
 }
 @media (max-width: 370px) {
   .chip { padding: 4px; }
+  .mechanism-key:has(.mirror-key) { font-size: 11px; gap: 4px 10px; }
+  .mirror-key { gap: 3px; }
+  .mirror-key i { width: 17px; height: 18px; font-size: 14px; }
   .mechanism-key:has(.turn-key) { font-size: 11px; gap: 6px; }
   .mechanism-key .beat-key { margin: 0; }
   .beat-key b { width: 18px; height: 18px; font-size: 12px; }

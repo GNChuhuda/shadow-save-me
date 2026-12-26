@@ -4,15 +4,15 @@ import {
   getNextGhost,
   getPlayer,
   getTurn,
-  isCollapsed,
-  isFragileTile,
+  mirrorAxis,
   isPulseTile,
   nextBeat,
   pointsEqual,
 } from '../core/rules';
 import type { GameState, Point } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
-import { getMechanisms, getMechanismState, mechanismMark } from './mechanisms';
+import { fragileCountdown } from '../core/fragile';
+import { getMechanisms, getMechanismState, mechanismMark, mirrorQueue } from './mechanisms';
 
 export interface GameElements {
   readonly board: HTMLElement;
@@ -84,11 +84,6 @@ function createActor(kind: 'player' | 'ghost', both: boolean): HTMLElement {
   return actor;
 }
 
-/** A fragile tile the echo is about to step on in the very next move; it closes in that step. */
-function isAboutToCollapse(state: GameState, level: LevelDefinition, point: Point): boolean {
-  return isFragileTile(level, point) && pointsEqual(point, getNextGhost(state, level));
-}
-
 function createTile(
   cell: string,
   point: Point,
@@ -106,7 +101,19 @@ function createTile(
   const classes = ['tile'];
 
   if (cell === '#') classes.push('wall');
-  if (level.mechanics.mirror && point.x === (level.width - 1) / 2) classes.push('mirror-axis');
+  if (level.mechanics.mirror) {
+    const vertical = mirrorAxis(state) === 'ud';
+    if (!vertical && point.x === (level.width - 1) / 2) classes.push('mirror-axis');
+    if (vertical && point.y === (level.height - 1) / 2) classes.push('mirror-row');
+    if (cell === 'M') {
+      classes.push('mirror-tile');
+      tile.innerHTML = `<b class="pulse-mark mirror-switch" data-axis="${mirrorAxis(state)}">◈</b>`;
+      tile.setAttribute('aria-label', `换镜台，踏入切换为${vertical ? '左右' : '上下'}镜像`);
+    }
+    const start = level.positions.start;
+    if (getTurn(state) === level.delay && ghost && point.y === start.y &&
+        point.x >= start.x && point.x <= ghost.x) classes.push('echo-guide');
+  }
   if (level.mechanics.rotate) {
     const axis = (level.width - 1) / 2;
     const mid = (level.height - 1) / 2;
@@ -121,9 +128,17 @@ function createTile(
     tile.setAttribute('aria-label', `${cell} 号闸，${open ? '可进' : '关闭'}`);
     tile.innerHTML = `<b class="pulse-mark">${cell}</b>`;
   }
-  if (cell === '*') classes.push('fragile');
-  if (isCollapsed(state, level, point)) classes.push('collapsed');
-  else if (isAboutToCollapse(state, level, point)) classes.push('closing');
+  if (cell === '*') {
+    classes.push('fragile');
+    const remaining = fragileCountdown(state, level, point);
+    if (remaining === 0) classes.push('collapsed');
+    else if (remaining) {
+      if (remaining === 1) classes.push('closing');
+      tile.dataset.countdown = String(remaining);
+      tile.setAttribute('aria-label', `易碎地板，${remaining} 步后塌陷`);
+      tile.innerHTML = `<span class="crack"></span><span class="dots">${'<i></i>'.repeat(remaining)}</span>`;
+    }
+  }
   if (pad || gate) {
     classes.push(pad ? 'switch' : 'gate');
     tile.style.setProperty('--ink', (pad ?? gate)!.color);
@@ -148,6 +163,7 @@ function createTile(
     const ring = document.createElement('div');
     ring.className = 'preview';
     ring.title = '下回合影子会到这里';
+    if (level.mechanics.switchableMirror) ring.dataset.axis = mirrorAxis(state, getTurn(state) + 1 - level.delay);
     tile.append(ring);
   }
 
@@ -173,6 +189,20 @@ export function renderGame(
   const status = getMechanismState(level, state, options.assist);
 
   elements.turn.textContent = String(turn);
+  if (level.mechanics.switchableMirror) {
+    const axis = mirrorAxis(state);
+    const label = required<HTMLElement>(elements.key, '[data-mirror]');
+    label.dataset.axis = axis;
+    label.textContent = axis === 'ud' ? '◈ 上下镜' : '◈ 左右镜';
+    const queue = mirrorQueue(state, level);
+    elements.key.querySelectorAll<HTMLElement>('[data-echo-in]').forEach((item, i) => {
+      const mode = queue[i];
+      item.dataset.axis = mode ?? '';
+      item.textContent = mode === 'lr' ? '↔' : mode === 'ud' ? '↕' : '·';
+      const name = mode === 'lr' ? '左右镜像' : mode === 'ud' ? '上下镜像' : '尚未出现';
+      item.setAttribute('aria-label', `${i + 1} 步后影子${name}`);
+    });
+  }
   if (level.mechanics.rotate) {
     const prev = state.path[turn - 1];
     const now = getPlayer(state);

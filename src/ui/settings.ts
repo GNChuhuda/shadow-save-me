@@ -53,9 +53,15 @@ export interface LevelProgress {
   readonly routeBests?: Readonly<Record<string, number>>;
 }
 
-// The remade fifth level keeps its public id. Keep scores separate so that
-// even an older tab saving a win cannot replace the new layout's scores.
-const LEVEL05_SCORES = 'level05-v2';
+// Public level ids stay stable. A redesigned map has its own score key so a
+// win in an older tab cannot overwrite best turns for the current layout.
+const SCORE_KEYS = new Map([
+  ['level03-v2', 'level03-v3'],
+  ['level04-v2', 'level04-v3'],
+  ['level05', 'level05-v2'],
+  ['level06', 'level06-v2'],
+  ['level07', 'level07-v2'],
+]);
 
 function readScores(): Record<string, LevelProgress> {
   try {
@@ -69,18 +75,22 @@ function readScores(): Record<string, LevelProgress> {
 }
 
 export function loadProgress(): Readonly<Record<string, LevelProgress>> {
-  const { [LEVEL05_SCORES]: current, ...progress } = readScores();
-  if (current) {
-    progress.level05 = current;
-  } else if (progress.level05) {
-    progress.level05 = { completed: progress.level05.completed, bestTurns: null };
+  const progress = readScores();
+  for (const [levelId, key] of SCORE_KEYS) {
+    if (progress[key]) {
+      progress[levelId] = progress[key];
+      delete progress[key];
+    } else if (progress[levelId]) {
+      // Keep credit for a past win without comparing different puzzles.
+      progress[levelId] = { completed: progress[levelId].completed, bestTurns: null };
+    }
   }
   return progress;
 }
 
 export function recordWin(levelId: string, turns: number, routeId?: string): LevelProgress {
   const progress = readScores();
-  const key = levelId === 'level05' ? LEVEL05_SCORES : levelId;
+  const key = SCORE_KEYS.get(levelId) ?? levelId;
   const previous = progress[key]?.bestTurns ?? null;
   const routeBests = { ...progress[key]?.routeBests };
   if (routeId) routeBests[routeId] = Math.min(routeBests[routeId] ?? turns, turns);

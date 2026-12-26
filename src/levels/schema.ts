@@ -32,6 +32,8 @@ export interface LevelMechanics {
   readonly pulse?: boolean;
   /** Reflect past positions across the central column. */
   readonly mirror?: boolean;
+  /** M switches between left-right and top-bottom reflection for newly recorded moves. */
+  readonly switchableMirror?: boolean;
   /** The right courtyard is the left courtyard turned clockwise by a quarter turn. */
   readonly rotate?: boolean;
   readonly instantGates: readonly InstantGateConfig[];
@@ -126,6 +128,14 @@ export function defineLevel(config: LevelConfig): LevelDefinition {
       : []),
   ]);
   const allowedTiles = new Set(['#', '.', '*', ...markerTiles]);
+  if (config.mechanics.switchableMirror) {
+    allowedTiles.add('M');
+    const divider = (width - 1) / 2;
+    if (!config.mechanics.mirror || !config.map.some(row => row.includes('M')) ||
+        config.map.some(row => row.lastIndexOf('M') >= divider)) {
+      throw new Error('换镜台 M 必须位于镜像关的左庭院。');
+    }
+  }
   if (config.mechanics.pulse) {
     allowedTiles.add('1');
     allowedTiles.add('2');
@@ -158,7 +168,11 @@ export function defineLevel(config: LevelConfig): LevelDefinition {
     const axis = (width - 1) / 2;
     const invalid = config.map.some((row, y) => row[axis] !== '#' ||
       [...row.slice(0, axis)].some((cell, x) => {
-        const other = correspondingPoint({ x, y }, width, config.mechanics);
+        if (config.mechanics.switchableMirror) {
+          const flipped = correspondingPoint({ x, y }, width, config.mechanics, config.map.length, 'ud');
+          if ((cell === '#') !== (config.map[flipped.y][flipped.x] === '#')) return true;
+        }
+        const other = correspondingPoint({ x, y }, width, config.mechanics, config.map.length);
         return (cell === '#') !== (config.map[other.y][other.x] === '#');
       }));
     if (!Number.isInteger(axis) || invalid) {

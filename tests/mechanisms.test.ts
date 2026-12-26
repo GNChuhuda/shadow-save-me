@@ -3,9 +3,10 @@ import { createInitialState, step, undo } from '../src/core/engine';
 import { levels } from '../src/levels';
 import { level01 } from '../src/levels/level01';
 import { level04 } from '../src/levels/level04';
+import { level07 } from '../src/levels/level07';
 import { level08 } from '../src/levels/level08';
 import type { LevelDefinition } from '../src/levels/schema';
-import { getMechanisms, getMechanismState } from '../src/ui/mechanisms';
+import { getMechanisms, getMechanismState, mirrorQueue } from '../src/ui/mechanisms';
 
 function after(level: LevelDefinition, turns: number) {
   return level.verifiedRoute.slice(0, turns).reduce(
@@ -15,6 +16,16 @@ function after(level: LevelDefinition, turns: number) {
 }
 
 describe('机关配对与站位显示', () => {
+  it('换镜时预告只替换新脚步，按原顺序重演，撤销后也同步恢复', () => {
+    const queue = (turn: number) => mirrorQueue(after(level07, turn), level07);
+    expect(queue(0)).toEqual([null, null, 'lr']);
+    expect(queue(12)).toEqual(['lr', 'lr', 'ud']);
+    expect(queue(13)).toEqual(['lr', 'ud', 'ud']);
+    expect(queue(14)).toEqual(['ud', 'ud', 'ud']);
+    expect(queue(41)).toEqual(['ud', 'ud', 'lr']);
+    expect(mirrorQueue(undo(after(level07, 41)), level07)).toEqual(queue(40));
+  });
+
   it('每关的回声门与对应影子开关同色，同关的不同门可用颜色区分', () => {
     for (const level of levels) {
       const { pads, gates, door } = getMechanisms(level);
@@ -67,10 +78,10 @@ describe('机关配对与站位显示', () => {
   });
 
   it('第四关玩家站 B 不点亮开关，玩家单踩 F 或影子单踩 B 均不开 D', () => {
-    const playerOnB = after(level04, 10);
+    const playerOnB = after(level04, 13);
     expect(getMechanismState(level04, playerOnB, false).pressed.has('B')).toBe(false);
 
-    const toF = ['left', 'down', 'down', 'down', 'down', 'left', 'left'] as const;
+    const toF = ['right', 'down', 'down', 'down', 'down', 'down', 'left', 'left', 'left', 'left'] as const;
     const playerOnF = toF.reduce((state, dir) => step(state, dir, level04).state, createInitialState(level04));
     const awayFromF = ['down', 'up', 'down'] as const;
     const ghostOnB = awayFromF.reduce((state, dir) => step(state, dir, level04).state, playerOnB);
@@ -84,7 +95,7 @@ describe('机关配对与站位显示', () => {
 
   it.each([
     { level: level01, turn: 8, pads: ['A', 'B'] },
-    { level: level04, turn: 13, pads: ['B', 'F'] },
+    { level: level04, turn: 16, pads: ['B', 'F'] },
   ])('$level.id 同时到位后离开仍显示 D 已打开，撤销至开门前重新锁定', ({ level, turn, pads }) => {
     const atDoor = after(level, turn);
     const opened = getMechanismState(level, atDoor, false);

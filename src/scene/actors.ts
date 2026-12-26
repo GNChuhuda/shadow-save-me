@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { echoPosition, getGhost, getNextGhost, getPlayer, getTurn, pointsEqual } from '../core/rules';
-import type { Direction, GameState } from '../core/types';
+import { getGhost, getNextGhost, getPlayer, getTurn, mirrorAxis, pointsEqual, recordedEcho } from '../core/rules';
+import type { Direction, GameState, MirrorAxis } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { createExplorer, createGhost } from './characters';
 import type { Character } from './characters';
@@ -17,11 +17,12 @@ const NUDGES: Readonly<Record<Direction, readonly [number, number]>> = {
 const HALO_GEOMETRY = new THREE.RingGeometry(0.36, 0.42, 48);
 const TRAIL_GEOMETRY = new THREE.PlaneGeometry(0.3, 0.3);
 const GHOST_OPACITY = 0.6;
+export const MIRROR_COLORS: Record<MirrorAxis, number> = { lr: 0x78ddff, ud: 0xffbf68 };
 
 interface Figure {
   readonly character: Character;
   readonly group: THREE.Group;
-  readonly halo: THREE.Mesh;
+  readonly halo: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   readonly pos: Glide3;
   yaw: number;
   yawTarget: number;
@@ -48,11 +49,12 @@ export class Actors {
   private readonly ghost: Figure;
   private readonly echoes: Figure[];
   private readonly trail: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
-  private readonly preview: THREE.Mesh;
+  private readonly preview: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private readonly bump = new THREE.Vector3();
   private bumpTime = 1;
   private ghostFade = 1;
-  private wasGhostVisible = false;
+  private lastEchoAxis?: MirrorAxis;
+  private lastTurn = -1;
   private step = 0;
 
   constructor(moveTime: number) {
@@ -100,11 +102,16 @@ export class Actors {
     const player = getPlayer(state);
     const ghost = getGhost(state, level);
     const next = getNextGhost(state, level);
+    const echoIndex = turn - level.delay;
+    const axis = mirrorAxis(state, echoIndex);
+    // Non-adjacent rewinds and mirror changes have no walkable path between frames.
+    const walk = animate && Math.abs(turn - this.lastTurn) <= 1;
+    this.lastTurn = turn;
     const together = ghost !== null && pointsEqual(player, ghost);
     // When both stand on one tile they step aside so each stays visible.
     const aside = together ? 0.22 : 0;
 
-    if (animate) {
+    if (walk) {
       this.step += 1;
       this.player.pos.set(player.x + aside, 0, player.y - aside);
     } else {
@@ -112,17 +119,17 @@ export class Actors {
     }
 
     if (ghost) {
-      if (animate) this.ghost.pos.set(ghost.x - aside, 0, ghost.y + aside);
+      const jumped = this.lastEchoAxis !== axis;
+      if (walk && !jumped) this.ghost.pos.set(ghost.x - aside, 0, ghost.y + aside);
       else this.ghost.pos.snap(ghost.x - aside, 0, ghost.y + aside);
-      if (!this.wasGhostVisible) this.ghostFade = 0;
+      if (jumped) this.ghostFade = walk ? 0 : 1;
     }
-    this.wasGhostVisible = ghost !== null;
+    this.lastEchoAxis = ghost ? axis : undefined;
     this.ghost.group.visible = ghost !== null;
     this.ghost.halo.visible = ghost !== null;
 
     this.echoes.forEach((echo, index) => {
-      const previous = state.path[turn - level.delay - 1 - index];
-      const at = previous && echoPosition(previous, level);
+      const at = recordedEcho(state, level, echoIndex - 1 - index);
       echo.group.visible = Boolean(at);
       if (at) echo.pos.snap(at.x, 0, at.y);
     });
@@ -132,11 +139,18 @@ export class Actors {
       mesh.visible = true;
       mesh.position.set(state.path[i].x, FLOOR_TOP + 0.01, state.path[i].y);
       mesh.material.opacity = 0.07 + 0.4 * 0.72 ** (turn - 1 - i);
+      if (level.mechanics.switchableMirror) {
+        mesh.material.color.setHex(MIRROR_COLORS[mirrorAxis(state, i)]);
+      }
     }
     for (let i = turn; i < this.trail.length; i += 1) this.trail[i].visible = false;
 
     this.preview.visible = next !== null;
     if (next) this.preview.position.set(next.x, FLOOR_TOP + 0.012, next.y);
+    if (level.mechanics.switchableMirror) {
+      this.ghost.halo.material.color.setHex(MIRROR_COLORS[axis]);
+      this.preview.material.color.setHex(MIRROR_COLORS[mirrorAxis(state, echoIndex + 1)]);
+    }
   }
 
   /** A refused step: the player leans into the obstacle and springs back. */

@@ -1,6 +1,12 @@
-import { getGhost, getPlayer, isExitDoorOpen, isInstantGateReady, isSealLit, pointsEqual } from '../core/rules';
-import type { GameState } from '../core/types';
+import { getGhost, getPlayer, getTurn, mirrorAxis, isExitDoorOpen, isInstantGateReady, isSealLit, pointsEqual } from '../core/rules';
+import type { GameState, MirrorAxis } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
+
+/** Oldest first. Empty slots precede the first appearance of the echo. */
+export function mirrorQueue(state: GameState, level: LevelDefinition): (MirrorAxis | null)[] {
+  const start = getTurn(state) + 1 - level.delay;
+  return Array.from({ length: level.delay }, (_, i) => start + i < 0 ? null : mirrorAxis(state, start + i));
+}
 
 // Reuse the switch colour on its gate, including the frame, light and pass effect.
 const switchColors: Readonly<Record<string, string>> = {
@@ -104,11 +110,16 @@ export function mechanismKey(level: LevelDefinition): string {
   const pulse = level.mechanics.pulse ? `<span class="beat-key" role="status">下一拍
     <b data-beat="1">1</b><b data-beat="2">2</b><b data-beat="3">3</b>
     <span class="beat-state"></span></span>` : '';
+  const mirror = level.mechanics.switchableMirror ? `
+    <span class="mirror-key" role="group" title="当前镜面和影子接下来每一步使用的镜面，从左到右重演">
+      <b data-mirror>◈ 左右镜</b><span>影</span>
+      ${Array.from({ length: level.delay }, (_, i) => `<i data-echo-in="${i + 1}">·</i>`).join('')}
+    </span>` : '';
   const dial = level.mechanics.rotate ? `
     <span class="turn-key" aria-label="你的方向顺时针转过 90 度，三步后影子重演" title="每走一步，右院的影子会在三步后按右侧方向移动">
       <b>我 <i data-heading="player">↑</i></b> ↷ 90° <b>影 <i data-heading="echo">→</i></b>
     </span>` : '';
   return `<div class="mechanism-key" role="group" aria-label="开关与门">
-    <div class="pair-list">${pairs.join('')}</div>${sync}${pulse}${dial}
+    <div class="pair-list">${pairs.join('')}</div>${sync}${pulse}${mirror}${dial}
   </div>`;
 }

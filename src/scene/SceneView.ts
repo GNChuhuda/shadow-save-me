@@ -4,11 +4,11 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { createInitialState, step } from '../core/engine';
-import { echoPosition, getPlayer } from '../core/rules';
+import { getGhost, getPlayer, getTurn, mirrorAxis } from '../core/rules';
 import type { Direction, GameState, StepResult } from '../core/types';
 import type { LevelDefinition } from '../levels/schema';
 import { getMechanisms } from '../ui/mechanisms';
-import { Actors } from './actors';
+import { Actors, MIRROR_COLORS } from './actors';
 import { buildBoard } from './board';
 import type { Board } from './board';
 import { Effects } from './effects';
@@ -257,6 +257,7 @@ export class SceneView {
 
   /** Makes the scene match the game state. Call after every move, undo, rewind or reset. */
   sync(state: GameState, level: LevelDefinition, options: SyncOptions): void {
+    if (this.state !== state) this.effects?.clearReflection();
     this.state = state;
     this.assist = options.assist;
     this.labels?.sync(state, level);
@@ -287,7 +288,22 @@ export class SceneView {
   play(result: StepResult, direction: Direction, level: LevelDefinition): void {
     if (!this.props || !this.effects) return;
 
+    // Demonstrate the opening two reflections, then let the player infer the switch positions.
+    // A mirror change is shown only when that recorded step reaches the echo, even on gate moves.
+    if (result.moved && level.mechanics.mirror) {
+      const state = result.state;
+      const i = getTurn(state) - level.delay;
+      const ghost = getGhost(state, level);
+      const axis = mirrorAxis(state, i);
+      if (ghost && (i < 2 || axis !== mirrorAxis(state, i - 1))) {
+        this.effects.showReflection(state.path[i], ghost, MIRROR_COLORS[axis]);
+      }
+    }
+
     switch (result.event) {
+      case 'mirror-flipped':
+        this.effects.ring(getPlayer(result.state), MIRROR_COLORS[mirrorAxis(result.state)]);
+        break;
       case 'wall-blocked':
       case 'pulse-blocked':
       case 'exit-door-blocked':
@@ -324,8 +340,9 @@ export class SceneView {
         break;
       }
       case 'ghost-appeared': {
-        const ghost = echoPosition(level.positions.start, level);
-        this.effects.ring(ghost, ECHO_COLOR);
+        const ghost = getGhost(result.state, level);
+        if (!ghost) break;
+        if (!level.mechanics.mirror) this.effects.ring(ghost, ECHO_COLOR);
         this.effects.spark(ghost, ECHO_COLOR);
         break;
       }
