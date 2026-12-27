@@ -1,5 +1,6 @@
 import { isPulseTile } from '../core/rules';
 import type { LevelDefinition } from '../levels/schema';
+import { orbitLevels } from '../orbit/levels';
 import { getTheme } from '../scene/themes';
 import { getMechanisms, mechanismKey } from './mechanisms';
 import { routeBadges } from './routes';
@@ -7,6 +8,7 @@ import type { LevelProgress } from './settings';
 
 export interface MenuCallbacks {
   readonly onStart: () => void;
+  readonly onStartOrbit: () => void;
   readonly onSelectLevel: () => void;
 }
 
@@ -103,10 +105,48 @@ const emblem = `<svg class="emblem" width="35" height="36" viewBox="0 0 36 36" f
   <path d="m18 7 6 4-6 4-6-4Z" fill="#ffcf7b"/>
 </svg>`;
 
+const starEmblem = `<svg width="30" height="30" viewBox="-16 -16 32 32" fill="none" aria-hidden="true">
+  <circle r="11" stroke="currentColor" stroke-opacity=".65"/>
+  <ellipse rx="16" ry="6" transform="rotate(-32)" stroke="currentColor"/>
+  <path d="M0 -7 1.8 -1.8 7 0 1.8 1.8 0 7 -1.8 1.8 -7 0 -1.8 -1.8Z" fill="#ffde93"/>
+  <circle cx="-8" cy="8" r="2.1" fill="#74f5e1"/>
+  <circle cx="5" cy="-10" r="1.8" fill="#c09bff"/>
+</svg>`;
+
+/** A sample reflection, rotated for each cover to avoid giving away the solution. */
+function orbitPreview(chain: boolean): string {
+  const marks = Array.from({ length: 12 }, (_, i) => `
+    <g transform="rotate(${i * 30})">
+      <path d="M-1 -48h2L0 -44Z" fill="#ffdc99"/>
+      <circle cy="-40" r="1.35" fill="#a68a68"/>
+    </g>`);
+  return `<svg class="mini-orbit" viewBox="-66 -54 132 108" fill="none" aria-hidden="true">
+    <ellipse rx="65" ry="24" transform="rotate(-24)" stroke="#af9bff" opacity=".46" stroke-width=".6"/>
+    <circle r="49" fill="#101830" stroke="#c59b5c"/>
+    <circle r="46" stroke="#f4c987" stroke-width="2" stroke-dasharray=".55 1.86" opacity=".55"/>
+    <circle r="40" stroke="#867557" fill="#202550"/>
+    <circle r="30" stroke="#968bce" stroke-dasharray=".8 3"/>
+    <path d="M-36 0H36 M0 -36V36 M-25 25 25 -25 M-25 -25 25 25" stroke="#8581c3" stroke-width=".4" opacity=".55"/>
+    ${marks.join('')}
+    <g transform="${chain ? 'rotate(60) scale(-1 1)' : 'rotate(-30)'}">
+      ${chain ? '<circle cx="-40" r="4" stroke="#7fead8" stroke-dasharray="2 1.5" stroke-width="1.4"/>' : ''}
+      <path d="M34.64 -20 0 40" stroke="#bcb2ff" stroke-width="2"/>
+      <path d="M34.64 -25 39.64 -20 34.64 -15 29.64 -20Z" fill="#bf9aff" stroke="#fff0ff"/>
+      <circle cy="40" r="4.2" fill="#52e2ff" stroke="#e3feff"/>
+      <path d="M0 0H23.094L0 -40" stroke="#ffce70" stroke-width="1.7" class="mini-ray"/>
+      <circle cx="23.094" r="2.4" fill="#fff4cd"/>
+      <circle cy="-40" r="4.2" stroke="#76ffe0" stroke-width="1.6"/>
+      <circle cy="-40" r="2.2" fill="#c5fff0"/>
+    </g>
+    <path d="M0 -9 2 -2 9 0 2 2 0 9 -2 2 -9 0 -2 -2Z" fill="#ffedb8" class="mini-ray"/>
+  </svg>`;
+}
+
 function progressSummary(levels: readonly LevelDefinition[], progress: Readonly<Record<string, LevelProgress>>): string {
-  const count = levels.filter(({ id }) => progress[id]?.completed).length;
-  const dots = levels.map(({ id }) => `<i class="${progress[id]?.completed ? 'done' : ''}"></i>`);
-  return `<span class="chapters">${dots.join('')} 已通关 ${count} / ${levels.length}</span>`;
+  const all = [...levels, ...orbitLevels];
+  const count = all.filter(({ id }) => progress[id]?.completed).length;
+  const dots = all.map(({ id }) => `<i class="${progress[id]?.completed ? 'done' : ''}"></i>`);
+  return `<span class="chapters">${dots.join('')} 已通关 ${count} / ${all.length}</span>`;
 }
 
 export function showMainMenu(
@@ -129,13 +169,16 @@ export function showMainMenu(
       <section class="menu-card" aria-labelledby="game-title">
         <p class="menu-kicker">THREE STEPS BEHIND ME</p>
         <h1 id="game-title">三步后的<span>我</span></h1>
-        <p class="menu-lead">你先走，影子慢三步。<br>让过去的自己，为此刻的你开门。</p>
+        <p class="menu-lead">你先走，影子慢三步。<br>和过去的自己穿过迷宫，点亮星轨。</p>
         <div class="menu-actions">
           <button class="primary menu-primary" id="start-game">
             <svg width="17" height="18" viewBox="0 0 17 18" fill="currentColor" aria-hidden="true"><path d="M3 1 16 9 3 17Z"/></svg>开始游戏
           </button>
           <button id="select-level">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 0h7v7H0zm9 0h7v7H9zM0 9h7v7H0zm9 0h7v7H9z"/></svg>关卡选择
+          </button>
+          <button id="start-orbit" class="orbit-entry">
+            ${starEmblem} 第二章 · 星轨与影弦 <span aria-hidden="true">→</span>
           </button>
         </div>
       </section>
@@ -144,14 +187,15 @@ export function showMainMenu(
   `;
 
   root.querySelector('#start-game')?.addEventListener('click', callbacks.onStart);
+  root.querySelector('#start-orbit')?.addEventListener('click', callbacks.onStartOrbit);
   root.querySelector('#select-level')?.addEventListener('click', callbacks.onSelectLevel);
 }
 
-function renderProgress(progress: LevelProgress | undefined): string {
+function renderProgress(progress: LevelProgress | undefined, unit = '步'): string {
   if (!progress?.completed) {
     return '<span class="level-badge">未通关</span>';
   }
-  const turns = progress.bestTurns === null ? '' : ` · 最少 ${progress.bestTurns} 步`;
+  const turns = progress.bestTurns === null ? '' : ` · 最少 ${progress.bestTurns} ${unit}`;
   return `<span class="level-badge done">✓ 已通关${turns}</span>`;
 }
 
@@ -168,8 +212,11 @@ export function showLevelSelect(
         ${progressSummary(levels, progress)}
       </div>
       <section class="select-panel" aria-labelledby="select-title">
-        <h1 id="select-title">${emblem} 选择关卡</h1>
-        <p class="desc">第二关起，任一路线都能通关。每条路线单独记录最佳步数。</p>
+        <div class="select-title-row">
+          <h1 id="select-title">${emblem} 选择关卡</h1>
+          <button id="to-orbit" class="quiet-button" aria-controls="orbit-levels">第二章 · 星轨与影弦 ↓</button>
+        </div>
+        <p class="desc"><strong>第一章 · 回声迷宫</strong>　每条路线单独记录最佳步数。</p>
         <div class="level-list">
           ${levels
             .map(
@@ -191,11 +238,37 @@ export function showLevelSelect(
             )
             .join('')}
         </div>
+        <section id="orbit-levels" aria-labelledby="orbit-title">
+          <h2 id="orbit-title">${starEmblem} 第二章 · 星轨与影弦</h2>
+          <div class="orbit-list">
+            ${orbitLevels.map((level) => {
+              const chain = level.targets.length > 1;
+              return `<button class="level-card orbit-option" data-level-id="${level.id}">
+                <span class="level-heading">
+                  <span class="level-number">${level.number}</span>
+                  <strong>${level.title}</strong>
+                  <span class="level-arrow" aria-hidden="true">↗</span>
+                </span>
+                ${orbitPreview(chain)}
+                <span class="level-copy">
+                  <span class="level-theme">${chain ? '连续反射' : '影弦反射'}</span>
+                  <small>${chain ? '让星光连续两拍命中不同星环。' : '用你和影子之间的弦，把星光反射进星环。'}</small>
+                </span>
+                ${renderProgress(progress[level.id], '拍')}
+              </button>`;
+            }).join('')}
+          </div>
+        </section>
       </section>
     </main>
   `;
 
   root.querySelector('#back-menu')?.addEventListener('click', callbacks.onBack);
+  root.querySelector('#to-orbit')?.addEventListener('click', () => {
+    const section = root.querySelector('#orbit-levels');
+    section?.scrollIntoView({ block: 'start' });
+    section?.querySelector('button')?.focus({ preventScroll: true });
+  });
   root.querySelectorAll<HTMLElement>('[data-level-id]').forEach((button) => {
     button.addEventListener('click', () => {
       const levelId = button.dataset.levelId;

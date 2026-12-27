@@ -25,7 +25,7 @@ describe('关卡配乐', () => {
     music.selectLevel(1);
     expect(fetchTrack).not.toHaveBeenCalled();
     music.attach(context);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       music.selectLevel(2 * i + 1);
       music.selectLevel(2 * i + 2);
       await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledTimes(i + 1));

@@ -6,6 +6,8 @@ import { bridgeAxis, getTurn } from './core/rules';
 import { findShortestSolution } from './core/solver';
 import type { Direction, GameState } from './core/types';
 import { getLevel, levels } from './levels';
+import { orbitLevels } from './orbit/levels';
+import { mountOrbit } from './orbit/screen';
 import type { LevelDefinition } from './levels/schema';
 import type { SceneView } from './scene/SceneView';
 import { bindGameControls } from './ui/controls';
@@ -56,13 +58,14 @@ const sound = new Sound();
 
 // Browsers only allow sound after the player has pressed or clicked something.
 window.addEventListener('pointerdown', () => sound.unlock());
-window.addEventListener('keydown', () => sound.unlock());
+window.addEventListener('keydown', () => sound.unlock(), { capture: true });
 document.addEventListener('visibilitychange', () => sound.setHidden(document.hidden));
 
 function openMenu(): void {
   leaveLevel();
   showMainMenu(root, levels, loadProgress(), {
     onStart: () => startLevel(levels[0].id),
+    onStartOrbit: () => startLevel(orbitLevels[0].id),
     onSelectLevel: openLevelSelect,
   });
   void showMenuScene();
@@ -79,7 +82,7 @@ function openLevelSelect(): void {
 }
 
 /** Pass the next level through so consecutive rooms can share a single music loop. */
-function leaveLevel(nextLevel: LevelDefinition | null = null): void {
+function leaveLevel(nextLevel: { number: number } | null = null): void {
   removeGameControls?.();
   removeGameControls = null;
   scene?.stopAttract();
@@ -89,6 +92,15 @@ function leaveLevel(nextLevel: LevelDefinition | null = null): void {
 }
 
 function startLevel(levelId: string): void {
+  const orbit = orbitLevels.find(candidate => candidate.id === levelId);
+  if (orbit) {
+    leaveLevel(orbit);
+    const next = orbitLevels.find(candidate => candidate.number === orbit.number + 1);
+    removeGameControls = mountOrbit(root, orbit, sound, {
+      menu: openMenu, levels: openLevelSelect, next: next && (() => startLevel(next.id)),
+    });
+    return;
+  }
   const level = getLevel(levelId);
   if (!level) throw new Error(`未知关卡：${levelId}`);
 
@@ -158,7 +170,7 @@ function mountLevel(level: LevelDefinition): Session {
     elements.musicButton.setAttribute('aria-pressed', String(!sound.music.isMuted));
   };
 
-  const nextLevel = levels.find((candidate) => candidate.number === level.number + 1);
+  const nextLevel = [...levels, ...orbitLevels].find((candidate) => candidate.number === level.number + 1);
   const nextButton = root.querySelector<HTMLButtonElement>('#win-next');
   if (nextButton) nextButton.hidden = !nextLevel;
 
@@ -350,4 +362,8 @@ function mountLevel(level: LevelDefinition): Session {
   return mounted;
 }
 
-openMenu();
+// Allow direct playtests of a chapter without changing the default start screen.
+const requested = new URLSearchParams(location.search).get('level');
+const entrance = orbitLevels.find(level => String(level.number) === requested);
+if (entrance) startLevel(entrance.id);
+else openMenu();
