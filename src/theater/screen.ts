@@ -1,0 +1,362 @@
+import './theater.css';
+import type { Sound } from '../audio/sound';
+import { loadTrailEnabled, recordWin, saveTrailEnabled } from '../ui/settings';
+import { HEIGHT, HZ, MAX_TICKS, Theater } from './engine';
+import type { TheaterLevel } from './levels';
+import { markup, prompt } from './panel';
+import { createScene } from './scene';
+
+interface Callbacks {
+  menu: () => void;
+  levels: () => void;
+  next?: () => void;
+}
+
+const keys: Record<string, string> = {
+  ArrowLeft: 'left',
+  KeyA: 'left',
+  ArrowRight: 'right',
+  KeyD: 'right',
+  ArrowUp: 'jump',
+  KeyW: 'jump',
+  Space: 'jump',
+  KeyF: 'wind',
+  KeyZ: 'rewind',
+  KeyQ: 'join',
+  KeyE: 'save',
+  KeyC: 'edit',
+  KeyR: 'retry',
+  KeyH: 'help',
+  Escape: 'pause',
+  KeyP: 'pause',
+};
+
+export function mountTheater(
+  root: HTMLElement,
+  level: TheaterLevel,
+  sound: Sound,
+  actions: Callbacks
+): () => void {
+  root.innerHTML = markup(level, !!actions.next);
+  const game = new Theater(level);
+  const find = <T extends HTMLElement = HTMLElement>(query: string) => root.querySelector<T>(query)!;
+  const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-act]'));
+  const controls = new Map(buttons.map((el) => [el.dataset.act!, el]));
+  const btn = (name: string) => controls.get(name)!;
+  const dialog = find<HTMLDialogElement>('dialog');
+  const canvas = find<HTMLCanvasElement>('canvas');
+  const draw = createScene(canvas, game);
+  const abort = new AbortController();
+  const options = { signal: abort.signal };
+  const held = new Map<string, string>();
+  const hint = find('.th-prompt');
+  const live = find('.th-live');
+  const stateName = find('.th-live span');
+  const timer = find('time');
+  const rail = [...root.querySelectorAll<HTMLElement>('.th-lines i')];
+  const marker = find('.th-lines em');
+  const counter = find('.th-count b');
+  const spark = find('.th-spark');
+  const starCount = find('.th-spark span');
+  let jump = false,
+    wind = false,
+    trail = loadTrailEnabled();
+  let replay: number | null = null;
+  let message = '',
+    messageUntil = 0,
+    winDelay = 0;
+  let raf = 0,
+    last = performance.now(),
+    acc = 0,
+    seconds = 0;
+  const down = (act: string) => [...held.values()].includes(act);
+  const flash = () => {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      find('.th-flash').animate(
+        [{ boxShadow: 'inset 0 0 100px #aeeaffbc' }, { boxShadow: 'inset 0 0 0 #b7e3ff00' }],
+        380
+      );
+  };
+  function tell(msg: string, duration = 1.55) {
+    message = msg;
+    messageUntil = seconds + duration;
+  }
+  function release() {
+    held.clear();
+    jump = wind = false;
+    root.querySelectorAll('.th-pad .active').forEach((el) => el.classList.remove('active'));
+  }
+  function show(kind: 'pause' | 'help' | 'win') {
+    release();
+    const won = kind === 'win';
+    find('dialog h2').textContent = won ? '演出成功' : kind === 'pause' ? '已暂停' : '怎么玩';
+    find('.th-rules').hidden = kind !== 'help';
+    find('.th-result').hidden = !won;
+    find('.th-result').textContent =
+      `${game.takes.length} 道影子　·　${(game.tick / HZ).toFixed(1)} 秒　·　${game.frame.spark ? '★ 已摘星' : '☆ 未摘星'}`;
+    btn('resume').hidden = won;
+    btn('next').hidden = btn('replay').hidden = !won;
+    dialog.showModal();
+  }
+  function close() {
+    dialog.close();
+    last = performance.now();
+    acc = 0;
+  }
+  function sync() {
+    for (const [key, value] of [
+      ['sound', !sound.isMuted],
+      ['music', !sound.music.isMuted],
+      ['trail', trail],
+    ] as const)
+      btn(key).setAttribute('aria-pressed', String(value));
+  }
+  function act(action: string) {
+    if (action === 'back') return actions.levels();
+    if (action === 'home') return actions.menu();
+    if (action === 'next') {
+      close();
+      return (actions.next ?? actions.levels)();
+    }
+    if (action === 'resume') return close();
+    if (action === 'reset') {
+      close();
+      game.takes.length = 0;
+      game.retry();
+      replay = null;
+      winDelay = messageUntil = 0;
+      sound.play('undo');
+      return;
+    }
+    if (action === 'replay') {
+      close();
+      replay = 0;
+      return;
+    }
+    if (dialog.open) return;
+    if (action === 'trail') saveTrailEnabled((trail = !trail));
+    else if (action === 'sound') sound.setMuted(!sound.isMuted);
+    else if (action === 'music') sound.music.setMuted(!sound.music.isMuted);
+    else if (action === 'pause' || action === 'help') {
+      if (game.frame.won) {
+        replay = null;
+        winDelay = 0;
+        show('win');
+      } else show(action);
+      return;
+    } else {
+      if (game.frame.won) return;
+      if (action === 'jump') {
+        jump = true;
+        return;
+      }
+      if (action === 'wind' && level.crate) {
+        wind = true;
+        return;
+      }
+      if (action === 'retry') {
+        game.retry();
+        tell('已回到起点，保留所有影子');
+      } else if (action === 'save') {
+        if (!game.save()) {
+          tell(game.takes.length === level.slots ? '影子已满，可点「改录」调整上一段' : '移动后站稳再留影');
+          return;
+        }
+        messageUntil = 0;
+      } else if (action === 'edit') {
+        if (!game.editLast()) return;
+        tell('回到上一段末尾，可移动或倒带后重新留影');
+      } else if (action === 'join') {
+        if (!game.join()) return;
+        messageUntil = 0;
+      } else return;
+      release();
+      flash();
+      sound.play(action === 'save' || action === 'join' ? 'echo' : 'undo');
+      return;
+    }
+    sync();
+    sound.play('tap');
+  }
+
+  function press(token: string, action: string) {
+    if (action === 'left' || action === 'right' || action === 'rewind') {
+      if (game.frame.won) return;
+      held.set(token, action);
+      btn(action).classList.add('active');
+      if (action === 'rewind') sound.play('undo');
+    } else act(action);
+  }
+  function lift(token: string) {
+    const action = held.get(token);
+    held.delete(token);
+    if (action && !down(action)) btn(action).classList.remove('active');
+  }
+  for (const button of buttons) {
+    const action = button.dataset.act!;
+    if (['left', 'right', 'rewind', 'jump', 'wind'].includes(action)) {
+      button.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        button.setPointerCapture(e.pointerId);
+        press(String(e.pointerId), action);
+      });
+      button.addEventListener('lostpointercapture', (e) => lift(String(e.pointerId)));
+      button.addEventListener('click', (e) => {
+        if (e.detail === 0) act(action);
+      });
+    } else button.addEventListener('click', () => act(action));
+  }
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (dialog.open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      const action = keys[e.code];
+      if (!action) return;
+      e.preventDefault();
+      if (!e.repeat) press(e.code, action);
+    },
+    options
+  );
+  window.addEventListener('keyup', (e) => lift(e.code), options);
+  dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    if (!game.frame.won) close();
+  });
+  function suspend() {
+    release();
+    if (!dialog.open && game.tick && !game.frame.won) show('pause');
+  }
+  window.addEventListener('blur', suspend, options);
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) suspend();
+    },
+    options
+  );
+  root.querySelector('.th-shell')!.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  function step() {
+    if (replay !== null) {
+      if (replay < game.tick) replay++;
+      else {
+        replay = null;
+        show('win');
+      }
+      return;
+    }
+    if (game.frame.won) {
+      if (winDelay > 0 && --winDelay === 0) show('win');
+      return;
+    }
+    if (down('rewind')) {
+      game.rewind(3);
+      jump = wind = false;
+      messageUntil = 0;
+      return;
+    }
+    const before = game.frame;
+    const left = down('left'),
+      right = down('right');
+    const moved = game.step({ move: left === right ? 0 : left ? -1 : 1, jump, wind });
+    jump = wind = false;
+    if (!moved) return;
+    const f = game.frame;
+    if (f.won) {
+      release();
+      recordWin(level.id, game.takes.length, f.spark ? 'spark' : undefined);
+      sound.play('win');
+      winDelay = 33;
+    } else if (f.actor.y > HEIGHT + 58) {
+      game.recover();
+      release();
+      flash();
+      tell('已回到安全位置，调整起跳点再试');
+      sound.play('undo');
+    } else if (f.spark && !before.spark) sound.play('unlock');
+    else if (f.effect === 'bounce') sound.play('echo');
+    else if (f.effect === 'blast') sound.play('gate');
+    else if (f.effect === 'jump' || f.effect === 'land') sound.play('step');
+    else if (f.effect === 'wind') sound.play('tap');
+  }
+  const set = (el: HTMLElement, value: string) => {
+    if (el.textContent !== value) el.textContent = value;
+  };
+  function render() {
+    const tick = replay ?? game.tick;
+    const f = game.history[tick];
+    const n = game.takes.length;
+    const reverse = down('rewind');
+    const full = tick === MAX_TICKS;
+    const busy = game.frame.won;
+    draw(tick, seconds, reverse, trail);
+    live.classList.toggle('active', !busy && !!tick && !reverse);
+    set(
+      stateName,
+      replay !== null
+        ? '回放'
+        : busy
+          ? '抵达'
+          : reverse
+            ? '倒带'
+            : !tick
+              ? '待机'
+              : full
+                ? '已录满'
+                : '录制中'
+    );
+    set(timer, (tick / HZ).toFixed(1) + ' s');
+    set(counter, n + ' / ' + level.slots);
+    const duration = Math.max(8 * HZ, game.tick, ...game.takes.map((t) => t.length - 1));
+    for (const [i, bar] of rail.entries()) {
+      const span = i === level.slots ? tick : (game.takes[i]?.length ?? 1) - 1;
+      bar.style.width = (100 * span) / duration + '%';
+    }
+    marker.style.left = (100 * tick) / duration + '%';
+    set(starCount, f.spark ? '1 / 1' : '0 / 1');
+    spark.classList.toggle('lit', f.spark);
+    btn('join').disabled = busy || !n || !!tick;
+    btn('save').disabled = busy || n >= level.slots || !tick || !f.actor.grounded;
+    btn('edit').disabled = busy || !n;
+    btn('retry').disabled = busy || !tick;
+    btn('rewind').disabled = busy || (!tick && !reverse);
+    if (level.crate) btn('wind').setAttribute('aria-pressed', String(f.actor.wind));
+    set(
+      hint,
+      replay !== null
+        ? '通关回放　·　按暂停结束回放'
+        : busy
+          ? '已抵达时空环'
+          : reverse
+            ? '松开即可从这里继续'
+            : full
+              ? '本段已满，留影、倒带或重试'
+              : seconds < messageUntil
+                ? message
+                : prompt(game)
+    );
+  }
+  function loop(now: number) {
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    last = now;
+    if (!dialog.open) {
+      acc += dt;
+      seconds += dt;
+      while (acc >= 1 / HZ && !dialog.open) {
+        step();
+        acc -= 1 / HZ;
+      }
+      render();
+    }
+    raf = requestAnimationFrame(loop);
+  }
+  sync();
+  render();
+  raf = requestAnimationFrame(loop);
+  return () => {
+    abort.abort();
+    cancelAnimationFrame(raf);
+    if (dialog.open) dialog.close();
+  };
+}

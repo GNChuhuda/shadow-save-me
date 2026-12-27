@@ -1,0 +1,108 @@
+import type { TheaterLevel } from './levels';
+import { inWind, onCrate, type Theater } from './engine';
+
+const symbols = {
+  back: 'M15 5l-7 7 7 7',
+  home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+  sound: 'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14',
+  music: 'M9 17V5l12-2v12M9 17a3 2.5 0 1 1-6 0a3 2.5 0 1 1 6 0M21 15a3 2.5 0 1 1-6 0a3 2.5 0 1 1 6 0',
+  help: 'M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17v.2',
+  pause: 'M7 5h2v14H7zM15 5h2v14h-2z',
+  trail:
+    'M3 18a1 1 0 1 1 2 0a1 1 0 1 1-2 0M7 12a1 1 0 1 1 2 0a1 1 0 1 1-2 0M11 6a1 1 0 1 1 2 0a1 1 0 1 1-2 0M15 10a1 1 0 1 1 2 0a1 1 0 1 1-2 0M19 17a1 1 0 1 1 2 0a1 1 0 1 1-2 0',
+  jump: 'M5 10l7-7 7 7M12 3v14M5 21h14',
+  wind: 'M2 12h16a3 3 0 1 0-3-3M4 16h10a3 3 0 1 1-3 3M3 8h5a2.5 2.5 0 1 0-2.5-2.5',
+  left: 'M20 12H4m7-7-7 7 7 7',
+  right: 'M4 12h16m-7-7 7 7-7 7',
+  rewind: 'M12 5v14l-9-7zM21 5v14l-9-7z',
+  retry: 'M3 4v6h6M4 10a8.5 8.5 0 1 1 .7 6',
+  save: 'M18 12a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M14 3a9.5 9.5 0 0 1 0 18M13 12a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0',
+  edit: 'M4 4v7h7M4 11l5-5a7 7 0 1 1 5 12h-4',
+  join: 'M3 5v14l8-7zM11 5v14l8-7zM21 5v14',
+  star: 'M12 2l3 6.2 7 .9-5 5 1.2 7-6.2-3.3-6.2 3.3L7 14 2 9l7-1Z',
+};
+type SymbolName = keyof typeof symbols;
+const icon = (name: SymbolName) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${symbols[name]}"/></svg>`;
+const btn = (name: SymbolName, label: string, key = '', text = true) =>
+  `<button type="button" data-act="${name}" aria-label="${label}" title="${label}${key ? ' · ' + key : ''}">${icon(name)}${text ? '<span>' + label + '</span>' : ''}${key ? '<kbd>' + key + '</kbd>' : ''}</button>`;
+
+export function markup(level: TheaterLevel, hasNext: boolean) {
+  const withWind = !!level.crate;
+  return `<main class="th-stage th-${level.number}">
+    <div class="th-shell">
+    <header class="th-header">
+      <div class="th-group">${btn('back', '选关')}${btn('home', '主菜单', '', false)}</div>
+      <div class="th-title"><small>第二章 · 时间剧场</small><h1><b>${level.number}</b> ${level.name}</h1></div>
+      <div class="th-group">${btn('trail', '轨迹')}${btn('sound', '音效')}${btn('music', '音乐')}${btn('help', '玩法')}${btn('pause', '暂停', '', false)}</div>
+    </header>
+    <section class="th-screen" aria-label="${level.description}">
+      <canvas aria-label="从左侧出发，抵达右上方的青色时空环。"></canvas>
+      <div class="th-live"><i></i><span></span><time></time></div>
+      <div class="th-prompt" role="status"></div>
+      <div class="th-flash"></div>
+    </section>
+    <div class="th-rail">
+      <span class="th-count">${icon('save')} 影子 <b></b></span>
+      <div class="th-lines" aria-hidden="true">${Array.from({ length: level.slots + 1 }, () => '<div><i></i></div>').join('')}<em></em></div>
+      <span class="th-spark" title="可选挑战 · 在通关途中收集星星">${icon('star')}<span></span></span>
+      ${btn('edit', '改录', 'C')}${btn('retry', '重试', 'R')}
+    </div>
+    <div class="th-pad">
+      <div class="th-move">${btn('left', '向左', 'A', false)}${btn('right', '向右', 'D', false)}</div>
+      <div class="th-time">${btn('rewind', '倒带', 'Z')}${btn('join', '接力', 'Q')}${btn('save', '留影', 'E')}</div>
+      <div class="th-motion">${withWind ? btn('wind', '吹风', 'F') : ''}${btn('jump', '跳跃', '空格')}</div>
+    </div>
+    </div>
+    <dialog class="th-dialog">
+      <small>时间剧场 · ${level.number} ${level.name}</small>
+      <h2></h2>
+      <div class="th-rules">
+        <p>${icon('jump')}<span>左右跑动，空格跳跃。到达右上角的青色圆环即可过关。金星是额外挑战。</span></p>
+        <p>${icon('save')}<span>移动后自动录制。站稳按 E 留影，影子会重演你的动作，停在最后一帧。跳到它的帽子上能弹得更高。</span></p>
+        ${withWind ? '<p>' + icon('wind') + '<span>顶住箱子向前推。按 F 开关风力，可以吹动箱子。让影子朝前吹风，你在风中跳起或跑出平台，就能飞得更远。</span></p>' : ''}
+        <p>${icon('join')}<span>留影后按 Q 直接接力，或从头与影子一起行动。按 C 调整上一道影子的位置。</span></p>
+        <p>${icon('rewind')}<span>按住 Z 倒带。R 只重试这一趟，Esc 暂停。每段最多 90 秒。</span></p>
+      </div>
+      <p class="th-result"></p>
+      <div class="th-actions">
+        <button data-act="resume" class="primary">继续</button>
+        <button data-act="next" class="primary">${hasNext ? '下一关 →' : '返回选关'}</button>
+        <button data-act="replay">看回放</button>
+        <button data-act="reset">重新开始</button>
+      </div>
+    </dialog>
+  </main>`;
+}
+
+export function prompt(game: Theater): string {
+  const { frame: f, takes, level } = game;
+  const a = f.actor;
+  const n = takes.length;
+  const middle = level.platforms[1];
+  if (f.flight || a.x > middle.right + 16) return '抵达右侧的青色时空环';
+  if (n && !game.tick) return '移动，和影子一起出发　·　或按「接力」直接跟上';
+  if (a.y <= middle.top + 4 && a.x >= middle.left - 16) {
+    if (!level.crate) return '从平台边缘向右跳，穿过时空环';
+    if (game.ghosts().some((g) => g.facing === 1 && inWind(g, a.x, a.y)))
+      return a.x < middle.right - 100 ? '顺风跑向边缘再起跳' : '顺风向右冲出平台，或在风中起跳';
+    if (n === level.slots) {
+      const wind = takes.at(-1)!.at(-1)!.actor;
+      if (!wind.wind || wind.facing < 0 || wind.y !== middle.top) return '点「改录」，让影子在高台上朝右吹风';
+      return '走到紫色影子的前方，等风吹来';
+    }
+    if (!a.wind || a.facing < 0) return '在高台面朝右，点「吹风」';
+    return '保持风力，点「留影」留下第二道影子';
+  }
+  if (!n) {
+    if (!level.crate) return a.x < 391 ? '向右跑到高墙下，点「留影」' : '在墙边站稳，点「留影」记录动作';
+    if (f.crate! < 332) return '顶着货箱往右推，或用风把它吹到墙边';
+    if (!onCrate(level, a)) return '向右跳上货箱';
+    return '站在箱顶靠墙处，点「留影」';
+  }
+  const first = takes[0].at(-1)!.actor;
+  if (first.x < middle.left - 154 || (level.crate && !onCrate(level, first)))
+    return level.crate ? '点「改录」，把第一道影子留在靠墙的箱顶' : '点「改录」，把影子留得更靠近高墙';
+  if (level.crate && a.y > first.y + 5) return '先跳上货箱，再跳一次踩蓝影的帽子';
+  return '靠近蓝影再跳，踩帽子弹起时按住向右';
+}

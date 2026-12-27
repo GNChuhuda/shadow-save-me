@@ -2,13 +2,15 @@ import { isPulseTile } from '../core/rules';
 import type { LevelDefinition } from '../levels/schema';
 import { orbitLevels } from '../orbit/levels';
 import { getTheme } from '../scene/themes';
+import { theaterLevels } from '../theater/levels';
 import { getMechanisms, mechanismKey } from './mechanisms';
 import { routeBadges } from './routes';
 import type { LevelProgress } from './settings';
 
 export interface MenuCallbacks {
   readonly onStart: () => void;
-  readonly onStartOrbit: () => void;
+  readonly onStartTheater: () => void;
+  readonly onMiniGames: () => void;
   readonly onSelectLevel: () => void;
 }
 
@@ -113,6 +115,46 @@ const starEmblem = `<svg width="30" height="30" viewBox="-16 -16 32 32" fill="no
   <circle cx="5" cy="-10" r="1.8" fill="#c09bff"/>
 </svg>`;
 
+const theaterEmblem = `<svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+  <circle cx="18" cy="18" r="14" stroke="currentColor" stroke-width="1.6" opacity=".65"/>
+  <path d="M18 1v6m0 22v6M1 18h6m22 0h6" stroke="currentColor" stroke-width="1.8"/>
+  <path d="M14 10.5 25 18 14 25.5Z" fill="currentColor"/>
+</svg>`;
+
+const mazeEmblem = `<svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+  <path d="M13 4H4v28h28V4H18v6H10v10m0 6h10v-6m0-10h6v16m-6-10h-5v5"/>
+  <circle cx="4" cy="4" r="2.3" fill="currentColor"/>
+</svg>`;
+
+/** Side views echo the explorer, the recorded shadow and a possible jump arc. */
+function theaterPreview(wind: boolean): string {
+  const traveler = `<path d="M-6 -14q0-5 3-6h6q3 2 3 6l3 1v2H5q0 5-4 5l3 5-3 1-2-4-2 4-3-1 2-6q-2-1-2-4h-3v-2Z"/>
+    <path d="M-3 -9q-5-3-12 0l-4-2q3 8 14 5Z"/><circle cx="3" cy="-10" r="1" fill="#131d36"/>`;
+  return `<svg class="mini-theater" viewBox="0 0 210 118" fill="none" aria-hidden="true">
+    <g fill="currentColor">
+      <circle cx="126" cy="48" r="39" opacity=".13"/>
+      <circle cx="126" cy="48" r="32" opacity=".16"/>
+      <circle cx="126" cy="48" r="24" opacity=".65"/>
+      <path d="M8 100 48 39 76 69 101 54 126 80 167 36 205 75V118H8Z" opacity=".17"/>
+      <path d="M0 100 36 68 68 84 101 68 128 97 179 53 210 90V118H0Z" opacity=".23"/>
+    </g>
+    ${wind ? `
+      <path d="M0 103H36V66H82L58 118H0ZM169 68H210V118H190Z" fill="#121b35"/>
+      <path d="M0 103H36V66H82M169 68H210" stroke="currentColor" stroke-width="3"/>
+      <path d="M12 85h18v17H12ZM12 85l18 17M30 85 12 102" stroke="#ffd79a" stroke-width="2"/>
+      <g transform="translate(23 84)" fill="#99edff">${traveler}</g>
+      <g transform="translate(59 64)" fill="#d9bdff">${traveler}</g>
+      <path d="M71 50h39a6 6 0 1 0-6-6M81 56h60a5 5 0 1 1-5 5M93 63h16" stroke="#acfaff" stroke-width="2"/>
+      <g transform="translate(132 36) rotate(20)" fill="#fffbea">${traveler}</g>` : `
+      <path d="M0 99H82V60H125L110 118H0ZM157 48H210V118H183Z" fill="#121b35"/>
+      <path d="M0 99H82V60H125M157 48H210" stroke="currentColor" stroke-width="3"/>
+      <path d="M60 70Q75 -9 114 51" stroke="#fffbea" stroke-dasharray="3 4" stroke-width="1.7"/>
+      <g transform="translate(58 97)" fill="#99edff">${traveler}</g>
+      <g transform="translate(85 28) rotate(8)" fill="#fffbea">${traveler}</g>`}
+    <path transform="translate(185 ${wind ? 45 : 25})" d="M0 -12 3 -3 11 0 3 3 0 12 -3 3 -11 0 -3 -3Z" fill="#fff6cc"/>
+  </svg>`;
+}
+
 /** A sample reflection, rotated for each cover to avoid giving away the solution. */
 function orbitPreview(chain: boolean): string {
   const marks = Array.from({ length: 12 }, (_, i) => `
@@ -142,11 +184,14 @@ function orbitPreview(chain: boolean): string {
   </svg>`;
 }
 
-function progressSummary(levels: readonly LevelDefinition[], progress: Readonly<Record<string, LevelProgress>>): string {
-  const all = [...levels, ...orbitLevels];
-  const count = all.filter(({ id }) => progress[id]?.completed).length;
-  const dots = all.map(({ id }) => `<i class="${progress[id]?.completed ? 'done' : ''}"></i>`);
-  return `<span class="chapters">${dots.join('')} 已通关 ${count} / ${all.length}</span>`;
+function progressSummary(
+  stages: readonly { id: string }[],
+  progress: Readonly<Record<string, LevelProgress>>,
+  label = '主线',
+): string {
+  const count = stages.filter(({ id }) => progress[id]?.completed).length;
+  const dots = stages.map(({ id }) => `<i class="${progress[id]?.completed ? 'done' : ''}"></i>`);
+  return `<span class="chapters">${dots.join('')} ${label} ${count} / ${stages.length}</span>`;
 }
 
 export function showMainMenu(
@@ -159,7 +204,7 @@ export function showMainMenu(
     <main class="app screen-shell menu home">
       <div class="topline">
         <span class="eyebrow">${emblem} 时间回声</span>
-        ${progressSummary(levels, progress)}
+        ${progressSummary([...levels, ...theaterLevels], progress)}
       </div>
       <div class="stage" aria-hidden="true">
         <div class="orbit"></div>
@@ -169,25 +214,27 @@ export function showMainMenu(
       <section class="menu-card" aria-labelledby="game-title">
         <p class="menu-kicker">THREE STEPS BEHIND ME</p>
         <h1 id="game-title">三步后的<span>我</span></h1>
-        <p class="menu-lead">你先走，影子慢三步。<br>和过去的自己穿过迷宫，点亮星轨。</p>
+        <p class="menu-lead">在迷宫里，影子慢你三步。<br>在剧场里，它重演你的每个动作。</p>
         <div class="menu-actions">
-          <button class="primary menu-primary" id="start-game">
-            <svg width="17" height="18" viewBox="0 0 17 18" fill="currentColor" aria-hidden="true"><path d="M3 1 16 9 3 17Z"/></svg>开始游戏
+          <button class="chapter-entry" id="start-game" title="从第一关开始游戏">
+            ${mazeEmblem}<span><small>第一章</small>回声迷宫</span>
+          </button>
+          <button class="chapter-entry theater-entry" id="start-theater">
+            ${theaterEmblem}<span><small>第二章</small>时间剧场</span>
           </button>
           <button id="select-level">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 0h7v7H0zm9 0h7v7H9zM0 9h7v7H0zm9 0h7v7H9z"/></svg>关卡选择
           </button>
-          <button id="start-orbit" class="orbit-entry">
-            ${starEmblem} 第二章 · 星轨与影弦 <span aria-hidden="true">→</span>
-          </button>
+          <button id="mini-games">${starEmblem}小游戏</button>
         </div>
       </section>
-      <div class="menu-note"><kbd>W A S D</kbd> 或 <kbd>↑ ← ↓ →</kbd> 移动 <kbd>Z</kbd> 撤销</div>
+      <div class="menu-note"><kbd>W A S D</kbd> 或 <kbd>↑ ← ↓ →</kbd> 移动 <kbd>Z</kbd> 回退</div>
     </main>
   `;
 
   root.querySelector('#start-game')?.addEventListener('click', callbacks.onStart);
-  root.querySelector('#start-orbit')?.addEventListener('click', callbacks.onStartOrbit);
+  root.querySelector('#start-theater')?.addEventListener('click', callbacks.onStartTheater);
+  root.querySelector('#mini-games')?.addEventListener('click', callbacks.onMiniGames);
   root.querySelector('#select-level')?.addEventListener('click', callbacks.onSelectLevel);
 }
 
@@ -204,17 +251,18 @@ export function showLevelSelect(
   levels: readonly LevelDefinition[],
   callbacks: LevelSelectCallbacks,
   progress: Readonly<Record<string, LevelProgress>>,
+  focusTheater = false,
 ): void {
   root.innerHTML = `
     <main class="app screen-shell menu selection">
       <div class="topline">
         <button class="quiet-button" id="back-menu">← 主菜单</button>
-        ${progressSummary(levels, progress)}
+        ${progressSummary([...levels, ...theaterLevels], progress)}
       </div>
       <section class="select-panel" aria-labelledby="select-title">
         <div class="select-title-row">
           <h1 id="select-title">${emblem} 选择关卡</h1>
-          <button id="to-orbit" class="quiet-button" aria-controls="orbit-levels">第二章 · 星轨与影弦 ↓</button>
+          <button id="to-theater" class="quiet-button" aria-controls="theater-levels">第二章 · 时间剧场 ↓</button>
         </div>
         <p class="desc"><strong>第一章 · 回声迷宫</strong>　每条路线单独记录最佳步数。</p>
         <div class="level-list">
@@ -238,23 +286,26 @@ export function showLevelSelect(
             )
             .join('')}
         </div>
-        <section id="orbit-levels" aria-labelledby="orbit-title">
-          <h2 id="orbit-title">${starEmblem} 第二章 · 星轨与影弦</h2>
-          <div class="orbit-list">
-            ${orbitLevels.map((level) => {
-              const chain = level.targets.length > 1;
-              return `<button class="level-card orbit-option" data-level-id="${level.id}">
+        <section id="theater-levels" aria-labelledby="theater-title">
+          <h2 id="theater-title">${theaterEmblem} 第二章 · 时间剧场</h2>
+          <div class="feature-list">
+            ${theaterLevels.map((level) => {
+              const wind = level.slots === 2;
+              const collected = progress[level.id]?.routeBests?.spark !== undefined;
+              const starLabel = collected ? '已收集星星' : '尚未收集星星';
+              return `<button class="level-card feature-option" data-level-id="${level.id}">
                 <span class="level-heading">
                   <span class="level-number">${level.number}</span>
-                  <strong>${level.title}</strong>
+                  <strong>${level.name}</strong>
+                  <span class="stage-star${collected ? ' collected' : ''}" role="img" aria-label="${starLabel}" title="${starLabel}">${collected ? '★' : '☆'}</span>
                   <span class="level-arrow" aria-hidden="true">↗</span>
                 </span>
-                ${orbitPreview(chain)}
+                ${theaterPreview(wind)}
                 <span class="level-copy">
-                  <span class="level-theme">${chain ? '连续反射' : '影弦反射'}</span>
-                  <small>${chain ? '让星光连续两拍命中不同星环。' : '用你和影子之间的弦，把星光反射进星环。'}</small>
+                  <span class="level-theme">${wind ? '双影协作' : '录制影子'}</span>
+                  <small>${level.description}</small>
                 </span>
-                ${renderProgress(progress[level.id], '拍')}
+                ${renderProgress(progress[level.id], '个影子')}
               </button>`;
             }).join('')}
           </div>
@@ -263,12 +314,56 @@ export function showLevelSelect(
     </main>
   `;
 
-  root.querySelector('#back-menu')?.addEventListener('click', callbacks.onBack);
-  root.querySelector('#to-orbit')?.addEventListener('click', () => {
-    const section = root.querySelector('#orbit-levels');
+  bindLevelCards(root, callbacks);
+  const goToTheater = () => {
+    const section = root.querySelector('#theater-levels');
     section?.scrollIntoView({ block: 'start' });
     section?.querySelector('button')?.focus({ preventScroll: true });
-  });
+  };
+  root.querySelector('#to-theater')?.addEventListener('click', goToTheater);
+  if (focusTheater) goToTheater();
+}
+
+export function showMiniGames(
+  root: HTMLElement,
+  callbacks: LevelSelectCallbacks,
+  progress: Readonly<Record<string, LevelProgress>>,
+): void {
+  root.innerHTML = `
+    <main class="app screen-shell menu selection arcade">
+      <div class="topline">
+        <button class="quiet-button" id="back-menu">← 主菜单</button>
+        ${progressSummary(orbitLevels, progress, '小游戏')}
+      </div>
+      <section class="select-panel" aria-labelledby="orbit-title">
+        <p class="menu-kicker">小游戏 · 番外</p>
+        <h1 id="orbit-title">${starEmblem}星轨与影弦</h1>
+        <div class="feature-list">
+          ${orbitLevels.map((level, index) => {
+            const chain = level.targets.length > 1;
+            return `<button class="level-card feature-option" data-level-id="${level.id}">
+              <span class="level-heading">
+                <span class="level-number">${String(index + 1).padStart(2, '0')}</span>
+                <strong>${level.title}</strong>
+                <span class="level-arrow" aria-hidden="true">↗</span>
+              </span>
+              ${orbitPreview(chain)}
+              <span class="level-copy">
+                <span class="level-theme">${chain ? '连续反射' : '影弦反射'}</span>
+                <small>${chain ? '连续两拍，依次点亮两枚星环。' : '让你和影子之间的弦把星光反射进星环。'}</small>
+              </span>
+              ${renderProgress(progress[level.id], '拍')}
+            </button>`;
+          }).join('')}
+        </div>
+      </section>
+    </main>
+  `;
+  bindLevelCards(root, callbacks);
+}
+
+function bindLevelCards(root: HTMLElement, callbacks: LevelSelectCallbacks): void {
+  root.querySelector('#back-menu')?.addEventListener('click', callbacks.onBack);
   root.querySelectorAll<HTMLElement>('[data-level-id]').forEach((button) => {
     button.addEventListener('click', () => {
       const levelId = button.dataset.levelId;

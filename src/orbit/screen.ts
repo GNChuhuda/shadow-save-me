@@ -3,6 +3,7 @@ import type { Sound } from '../audio/sound';
 import { loadTrailEnabled, recordWin, saveTrailEnabled } from '../ui/settings';
 import { advance, initial, solve, trace, undo } from './engine';
 import type { Move, OrbitLevel } from './engine';
+import { orbitLevels } from './levels';
 import { mountSky } from './sky';
 import { createDial } from './dial';
 
@@ -27,14 +28,16 @@ const musicIcon = icon(
 
 function markup(level: OrbitLevel, hasNext: boolean): string {
   const chain = level.targets.length > 1;
+  // Keep the original ids and music slots, but number the bonus stages locally.
+  const stage = orbitLevels.findIndex(({ id }) => id === level.id) + 1;
   return `<main class="ast-game ast-${level.number}">
     <canvas class="ast-sky" aria-hidden="true"></canvas>
     <header class="ast-head">
       <div class="ast-links">
-        <button id="game-levels">${icon('M15 5l-7 7 7 7')}选关</button>
+        <button id="game-levels">${icon('M15 5l-7 7 7 7')}小游戏</button>
         <button id="game-menu" aria-label="主菜单">${icon('M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10')}<span>菜单</span></button>
       </div>
-      <div class="ast-brand">${sparkle}第二章 · 星轨与影弦${sparkle}</div>
+      <div class="ast-brand">${sparkle}番外 · 星轨与影弦${sparkle}</div>
       <div class="ast-toggles">
         <button id="trail" aria-pressed="false" aria-label="影子轨迹">${moon}轨迹</button>
         <button id="sound" aria-pressed="false" aria-label="音效">${soundIcon}音效</button>
@@ -49,7 +52,7 @@ function markup(level: OrbitLevel, hasNext: boolean): string {
       </section>
       <section class="ast-console" aria-label="星盘操作台">
       <div class="ast-heading">
-        <h1><span>${level.number}</span>${level.title}</h1>
+        <h1><span>${String(stage).padStart(2, '0')}</span>${level.title}</h1>
         <div class="ast-count">第 <strong id="turn">0</strong> 拍 <span>最短 ${level.par} 拍</span></div>
       </div>
       <div class="ast-mission">
@@ -100,12 +103,12 @@ function markup(level: OrbitLevel, hasNext: boolean): string {
     <dialog class="ast-modal ast-won" id="win-overlay" aria-labelledby="win-title">
       <div class="ast-crown">${sparkle}</div>
       <h2 id="win-title">${chain ? '双星共鸣' : '星环点亮'}</h2>
-      <p>第 ${level.number} 关 · ${level.title}</p>
+      <p>星盘第 ${stage} 关 · ${level.title}</p>
       <div class="ast-stats"></div>
       <div class="ast-finish">
         ${hasNext ? '<button class="ast-primary" id="win-next">下一关 →</button>' : ''}
         <button id="win-restart" ${hasNext ? '' : 'class="ast-primary"'}>再玩一次</button>
-        <button id="win-levels">选关</button>
+        <button id="win-levels">小游戏</button>
       </div>
     </dialog>
   </main>`;
@@ -276,7 +279,7 @@ export function mountOrbit(
     showPreview(null);
     if (!hint) {
       message =
-        level.number === 11
+        level.targets.length === 1
           ? '让影子落在 1 点，试着从另一侧截住光。'
           : '击中第一环时，看看影子下一拍能否到 8 点。';
     } else if (hint === 1) {

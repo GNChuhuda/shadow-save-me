@@ -1,0 +1,248 @@
+import type { TheaterLevel } from './levels';
+
+export const HZ = 60;
+export const WIDTH = 1200;
+export const HEIGHT = 600;
+export const HAT = 60;
+export const HALF = 16;
+export const BOX = 52;
+export const BOX_HEIGHT = 72;
+export const REACH = 282;
+export const MAX_TICKS = 90 * HZ;
+const GRAVITY = 1460;
+const RUN = 255;
+const JUMP = 580;
+const BOUNCE = 840;
+const FLIGHT = 580;
+
+export interface Actor {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
+  grounded: boolean;
+  wind: boolean;
+}
+export interface Frame {
+  actor: Actor;
+  crate?: number;
+  grace: number;
+  buffer: number;
+  flight: number;
+  spark: boolean;
+  won: boolean;
+  effect?: 'jump' | 'bounce' | 'land' | 'blast' | 'wind';
+}
+export interface Input {
+  move: -1 | 0 | 1;
+  jump?: boolean;
+  wind?: boolean;
+}
+export type Recording = readonly Frame[];
+export function initial(level: TheaterLevel): Frame {
+  return {
+    actor: { x: 76, y: level.platforms[0].top, vx: 0, vy: 0, facing: 1, grounded: true, wind: false },
+    crate: level.crate,
+    grace: 6,
+    buffer: 0,
+    flight: 0,
+    spark: false,
+    won: false,
+  };
+}
+
+// Each take is immutable after saving. Freezing the last pose gives the next
+// performer time to line up a jump even if they started much later.
+export function at(take: Recording, tick: number): Actor {
+  if (tick < take.length - 1) return take[tick].actor;
+  return { ...take[take.length - 1].actor, vx: 0 };
+}
+
+export function inWind(source: Actor, x: number, y: number): boolean {
+  const distance = source.facing * (x - source.x);
+  return source.wind && distance >= -22 && distance <= REACH && Math.abs(y - source.y) < 65;
+}
+
+export function onCrate(level: TheaterLevel, actor: Actor): boolean {
+  return level.crate !== undefined && actor.grounded && actor.y === level.platforms[0].top - BOX_HEIGHT;
+}
+
+// The crate rolls on the bottom deck. Recorded pushes are applied to the
+// current box, never by teleporting the box to a previously recorded position.
+function pushBox(level: TheaterLevel, center: number, actors: readonly Actor[]): number {
+  const deck = level.platforms[0];
+  let force = 0;
+  for (const a of actors) {
+    if (!a.grounded || a.y !== deck.top) continue;
+    const dx = center - a.x;
+    if (inWind(a, center, deck.top)) force += 260 * a.facing;
+    else if (Math.abs(dx) <= BOX + HALF + 5 && a.vx * dx > 0) force += a.vx * 0.68;
+  }
+  // A body against a wall cannot be squeezed through the back of the crate.
+  const live = actors[0];
+  const alongside = live.y > deck.top - BOX_HEIGHT && live.x < deck.right;
+  const left = alongside && live.x < center ? live.x + HALF : deck.left;
+  const right = alongside && live.x > center ? live.x - HALF : deck.right;
+  return Math.max(left + BOX, Math.min(right - BOX, center + force / HZ));
+}
+
+function approach(n: number, target: number, amount: number): number {
+  return n + Math.max(-amount, Math.min(amount, target - n));
+}
+
+export function advance(level: TheaterLevel, prev: Frame, ghosts: readonly Actor[], input: Input): Frame {
+  if (prev.won) return prev;
+  const a = { ...prev.actor };
+  const next: Frame = {
+    ...prev,
+    actor: a,
+    effect: undefined,
+    buffer: input.jump ? 8 : Math.max(0, prev.buffer - 1),
+    grace: a.grounded ? 6 : Math.max(0, prev.grace - 1),
+    flight: Math.max(0, prev.flight - 1),
+  };
+  if (input.wind && level.crate !== undefined) {
+    a.wind = !a.wind;
+    next.effect = 'wind';
+  }
+  if (input.move) a.facing = input.move;
+  if (!next.flight) a.vx = approach(a.vx, input.move * RUN, a.grounded ? 56 : 31);
+  if (next.crate !== undefined) next.crate = pushBox(level, next.crate, [a, ...ghosts]);
+  const surfaces = level.platforms.slice();
+  if (next.crate !== undefined) {
+    surfaces.push({ left: next.crate - BOX, right: next.crate + BOX, top: surfaces[0].top - BOX_HEIGHT });
+    if (onCrate(level, prev.actor)) {
+      a.x = Math.min(level.platforms[0].right - HALF, a.x + next.crate - prev.crate!);
+    }
+  }
+  const launch = (speed: number, effect: Frame['effect']) => {
+    a.vy = -speed;
+    next.buffer = next.grace = 0;
+    next.effect = effect;
+    a.grounded = false;
+  };
+  const jumping = next.buffer > 0 && next.grace > 0;
+  if (jumping) launch(JUMP, 'jump');
+  const startX = a.x;
+  a.x = Math.max(HALF, Math.min(WIDTH - HALF, a.x + a.vx / HZ));
+  for (const s of surfaces) {
+    if (a.y <= s.top) continue;
+    if (startX + HALF <= s.left && a.x + HALF > s.left) a.x = s.left - HALF;
+    if (startX - HALF >= s.right && a.x - HALF < s.right) a.x = s.right + HALF;
+  }
+  // Jumping in a gust or running off a ledge in it converts the waiting
+  // shadow's force into a ballistic flight. The caster never boosts itself.
+  const supported = surfaces.some((s) => s.top === a.y && a.x + HALF > s.left && a.x - HALF < s.right);
+  if (jumping || (a.grounded && !supported)) {
+    const gust = ghosts.find((g) => inWind(g, a.x, a.y));
+    if (gust) {
+      launch(JUMP, 'blast');
+      next.flight = 53;
+      a.vx = gust.facing * FLIGHT;
+      a.facing = gust.facing;
+    }
+  }
+  a.grounded = false;
+  a.vy += GRAVITY / HZ;
+  a.y += a.vy / HZ;
+  for (const s of surfaces) {
+    if (a.x + HALF <= s.left || a.x - HALF >= s.right || prev.actor.y > s.top || a.y < s.top) continue;
+    if (!prev.actor.grounded) next.effect = 'land';
+    a.y = s.top;
+    a.vy = 0;
+    a.grounded = true;
+    next.flight = 0;
+    next.grace = 6;
+  }
+  // One-way spring. No side collision with a shadow, and no accidental
+  // bounce when both copies start walking from the same spot.
+  if (a.vy > 0) {
+    for (const ghost of ghosts) {
+      const top = ghost.y - HAT;
+      if (!ghost.grounded || Math.abs(ghost.x - a.x) > 42 || prev.actor.y > top || a.y < top) continue;
+      a.y = top;
+      next.flight = 0;
+      launch(BOUNCE, 'bounce');
+      break;
+    }
+  }
+  if (!next.spark && Math.hypot(level.spark.x - a.x, level.spark.y - (a.y - 32)) < 30) next.spark = true;
+  const exit = level.platforms[level.platforms.length - 1];
+  next.won = a.grounded && a.y === exit.top && a.x >= level.goal - 22;
+  return next;
+}
+
+/** One reversible take, with earlier takes playing in parallel on the same clock. */
+export class Theater {
+  readonly takes: Recording[] = [];
+  private frames: Frame[];
+
+  constructor(readonly level: TheaterLevel) {
+    this.frames = [initial(level)];
+  }
+
+  get tick() {
+    return this.frames.length - 1;
+  }
+  get frame() {
+    return this.frames[this.tick];
+  }
+  get history(): Recording {
+    return this.frames;
+  }
+
+  ghosts(tick = this.tick): Actor[] {
+    return this.takes.map((take) => at(take, tick));
+  }
+
+  step(input: Input): boolean {
+    if (this.frame.won || this.tick >= MAX_TICKS) return false;
+    if (!this.tick && !input.move && !input.jump && !input.wind) return false;
+    const next = advance(this.level, this.frame, this.ghosts(this.tick + 1), input);
+    this.frames.push(next);
+    return true;
+  }
+
+  save(): boolean {
+    if (!this.tick || !this.frame.actor.grounded || this.frame.won || this.takes.length >= this.level.slots)
+      return false;
+    this.takes.push(this.frames);
+    this.retry();
+    return true;
+  }
+
+  retry(): void {
+    this.frames = [initial(this.level)];
+  }
+
+  // Skip choreography the player has already performed. A splice can only
+  // start at the end of the most recent take, with that exact world state.
+  join(): boolean {
+    const take = this.takes.at(-1);
+    if (!take || this.tick) return false;
+    this.frames = take.slice();
+    return true;
+  }
+
+  // Recover the original editable take, including its box and optional spark.
+  editLast(): boolean {
+    const take = this.takes.pop();
+    if (!take) return false;
+    this.frames = take.slice();
+    return true;
+  }
+
+  rewind(ticks: number): void {
+    this.frames.length = Math.max(1, this.frames.length - ticks);
+  }
+
+  recover(): void {
+    while (this.tick > 0) {
+      this.rewind(1);
+      const { x, y, grounded } = this.frame.actor;
+      if (grounded && this.level.platforms.some((p) => p.top === y && x >= p.left + 38 && x <= p.right - 38))
+        return;
+    }
+  }
+}

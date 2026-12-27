@@ -8,6 +8,8 @@ import type { Direction, GameState } from './core/types';
 import { getLevel, levels } from './levels';
 import { orbitLevels } from './orbit/levels';
 import { mountOrbit } from './orbit/screen';
+import { theaterLevels } from './theater/levels';
+import { mountTheater } from './theater/screen';
 import type { LevelDefinition } from './levels/schema';
 import type { SceneView } from './scene/SceneView';
 import { bindGameControls } from './ui/controls';
@@ -31,7 +33,7 @@ import {
   saveLettersEnabled,
   saveTrailEnabled,
 } from './ui/settings';
-import { showGameScreen, showLevelSelect, showMainMenu } from './ui/screens';
+import { showGameScreen, showLevelSelect, showMainMenu, showMiniGames } from './ui/screens';
 
 function getAppRoot(): HTMLElement {
   const element = document.querySelector<HTMLElement>('#app');
@@ -65,19 +67,26 @@ function openMenu(): void {
   leaveLevel();
   showMainMenu(root, levels, loadProgress(), {
     onStart: () => startLevel(levels[0].id),
-    onStartOrbit: () => startLevel(orbitLevels[0].id),
-    onSelectLevel: openLevelSelect,
+    onStartTheater: () => startLevel(theaterLevels[0].id),
+    onMiniGames: openMiniGames,
+    onSelectLevel: () => openLevelSelect(),
   });
   void showMenuScene();
 }
 
-function openLevelSelect(): void {
+function openMiniGames(): void {
+  leaveLevel();
+  showMiniGames(root, { onBack: openMenu, onSelect: startLevel }, loadProgress());
+}
+
+function openLevelSelect(focusTheater = false): void {
   leaveLevel();
   showLevelSelect(
     root,
     levels,
     { onBack: openMenu, onSelect: startLevel },
     loadProgress(),
+    focusTheater,
   );
 }
 
@@ -92,12 +101,21 @@ function leaveLevel(nextLevel: { number: number } | null = null): void {
 }
 
 function startLevel(levelId: string): void {
+  const stage = theaterLevels.find(candidate => candidate.id === levelId);
+  if (stage) {
+    leaveLevel(stage);
+    const next = theaterLevels.find(candidate => candidate.number === stage.number + 1);
+    removeGameControls = mountTheater(root, stage, sound, {
+      menu: openMenu, levels: () => openLevelSelect(true), next: next && (() => startLevel(next.id)),
+    });
+    return;
+  }
   const orbit = orbitLevels.find(candidate => candidate.id === levelId);
   if (orbit) {
     leaveLevel(orbit);
     const next = orbitLevels.find(candidate => candidate.number === orbit.number + 1);
     removeGameControls = mountOrbit(root, orbit, sound, {
-      menu: openMenu, levels: openLevelSelect, next: next && (() => startLevel(next.id)),
+      menu: openMenu, levels: openMiniGames, next: next && (() => startLevel(next.id)),
     });
     return;
   }
@@ -107,7 +125,7 @@ function startLevel(levelId: string): void {
   leaveLevel(level);
   showGameScreen(root, level, {
     onBackToMenu: openMenu,
-    onBackToLevels: openLevelSelect,
+    onBackToLevels: () => openLevelSelect(),
   });
   const mounted = mountLevel(level);
   void enterScene(level, mounted);
@@ -170,7 +188,7 @@ function mountLevel(level: LevelDefinition): Session {
     elements.musicButton.setAttribute('aria-pressed', String(!sound.music.isMuted));
   };
 
-  const nextLevel = [...levels, ...orbitLevels].find((candidate) => candidate.number === level.number + 1);
+  const nextLevel = [...levels, ...theaterLevels].find((candidate) => candidate.number === level.number + 1);
   const nextButton = root.querySelector<HTMLButtonElement>('#win-next');
   if (nextButton) nextButton.hidden = !nextLevel;
 
@@ -363,7 +381,11 @@ function mountLevel(level: LevelDefinition): Session {
 }
 
 // Allow direct playtests of a chapter without changing the default start screen.
-const requested = new URLSearchParams(location.search).get('level');
-const entrance = orbitLevels.find(level => String(level.number) === requested);
+const params = new URLSearchParams(location.search);
+const mini = params.get('mini');
+const entrance = mini === null
+  ? [...levels, ...theaterLevels].find(level => String(level.number) === params.get('level'))
+  : orbitLevels.find((_, index) => String(index + 1) === mini);
 if (entrance) startLevel(entrance.id);
+else if (mini !== null) openMiniGames();
 else openMenu();
