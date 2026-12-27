@@ -1,4 +1,5 @@
 import type { TheaterLevel } from './levels';
+import { cars, LEFT_MARK, RIGHT_MARK, type CableCar } from './rail';
 
 export const HZ = 60;
 export const WIDTH = 1200;
@@ -32,7 +33,10 @@ export interface Frame {
   flight: number;
   spark: boolean;
   won: boolean;
-  effect?: 'jump' | 'bounce' | 'land' | 'blast' | 'wind';
+  effect?: 'jump' | 'bounce' | 'land' | 'blast' | 'wind' | 'lift';
+  /** Position of the cable driver at this tick, including while airborne. */
+  cable?: number;
+  ride?: 0 | 1;
 }
 export interface Input {
   move: -1 | 0 | 1;
@@ -40,6 +44,20 @@ export interface Input {
   wind?: boolean;
 }
 export type Recording = readonly Frame[];
+
+/** Index the actual take, so waiting and extra jumps also move the cues. */
+function cues(level: TheaterLevel, take: Recording) {
+  const jumps: number[] = [];
+  let far = -1,
+    back = -1;
+  for (let t = 1; t < take.length; t++) {
+    const { actor, effect } = take[t];
+    if (effect === 'jump' && actor.x >= level.platforms[0].right - 182) jumps.push(t);
+    if (far < 0 && actor.x >= RIGHT_MARK) far = t;
+    if (back < 0 && far >= 0 && actor.x <= LEFT_MARK) back = t;
+  }
+  return { jumps, far, back };
+}
 export function initial(level: TheaterLevel): Frame {
   return {
     actor: { x: 76, y: level.platforms[0].top, vx: 0, vy: 0, facing: 1, grounded: true, wind: false },
@@ -91,7 +109,13 @@ function approach(n: number, target: number, amount: number): number {
   return n + Math.max(-amount, Math.min(amount, target - n));
 }
 
-export function advance(level: TheaterLevel, prev: Frame, ghosts: readonly Actor[], input: Input): Frame {
+export function advance(
+  level: TheaterLevel,
+  prev: Frame,
+  ghosts: readonly Actor[],
+  input: Input,
+  previousGhosts: readonly Actor[] = []
+): Frame {
   if (prev.won) return prev;
   const a = { ...prev.actor };
   const next: Frame = {
@@ -108,6 +132,16 @@ export function advance(level: TheaterLevel, prev: Frame, ghosts: readonly Actor
   }
   if (input.move) a.facing = input.move;
   if (!next.flight) a.vx = approach(a.vx, input.move * RUN, a.grounded ? 56 : 31);
+  const rail = level.motion === 'rail';
+  let lifts: CableCar[] = [];
+  if (rail) {
+    next.cable = ghosts[0]?.x;
+    lifts = cars(next.cable);
+    if (prev.ride !== undefined) {
+      a.x += lifts[prev.ride].x - cars(prev.cable)[prev.ride].x;
+    }
+    next.ride = undefined;
+  }
   if (next.crate !== undefined) next.crate = pushBox(level, next.crate, [a, ...ghosts]);
   const surfaces = level.platforms.slice();
   if (next.crate !== undefined) {
@@ -133,7 +167,8 @@ export function advance(level: TheaterLevel, prev: Frame, ghosts: readonly Actor
   }
   // Jumping in a gust or running off a ledge in it converts the waiting
   // shadow's force into a ballistic flight. The caster never boosts itself.
-  const supported = surfaces.some((s) => s.top === a.y && a.x + HALF > s.left && a.x - HALF < s.right);
+  const landings = rail ? [...surfaces, ...lifts] : surfaces;
+  const supported = landings.some((s) => s.top === a.y && a.x + HALF > s.left && a.x - HALF < s.right);
   if (jumping || (a.grounded && !supported)) {
     const gust = ghosts.find((g) => inWind(g, a.x, a.y));
     if (gust) {
@@ -146,18 +181,38 @@ export function advance(level: TheaterLevel, prev: Frame, ghosts: readonly Actor
   a.grounded = false;
   a.vy += GRAVITY / HZ;
   a.y += a.vy / HZ;
-  for (const s of surfaces) {
+  // The suspended cars are one-way decks. Their sides never wall off the lower lane.
+  for (const s of landings) {
     if (a.x + HALF <= s.left || a.x - HALF >= s.right || prev.actor.y > s.top || a.y < s.top) continue;
     if (!prev.actor.grounded) next.effect = 'land';
     a.y = s.top;
     a.vy = 0;
     a.grounded = true;
+    if ('car' in s) next.ride = (s as CableCar).car;
     next.flight = 0;
     next.grace = 6;
   }
   // One-way spring. No side collision with a shadow, and no accidental
   // bounce when both copies start walking from the same spot.
-  if (a.vy > 0) {
+  if (level.motion === 'lift') {
+    const g = ghosts[0],
+      before = previousGhosts[0];
+    // Sweep both surfaces. A rising hat can catch the player's feet even
+    // before the player's own jump has reached its apex.
+    if (
+      g &&
+      before &&
+      g.vy < 0 &&
+      g.y < before.y &&
+      Math.abs(g.x - a.x) <= 46 &&
+      prev.actor.y <= before.y - HAT &&
+      a.y >= g.y - HAT
+    ) {
+      a.y = g.y - HAT;
+      launch(BOUNCE + Math.min(120, -g.vy * 0.28), 'lift');
+    }
+  }
+  if (!rail && a.vy > 0) {
     for (const ghost of ghosts) {
       const top = ghost.y - HAT;
       if (!ghost.grounded || Math.abs(ghost.x - a.x) > 42 || prev.actor.y > top || a.y < top) continue;
@@ -176,9 +231,11 @@ export function advance(level: TheaterLevel, prev: Frame, ghosts: readonly Actor
 /** One reversible take, with earlier takes playing in parallel on the same clock. */
 export class Theater {
   readonly takes: Recording[] = [];
+  marks: ReturnType<typeof cues>;
   private frames: Frame[];
 
   constructor(readonly level: TheaterLevel) {
+    this.marks = cues(level, []);
     this.frames = [initial(level)];
   }
 
@@ -196,10 +253,29 @@ export class Theater {
     return this.takes.map((take) => at(take, tick));
   }
 
+  /** Upcoming upward contacts are signaled before the ghost leaves the floor. */
+  jumpLead(tick = this.tick) {
+    const jump = this.marks.jumps.find((t) => t >= tick);
+    return jump === undefined ? Infinity : jump - tick;
+  }
+
+  timeToJump(tick = this.tick) {
+    const f = this.frames[tick];
+    if (this.level.motion === 'rail') return f.ride === 0 && (f.cable ?? 0) > RIGHT_MARK - 60;
+    const lead = this.jumpLead(tick);
+    return lead >= 11 && lead <= 39;
+  }
+
   step(input: Input): boolean {
     if (this.frame.won || this.tick >= MAX_TICKS) return false;
     if (!this.tick && !input.move && !input.jump && !input.wind) return false;
-    const next = advance(this.level, this.frame, this.ghosts(this.tick + 1), input);
+    const next = advance(
+      this.level,
+      this.frame,
+      this.ghosts(this.tick + 1),
+      input,
+      this.level.motion === 'lift' ? this.ghosts() : undefined
+    );
     this.frames.push(next);
     return true;
   }
@@ -207,6 +283,7 @@ export class Theater {
   save(): boolean {
     if (!this.tick || !this.frame.actor.grounded || this.frame.won || this.takes.length >= this.level.slots)
       return false;
+    if (this.level.motion) this.marks = cues(this.level, this.frames);
     this.takes.push(this.frames);
     this.retry();
     return true;
@@ -216,11 +293,17 @@ export class Theater {
     this.frames = [initial(this.level)];
   }
 
+  reset(): void {
+    this.takes.length = 0;
+    this.marks = cues(this.level, []);
+    this.retry();
+  }
+
   // Skip choreography the player has already performed. A splice can only
   // start at the end of the most recent take, with that exact world state.
   join(): boolean {
     const take = this.takes.at(-1);
-    if (!take || this.tick) return false;
+    if (this.level.motion || !take || this.tick) return false;
     this.frames = take.slice();
     return true;
   }
@@ -229,6 +312,7 @@ export class Theater {
   editLast(): boolean {
     const take = this.takes.pop();
     if (!take) return false;
+    if (this.level.motion) this.marks = cues(this.level, []);
     this.frames = take.slice();
     return true;
   }

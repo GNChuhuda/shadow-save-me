@@ -8,6 +8,7 @@ const tracks = [
   new URL('./music/04-turning-sky.mp3', import.meta.url).href,
   new URL('./music/05-clockwork-bridge.mp3', import.meta.url).href,
   new URL('./music/06-starlit-chord.mp3', import.meta.url).href,
+  new URL('./music/07-sky-chase.mp3', import.meta.url).href,
 ];
 
 // The masters are matched to about -22 LUFS. Leave room for steps and gates.

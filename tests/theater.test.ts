@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { BOX, HALF, HAT, HEIGHT, REACH, Theater, initial, onCrate } from '../src/theater/engine';
 import type { Input } from '../src/theater/engine';
 import { theaterLevels } from '../src/theater/levels';
+import { cars } from '../src/theater/rail';
 
-const [tower, bridge] = theaterLevels;
+const [tower, bridge, lift, rail] = theaterLevels;
 
 // Horizontal movement is held. Jump and wind are separate key presses.
 function play(game: Theater, ticks: number, { move, jump, wind }: Input = { move: 1 }) {
+  if (!ticks) return;
   game.step({ move, jump, wind });
   for (let i = 1; i < ticks; i++) game.step({ move });
 }
@@ -27,6 +29,139 @@ function reachBridge() {
   return game;
 }
 
+describe('时间剧场 · 凌空', () => {
+  function recordJump(wait = 0) {
+    const game = new Theater(lift);
+    play(game, 140);
+    play(game, wait, { move: 0 });
+    play(game, 60, { move: 1, jump: true });
+    expect(game.save()).toBe(true);
+    expect(game.join()).toBe(false);
+    return game;
+  }
+
+  it('墙边静止的影子能弹跳，但仍够不到高墙', () => {
+    const game = new Theater(lift);
+    play(game, 140);
+    expect(game.save()).toBe(true);
+    play(game, 150);
+    play(game, 260, { move: 1, jump: true });
+    expect(game.history.some((f) => f.effect === 'bounce')).toBe(true);
+    expect(Math.min(...game.history.map((f) => f.actor.y))).toBeGreaterThan(lift.platforms[1].top);
+    expect(game.frame.won).toBe(false);
+  });
+
+  it('跟影子同时起跳够不到帽顶，在金色时机内先跳才能上墙', () => {
+    const game = recordJump();
+    play(game, 140);
+    play(game, 150, { move: 1, jump: true });
+    expect(game.frame.actor.x).toBe(lift.platforms[0].right - HALF);
+    expect(game.history.some((f) => f.effect === 'lift')).toBe(false);
+    for (const lead of [11, 21, 39]) {
+      game.retry();
+      play(game, 141 - lead);
+      expect(game.timeToJump()).toBe(true);
+      play(game, 102, { move: 1, jump: true });
+      expect(game.frame.actor.y).toBe(lift.platforms[1].top);
+      const tick = game.history.findIndex((f) => f.effect === 'lift');
+      expect(game.ghosts(tick)[0].vy).toBeLessThan(0);
+      expect(game.ghosts(tick)[0].grounded).toBe(false);
+    }
+  });
+
+  it('信号跟随录制的停顿，倒带和改录后正确更新，能摘星过关', () => {
+    const game = recordJump(55);
+    play(game, 120);
+    expect(game.timeToJump()).toBe(false);
+    play(game, 55);
+    expect(game.timeToJump()).toBe(true);
+    play(game, 31, { move: 1, jump: true });
+    const before = game.frame;
+    game.rewind(31);
+    expect(game.timeToJump()).toBe(true);
+    play(game, 31, { move: 1, jump: true });
+    expect(game.frame).toEqual(before);
+    play(game, 70);
+    play(game, 90, { move: 1, jump: true });
+    expect(game.frame).toMatchObject({ spark: true, won: true });
+    game.retry();
+    expect(game.editLast()).toBe(true);
+    game.rewind(60);
+    expect(game.save()).toBe(true);
+    expect(game.jumpLead()).toBe(Infinity);
+  });
+});
+
+describe('时间剧场 · 双轨', () => {
+  function ride(back: boolean) {
+    const game = new Theater(rail);
+    play(game, 185);
+    play(game, 55, { move: 0 });
+    if (back) play(game, 156, { move: -1 });
+    expect(game.save()).toBe(true);
+    expect(game.join()).toBe(false);
+    play(game, 10);
+    play(game, 40, { move: 1, jump: true });
+    expect(game.frame.ride).toBe(0);
+    return game;
+  }
+
+  it('缆车只受回放驱动，停在起点时无法换乘', () => {
+    const game = new Theater(rail);
+    play(game, 10);
+    expect(game.save()).toBe(true);
+    play(game, 10);
+    play(game, 40, { move: 1, jump: true });
+    play(game, 136, { move: 0 });
+    expect(game.frame.ride).toBe(0);
+    expect(cars(game.frame.cable)).toEqual(cars());
+    play(game, 118, { move: 1, jump: true });
+    expect(game.frame.actor.y).toBe(rail.platforms[1].top);
+    expect(game.history.some((f) => f.ride === 1)).toBe(false);
+    expect(game.frame.won).toBe(false);
+  });
+
+  it('只录单程能换乘，却不能抵达终点', () => {
+    const game = ride(false);
+    play(game, 136, { move: 0 });
+    play(game, 42, { move: 1, jump: true });
+    play(game, 166, { move: 0 });
+    expect(game.frame.ride).toBe(1);
+    play(game, 106, { move: 1, jump: true });
+    expect(game.frame.won).toBe(false);
+    expect(game.frame.actor.y).toBe(rail.platforms[1].top);
+  });
+
+  it('两车反向行驶，玩家随车移动，回退到换乘前可以重走同一段', () => {
+    const game = ride(true);
+    const from = cars(game.frame.cable);
+    play(game, 136, { move: 0 });
+    const near = cars(game.frame.cable);
+    expect(near[0].x).toBeGreaterThan(from[0].x);
+    expect(near[1].x).toBeLessThan(from[1].x);
+    expect(game.timeToJump()).toBe(true);
+    const cross = () => {
+      play(game, 42, { move: 1, jump: true });
+      expect(game.frame.ride).toBe(1);
+      const rider = game.frame.actor.x;
+      play(game, 166, { move: 0 });
+      expect(game.frame.actor.x - rider).toBeGreaterThan(190);
+    };
+    cross();
+    const before = game.frame;
+    game.rewind(208);
+    expect(game.frame.ride).toBe(0);
+    cross();
+    expect(game.frame).toEqual(before);
+    play(game, 100, { move: 1, jump: true });
+    expect(game.frame).toMatchObject({ won: true, spark: true });
+    expect(game.history.every((f, i) => !i || f.cable === game.ghosts(i)[0].x)).toBe(true);
+    game.reset();
+    expect(game.takes.length).toBe(0);
+    expect(game.frame).toEqual(initial(rail));
+  });
+});
+
 describe('时间剧场 · 借肩', () => {
   it('首个动作前时间静止，空录、空中和满格时不能存影', () => {
     const game = new Theater(tower);
@@ -46,7 +181,7 @@ describe('时间剧场 · 借肩', () => {
   });
 
   it('单人贴墙跳和站在箱上跳都无法登高', () => {
-    for (const level of theaterLevels) {
+    for (const level of [tower, bridge]) {
       const game = new Theater(level);
       if (level === tower) play(game, 115);
       else climbBox(game);

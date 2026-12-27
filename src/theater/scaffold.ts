@@ -4,10 +4,12 @@ type Paint = string | CanvasGradient;
 
 /** Architectural foreground. Every detail is clipped to a solid collision slab. */
 export function drawScaffold(ctx: CanvasRenderingContext2D, level: TheaterLevel): void {
-  const night = level.number === 12;
+  const island = level.number === 13;
+  const railway = level.number === 14;
+  const night = level.number === 12 || railway;
   const ink = '#12132b';
-  const iron = night ? '#334776' : '#4e4667';
-  const rim = night ? '#6684ac' : '#987384';
+  const iron = island ? '#1d4e5b' : railway ? '#443969' : night ? '#334776' : '#4e4667';
+  const rim = island ? '#78b2af' : railway ? '#9179be' : night ? '#6684ac' : '#987384';
   const bronze = night ? '#97655a' : '#ac6151';
   const brass = night ? '#e9a46d' : '#ffc277';
 
@@ -111,7 +113,16 @@ export function drawScaffold(ctx: CanvasRenderingContext2D, level: TheaterLevel)
     circle(0, 0, 85, wash(-85, 170, bronze, '#62394c', '#382440'));
     circle(0, 0, 81, wash(-81, 162, brass, bronze, '#634054'));
     circle(0, 0, 79, ink);
-    circle(0, 0, 74, night ? wash(-74, 148, '#23385f', '#48829b') : wash(-74, 148, '#b57666', '#794a58'));
+    circle(
+      0,
+      0,
+      74,
+      island
+        ? wash(-74, 148, '#224959', '#417776')
+        : night
+          ? wash(-74, 148, '#23385f', '#48829b')
+          : wash(-74, 148, '#b57666', '#794a58')
+    );
     for (let i = 0; i < 12; i++) {
       ctx.rotate(Math.PI / 6);
       stud(0, -85);
@@ -131,7 +142,14 @@ export function drawScaffold(ctx: CanvasRenderingContext2D, level: TheaterLevel)
         shape('M-1 -49L0 -57L1 -49L0 -24Z', '#ffc27a78');
       }
     }
-    if (night) {
+    if (island) {
+      for (let i = 0; i < 8; i++) {
+        ctx.rotate(Math.PI / 4);
+        const tip = i % 2 ? 67 : 37;
+        shape(`M-9 -9L0 ${-tip}L9 -9L0 0Z`, '#ca8c5d');
+        shape(`M-9 -9L0 ${-tip}V0Z`, '#ffdf98');
+      }
+    } else if (night) {
       circle(0, 0, 22, ink);
       circle(0, 0, 19, wash(-19, 38, brass, bronze, '#4c3048'));
     } else {
@@ -175,8 +193,8 @@ export function drawScaffold(ctx: CanvasRenderingContext2D, level: TheaterLevel)
   }
 
   function roof(width: number) {
-    const cap = night ? '#9de7ed' : '#ffdc99';
-    const boards = night ? '#487d89' : '#b66e4b';
+    const cap = railway ? '#cec9fa' : night ? '#9de7ed' : '#ffdc99';
+    const boards = railway ? '#726799' : night ? '#487d89' : '#b66e4b';
     const segments = Math.max(1, Math.round(width / 47));
     const span = width / segments;
     box(0, 0, width, 27, ink);
@@ -222,9 +240,9 @@ export function drawScaffold(ctx: CanvasRenderingContext2D, level: TheaterLevel)
         box(x, 30 * j, 55, 1, '#fff3cf12');
       }
     }
-    if (i === 0) {
+    if (railway ? top >= 470 : i === 0) {
       truss(width);
-    } else if (i === 1) {
+    } else if (!railway && i === 1) {
       gallery(width, 243);
       mechanism(width);
     } else {

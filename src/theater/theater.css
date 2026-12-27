@@ -16,6 +16,18 @@
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
+.th-13 {
+  --accent: #9cf1d7;
+  --soft: #fff2bb;
+  --outline: #aadfc950;
+  --halo: #3a827252;
+}
+.th-14 {
+  --accent: #e0c3ff;
+  --soft: #fdedff;
+  --outline: #caa4fd45;
+  --halo: #6955ae50;
+}
 .th-12 {
   --accent: #afeeff;
   --soft: #daf9ff;
@@ -29,6 +41,18 @@
   width: 20px;
   height: 20px;
   flex: none;
+}
+/* Some mobile browsers reset selection rules on native form controls. Keep
+   the button itself as the touch target even over a label, keycap or icon. */
+.th-stage button,
+.th-stage button * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.th-stage button * {
+  pointer-events: none;
 }
 .th-stage button {
   display: inline-flex;
@@ -152,6 +176,11 @@
   height: 7px;
   width: 7px;
 }
+.th-prompt.cue {
+  color: #301b22;
+  background: #ffda84;
+  box-shadow: 0 0 22px #ffc45280;
+}
 .th-live.active i {
   background: #ff7165;
   box-shadow: 0 0 12px #ef6f64;
@@ -241,6 +270,7 @@
 .th-pad {
   justify-content: space-between;
   gap: 8px;
+  touch-action: none;
 }
 .th-pad button {
   font-size: 15px;
@@ -460,7 +490,7 @@
     width: 30px;
     height: 30px;
   }
-  .th-11 .th-motion button {
+  .th-motion button:only-child {
     flex-direction: row;
     font-size: 15px;
   }
@@ -470,8 +500,7 @@
     bottom: 6px;
     padding: 5px 9px;
   }
-  .th-stage,
-  .th-pad {
+  .th-stage {
     touch-action: none;
   }
   .th-dialog {

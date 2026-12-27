@@ -62,6 +62,7 @@ export function mountTheater(
     wind = false,
     trail = loadTrailEnabled();
   let replay: number | null = null;
+  let slow = false;
   let message = '',
     messageUntil = 0,
     winDelay = 0;
@@ -121,8 +122,7 @@ export function mountTheater(
     if (action === 'resume') return close();
     if (action === 'reset') {
       close();
-      game.takes.length = 0;
-      game.retry();
+      game.reset();
       replay = null;
       winDelay = messageUntil = 0;
       sound.play('undo');
@@ -134,7 +134,9 @@ export function mountTheater(
       return;
     }
     if (dialog.open) return;
-    if (action === 'trail') saveTrailEnabled((trail = !trail));
+    if (action === 'slow' && level.motion) {
+      slow = !slow;
+    } else if (action === 'trail') saveTrailEnabled((trail = !trail));
     else if (action === 'sound') sound.setMuted(!sound.isMuted);
     else if (action === 'music') sound.music.setMuted(!sound.music.isMuted);
     else if (action === 'pause' || action === 'help') {
@@ -192,16 +194,29 @@ export function mountTheater(
     held.delete(token);
     if (action && !down(action)) btn(action).classList.remove('active');
   }
+  // Safari can start text selection independently of pointer capture. Only
+  // suppress native touch handling on controls driven directly by pointerdown.
+  // Leave click-based controls (save, join, etc.) and keyboard focus intact.
+  const preventNative = (e: Event) => {
+    if (e.cancelable) e.preventDefault();
+  };
+  const pad = find('.th-pad');
+  pad.addEventListener('selectstart', preventNative);
+  pad.addEventListener('dragstart', preventNative);
+  const releasePointer = (e: PointerEvent) => lift(String(e.pointerId));
   for (const button of buttons) {
     const action = button.dataset.act!;
     if (['left', 'right', 'rewind', 'jump', 'wind'].includes(action)) {
+      button.addEventListener('touchstart', preventNative, { passive: false });
       button.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0) return;
+        if (button.disabled || e.button !== 0) return;
         e.preventDefault();
         button.setPointerCapture(e.pointerId);
         press(String(e.pointerId), action);
       });
-      button.addEventListener('lostpointercapture', (e) => lift(String(e.pointerId)));
+      button.addEventListener('pointerup', releasePointer);
+      button.addEventListener('pointercancel', releasePointer);
+      button.addEventListener('lostpointercapture', releasePointer);
       button.addEventListener('click', (e) => {
         if (e.detail === 0) act(action);
       });
@@ -211,7 +226,7 @@ export function mountTheater(
     'keydown',
     (e) => {
       if (dialog.open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
-      const action = keys[e.code];
+      const action = e.code === 'KeyQ' && level.motion ? 'slow' : keys[e.code];
       if (!action) return;
       e.preventDefault();
       if (!e.repeat) press(e.code, action);
@@ -235,7 +250,7 @@ export function mountTheater(
     },
     options
   );
-  root.querySelector('.th-shell')!.addEventListener('contextmenu', (e) => e.preventDefault());
+  find('.th-shell').addEventListener('contextmenu', preventNative);
 
   function step() {
     if (replay !== null) {
@@ -275,7 +290,9 @@ export function mountTheater(
       tell('已回到安全位置，调整起跳点再试');
       sound.play('undo');
     } else if (f.spark && !before.spark) sound.play('unlock');
+    else if (f.effect === 'lift') sound.play('gate');
     else if (f.effect === 'bounce') sound.play('echo');
+    else if (f.ride !== undefined && f.effect === 'land') sound.play('echo');
     else if (f.effect === 'blast') sound.play('gate');
     else if (f.effect === 'jump' || f.effect === 'land') sound.play('step');
     else if (f.effect === 'wind') sound.play('tap');
@@ -316,7 +333,11 @@ export function mountTheater(
     marker.style.left = (100 * tick) / duration + '%';
     set(starCount, f.spark ? '1 / 1' : '0 / 1');
     spark.classList.toggle('lit', f.spark);
-    btn('join').disabled = busy || !n || !!tick;
+    if (!level.motion) btn('join').disabled = busy || !n || !!tick;
+    else {
+      btn('slow').setAttribute('aria-pressed', String(slow));
+      hint.classList.toggle('cue', !busy && !reverse && game.frame.actor.grounded && game.timeToJump());
+    }
     btn('save').disabled = busy || n >= level.slots || !tick || !f.actor.grounded;
     btn('edit').disabled = busy || !n;
     btn('retry').disabled = busy || !tick;
@@ -341,7 +362,7 @@ export function mountTheater(
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     if (!dialog.open) {
-      acc += dt;
+      acc += slow && !game.frame.won ? dt * 0.5 : dt;
       seconds += dt;
       while (acc >= 1 / HZ && !dialog.open) {
         step();

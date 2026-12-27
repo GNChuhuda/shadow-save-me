@@ -1,9 +1,6 @@
 type Paint = string | CanvasGradient;
 
-/** Paint once at logical size, with the caller's backing-store scale already applied. */
-export function drawBackdrop(ctx: CanvasRenderingContext2D, levelNumber: number): void {
-  const night = levelNumber === 12;
-  let seed = night ? 97 : 13;
+function brushes(ctx: CanvasRenderingContext2D, seed: number) {
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
@@ -46,7 +43,23 @@ export function drawBackdrop(ctx: CanvasRenderingContext2D, levelNumber: number)
     }
   }
 
+  return { ctx, random, gradient, rect, disk, glow, path };
+}
+
+type Brushes = ReturnType<typeof brushes>;
+
+/** Paint once at logical size, with the caller's backing-store scale already applied. */
+export function drawBackdrop(ctx: CanvasRenderingContext2D, levelNumber: number): void {
+  const night = levelNumber === 12;
+  const brush = brushes(ctx, night ? 97 : 13);
   ctx.save();
+  if (levelNumber === 13 || levelNumber === 14) {
+    if (levelNumber === 13) drawCloudIslands(brush);
+    else drawAuroraExpress(brush);
+    ctx.restore();
+    return;
+  }
+  const { random, gradient, rect, disk, glow, path } = brush;
   rect(
     night
       ? gradient(0, 520, '#161538', '#34478b', '#5fa9c3', '#9ae7db', '#45487d')
@@ -360,4 +373,259 @@ export function drawBackdrop(ctx: CanvasRenderingContext2D, levelNumber: number)
   edge.addColorStop(1, '#16152f45');
   rect(edge, 0, 0, 1200, 600);
   ctx.restore();
+}
+
+// The lee sides of the islands and balloons share the same sea-green shadows.
+function drawCloudIslands({ ctx, random, gradient, rect, disk, glow, path }: Brushes) {
+  rect(gradient(0, 460, '#328fa4', '#76d5c7', '#ffe8ac', '#ffcd8c', '#77b6b0'), 0, 0, 1200, 600);
+  const sun = 395;
+  glow(sun, 176, 305, '#fff896');
+  disk('#ffffbf66', sun, 176, 62);
+  disk(gradient(120, 235, '#ffffef', '#fff8ad'), sun, 176, 54);
+  for (let x = -780; x <= 980; x += 80) {
+    const edge = sun + x;
+    const w = 12 + random() * 54;
+    path('#fffae51a', `M${sun} 167L${edge} 570h${w}Z`);
+  }
+  // Wind-swept clouds over the sea of mist.
+  for (let i = 0; i < 24; i++) {
+    const x = random() * 1250,
+      y = random() * 230 + 26;
+    const span = 30 + random() * 125;
+    path('#fffdcd40', `M${x - span} ${y}q${span} -8 ${span * 2.4} -5q${-span * 0.56} 4 ${-span * 2.4} 5`);
+  }
+  function cloudbank(y: number, height: number, light: string, shadow: string) {
+    const body = gradient(y - height * 1.5, y + 54, light, shadow);
+    let d = 'M-110 650';
+    let x = -110;
+    while (x < 1270) {
+      const r = height * (0.38 + random() * 0.73);
+      const top = y + height * (Math.sin(x * 0.013) * 0.33 + Math.cos(x * 0.027) * 0.19);
+      d += `L${x} ${top} c${-0.2 * r} ${-0.44 * r} ${0.18 * r} ${-0.68 * r} ${0.45 * r} ${-0.63 * r}`;
+      d += `c${0.45 * r} ${-0.82 * r} ${1.42 * r} ${-0.44 * r} ${1.49 * r} ${0.03 * r} q${0.6 * r} ${-0.06 * r} ${0.7 * r} ${0.6 * r}`;
+      x += 2.1 * r;
+    }
+    d += 'L1300 650Z';
+    path('#fffde384', d, 3);
+    path(body, d);
+  }
+  cloudbank(280, 50, '#fffbd7', '#ffc68e');
+  cloudbank(342, 63, '#fff4bb', '#ecb083');
+
+  function island(x: number, y: number, scale: number, alpha: number) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = alpha;
+    // Fractured basalt underside with a small waterfall evaporating into the mist.
+    const d =
+      'M-108 0L-99 24L-78 30L-64 55L-48 58L-36 86L-24 74L-12 103L15 94L33 67L55 64L76 29L92 25L108 -2Z';
+    path(gradient(0, 108, '#376876', '#538e92', '#a8cabc'), d);
+    path(
+      '#396474',
+      'M-85 0L-65 41L-52 34L-36 86L-24 74L-19 41L-3 64L-12 104L23 49L13 27L45 47L51 15L75 24L80 0Z'
+    );
+    path(
+      '#ffecad88',
+      'M105 -1L91 24L73 30L56 59L44 60L66 20L85 12L89 0Z M-8 105L11 60L8 86Z M-41 10L-32 35L-31 10Z'
+    );
+    path(
+      gradient(8, 137, '#c0ffff', '#a3eddf99', '#abfffa00'),
+      'M-69 -6L-65 161H-57L-55 -4M-53 -3L-51 120L-48 119V-5Z'
+    );
+    path(
+      '#6c9f76',
+      'M-111 0Q-90 -13 -53 -9Q9 -23 108 -5L104 4Q64 6 52 14Q37 4 3 6L-4 16Q-28 9 -43 8L-55 0L-77 9Z'
+    );
+    path('#ddeb91', 'M-109 -2Q-76 -13 -46 -11Q-5 -21 111 -6Q73 0 52 0L30 -5L19 -1L-16 -5L-33 -1L-63 -5Z');
+    for (let i = 0; i < 21; i++) {
+      const tx = random() * 179 - 94;
+      const h = 14 + random() * 29;
+      path(i % 2 ? '#2b716d' : '#408e72', `M${tx - 8} -8l8 ${-h}l7 ${h}Z`);
+      path('#a5c879', `M${tx} ${-h - 8}l7 ${h}h-3Z`);
+    }
+    // A lighthouse and its keeper's cottage.
+    path('#d3a376', 'M-6 -10L1 -79H24L31 -10Z M30 -10V-32H62V-10Z');
+    path('#fff1c5', 'M13 -78H24L31 -10H15Z M47 -32H62V-10H47Z');
+    path('#aa5649', 'M24 -32L41 -49L68 -32Z M-2 -47L0 -59H25L27 -47Z');
+    path(
+      '#285264',
+      'M-4 -76H29V-83H-4Z M-3 -99L11 -112L28 -99Z M-1 -83V-99H26V-83Z M9 -10V-26H17V-10Z M38 -15V-25H44V-15Z'
+    );
+    path('#ffffcc', 'M3 -86V-97H10V-86Z M14 -86V-97H22V-86Z');
+    glow(18, -91, 21, '#ffffc3');
+    path('#436666', 'M11 -108V-129', 1.8);
+    path('#cc604f', 'M11 -129L36 -125L11 -119Z');
+    ctx.restore();
+  }
+  island(395, 276, 0.39, 0.4);
+  island(294, 320, 0.25, 0.32);
+  cloudbank(423, 82, '#fffde5', '#6aada4');
+  island(163, 314, 0.96, 0.94);
+  cloudbank(480, 58, '#ffefba', '#7eafb0');
+  cloudbank(555, 98, '#a9d7bf', '#41647b');
+
+  function balloon(x: number, y: number, scale: number, alpha: number) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.rotate(-0.085);
+    ctx.globalAlpha = alpha;
+    const hull = 'M0 -62C-72 -62 -68 10 -37 42L-14 70H14L37 42C68 10 72 -62 0 -62';
+    path('#ffefb5', hull, 3.5);
+    path(gradient(-64, 70, '#ffd678', '#ffeebc', '#db9657', '#584960'), hull);
+    for (const sign of [1, -1]) {
+      ctx.save();
+      ctx.scale(sign, 1);
+      path(
+        gradient(-62, 69, '#ffbb6f', '#ec6650', '#8e4657', '#57475f'),
+        'M0 -62C53 -57 54 -11 35 27L10 70H5C22 18 35 -55 0 -62'
+      );
+      path('#8a5b59', 'M52 -3Q38 23 26 6Q15 25 0 9V13Q15 29 26 10Q38 27 52 1Z');
+      path('#ffe08a', 'M52 -3Q38 23 26 6Q15 25 0 9', 2);
+      path('#745058', 'M27 8L12 69 M-14 68L-11 92 M-13 70L8 93', 1.5);
+      disk('#ffe491', 26, 7, 3.5);
+      ctx.restore();
+    }
+    path('#fffdcd83', 'M9 -60Q48 -53 51 -14Q53 -49 9 -60Z');
+    path('#64485a', 'M-18 66H18V71H-18Z M-13 88H13L10 105H-10Z');
+    rect('#ca8355', -13, 90, 26, 4);
+    glow(0, 70, 16, '#fff4a6');
+    ctx.restore();
+  }
+  balloon(221, 111, 0.92, 1);
+  balloon(318, 183, 0.35, 0.74);
+  balloon(1014, 70, 0.46, 0.7);
+  for (let i = 0; i < 7; i++) {
+    ctx.save();
+    ctx.translate(451 + i * 15, 135 - i * 3 + random() * 20);
+    ctx.rotate((random() - 0.5) * 0.75);
+    path('#576766', 'M-7 -3Q-3 -3 0 0Q3 -4 7 -3Q3 -2 0 2Q-3 -1 -7 -3');
+    ctx.restore();
+  }
+  rect(gradient(380, 540, '#26384500', '#4f488345'), 0, 380, 1200, 220);
+}
+
+// Fine vertical rays keep the aurora translucent over the stars.
+function drawAuroraExpress({ ctx, random, gradient, rect, disk, glow, path }: Brushes) {
+  rect(gradient(0, 518, '#10173e', '#292667', '#665497', '#b997c7', '#4a729d'), 0, 0, 1200, 600);
+  for (let i = 0; i < 460; i++) {
+    const x = random() * 1200,
+      y = random() * 280,
+      r = 0.35 + random() ** 7 * 1.25;
+    disk('#fffcffb0', x, y, r);
+    if (r > 1.38) {
+      rect('#ffdfff99', x - 0.4, y - 5, 0.8, 10);
+      rect('#ffdfff99', x - 3, y - 0.4, 6, 0.8);
+    }
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.transform(1, 0, -0.22, 1, 0, 0);
+  for (const band of [0, 1]) {
+    const color = band ? '#3be7c8' : '#935bff';
+    const light = gradient(-132, 0, color + '00', color + '14', color + '60', color + 'b9', color + '00');
+    let knots = 0;
+    for (let x = 0; x < 1390; x += 2) {
+      const t = x + band * 163;
+      const y = 71 + band * 54 + 51 * Math.sin(t / 122) + 21 * Math.cos(t / 65) + 9 * Math.sin(t / 29);
+      knots = knots * 0.94 + random() * 0.06;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1, knots * 1.77 + 0.25);
+      // Gradients use local coordinates, so each thread follows the folds of the curtain.
+      ctx.globalAlpha = (0.6 + random() * 0.22) * (0.58 + 0.42 * Math.sin(t / 113));
+      rect(light, 0, -132, 2.15, 132);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+  glow(175, 104, 170, '#89cbf9');
+  const moon = 'M0 -42A42 42 0 1 0 40 11A37 37 0 0 1 0 -42';
+  ctx.save();
+  ctx.translate(175, 104);
+  ctx.rotate(-0.3);
+  path('#c5f5ff', moon);
+  ctx.restore();
+
+  // Snowfields seen behind the valley railway.
+  for (let layer = 0; layer < 2; layer++) {
+    let x = -85;
+    const base = layer ? 411 : 342;
+    const rock = gradient(
+      base - 160,
+      base + 36,
+      layer ? '#4a4c8b' : '#7c7ab6',
+      layer ? '#8787b7' : '#a4c4d9'
+    );
+    while (x < 1210) {
+      const h = 51 + 54 * Math.sin(x * 0.007 + layer) ** 2 + random() * 57 - layer * 27;
+      const y = base - h;
+      const w = 63 + random() * 42;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(w * 0.01, h * 0.01);
+      ctx.transform(1, 0, Math.sin(x / 47) * 0.34, 1, 0, 0);
+      path(rock, 'M-186 139L-114 68L-87 71L-43 37L-38 41L0 0L57 44L70 39L173 139Z');
+      path(
+        '#e2e7f366',
+        'M-43 37L-38 41L0 0L57 44L30 31L8 19L16 30L-5 17L-33 56L-28 45L-46 56L-31 41L-49 45L-65 54Z'
+      );
+      path('#1f42804d', 'M0 0L57 44L70 39L173 139L19 139L-16 88L11 58L-2 52L9 41L-4 29L-4 19L18 31Z');
+      ctx.restore();
+      x += 63 + random() * 125;
+    }
+    rect(gradient(base - 62, base + 64, '#93bfe100', '#8dbadb'), 0, base - 63, 1200, 360);
+  }
+  for (let i = 0; i < 160; i++) {
+    const x = random() * 1200,
+      y = 396 + 18 * Math.sin(x / 141) + random() * 29;
+    rect('#e9cea9bc', x, y, 2, 1.5);
+  }
+
+  ctx.save();
+  ctx.translate(-12, 454);
+  ctx.transform(1, -0.043, 0, 1, 0, 0);
+  const iron = '#32385e';
+  for (let i = 0; i < 13; i++) {
+    ctx.save();
+    ctx.translate(106 * i, 0);
+    path('#48567e', 'M0 0H107V16H0Z M-8 17H8V178H-8Z M0 16L40 29L0 32Z');
+    path(iron, 'M-7 15V173H-13V15H16V23L0 44V171H-3V22Z');
+    path(iron, 'M0 70Q53 -24 107 70Q53 -8 0 70');
+    for (let j = 0; j < 106; j += 13) rect(iron, j, 13, 2, 43 * (1 - j / 53) ** 2 + 8);
+    ctx.restore();
+  }
+  rect(iron, 0, 0, 1300, 5);
+  rect('#99a0c9', 0, 5, 1300, 1);
+  for (let i = 0; i < 1300; i += 14) rect(iron, i, -6, 2, 6);
+  rect(iron, 0, -7, 1300, 1);
+
+  ctx.translate(724, -6);
+  for (let i = 0; i < 24; i++) {
+    const x = -i * 9 + random() * 8,
+      y = -31 - 26 * (1 - Math.exp(-i * 0.25)) - random() * 13;
+    disk('#fdeffe33', x, y, 6 + random() * i * 0.65);
+  }
+  for (let i = 1; i <= 5; i++) {
+    const x = -i * 58 - 43;
+    rect(iron, x, -18, 54, 17);
+    rect(iron, x - 2, -19, 58, 3);
+    rect('#c68a92', x, -16, 54, 2);
+    for (let j = 0; j < 6; j++) rect('#ffde9c', x + 4 + 8 * j, -12, 5, 6);
+    rect(iron, x + 54, -4, 5, 4);
+  }
+  path(iron, 'M-42 -3V-23H-22V-16H-2V-26H-6V-30H9V-26H5V-16H13V-7L21 0H-43Z');
+  rect('#ffcf85', -38, -19, 11, 8);
+  for (let x = -35; x < 9; x += 15) disk(iron, x, 0, 6);
+  path('#ffe2ae55', 'M13 -12L96 -24L92 -3Z');
+  glow(13, -12, 36, '#ffbd75');
+  disk('#fffadb', 13, -12, 3.1);
+  ctx.restore();
+  rect(gradient(319, 526, '#9271b000', '#8ba5cc67', '#353a8170'), 0, 319, 1200, 260);
+  // Dark spruce silhouettes at the edge of the valley.
+  for (let x = 0; x < 1210; x += 6) {
+    const y = 480 + 25 * Math.sin(x / 77) + random() * 29;
+    path('#33355db0', `M${x} ${y}l-11 43h6l-10 31h30l-10 -31h6Z`);
+  }
 }

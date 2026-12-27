@@ -10,6 +10,7 @@ export interface TheaterLevel {
   name: string;
   description: string;
   slots: 1 | 2;
+  motion?: 'lift' | 'rail';
   platforms: Platform[];
   /** Initial center of the wheeled crate on the first platform. */
   crate?: number;
@@ -46,5 +47,35 @@ export const theaterLevels: readonly TheaterLevel[] = [
     crate: 211,
     goal: 1130,
     spark: { x: 755, y: 48 },
+  },
+  {
+    id: 'theater13',
+    number: 13,
+    name: '凌空',
+    description: '抢先起跳，借影子腾空的一瞬越过高墙。',
+    slots: 1,
+    motion: 'lift',
+    platforms: [
+      { left: 0, right: 628, top: 504 },
+      { left: 628, right: 886, top: 176 },
+      { left: 1024, right: 1200, top: 214 },
+    ],
+    goal: 1112,
+    spark: { x: 952, y: 49 },
+  },
+  {
+    id: 'theater14',
+    number: 14,
+    name: '双轨',
+    description: '录下折返跑，换乘两辆反向行驶的缆车。',
+    slots: 1,
+    motion: 'rail',
+    platforms: [
+      { left: 0, right: 180, top: 425 },
+      { left: 180, right: 1050, top: 512 },
+      { left: 1050, right: 1200, top: 166 },
+    ],
+    goal: 1130,
+    spark: { x: 636, y: 204 },
   },
 ];

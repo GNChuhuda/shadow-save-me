@@ -136,6 +136,8 @@ kbd:last-child { margin-left: 15px; }
     linear-gradient(110deg, #151e3aee, #1c1e47ad), #10172b;
 }
 .feature-list .feature-option:nth-child(2) { --accent: #92f1e9; }
+.feature-list [data-motion="lift"] { --accent: #aff0c0; }
+.feature-list [data-motion="rail"] { --accent: #cfb6ff; }
 .feature-option .level-heading, .feature-option .level-badge { grid-column: 1; }
 .feature-option .level-copy { grid-area: 2 / 1; align-self: center; }
 .stage-star { color: #a4afc7; font: 19px/1 "Segoe UI Symbol", sans-serif; }

@@ -1,6 +1,7 @@
 import { drawActor } from './actor';
 import { drawBackdrop } from './backdrop';
 import { drawScaffold } from './scaffold';
+import { drawLift, drawRail } from './motion';
 import { BOX, HEIGHT, REACH, WIDTH, at, type Actor, type Frame, type Theater } from './engine';
 
 type Brush = CanvasRenderingContext2D;
@@ -183,7 +184,14 @@ function spring(c: Brush, x: number, y: number, time: number, color: string) {
 
 function burst(c: Brush, f: Frame, age: number) {
   const { x, y } = f.actor;
-  const color = f.effect === 'bounce' ? '#c8ffff' : f.effect === 'blast' ? '#f9dfff' : '#fff2c5';
+  const color =
+    f.effect === 'lift'
+      ? '#ffde5c'
+      : f.effect === 'bounce'
+        ? '#c8ffff'
+        : f.effect === 'blast'
+          ? '#f9dfff'
+          : '#fff2c5';
   c.save();
   c.globalAlpha = 1 - age;
   for (let i = 0; i < 13; i++) {
@@ -228,6 +236,8 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
     portal(c, level.goal, level.platforms.at(-1)!.top, t);
     if (!f.spark) star(c, level.spark.x, level.spark.y, t);
     if (f.crate !== undefined) crate(c, f.crate, level.platforms[0].top);
+    if (level.motion === 'rail')
+      drawRail(c, f.cable, game.history[tick - 1]?.cable, level.platforms[1].top, t);
 
     const cast = [...ghosts, actor];
     for (const a of cast) {
@@ -247,7 +257,7 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
       const color = i === 0 ? '#a1faff' : '#dfc9ff';
       const take = game.takes[i];
       const end = at(take, take.length);
-      if (tick < take.length - 1 && Math.hypot(g.x - end.x, g.y - end.y) > 42) {
+      if (!level.motion && tick < take.length - 1 && Math.hypot(g.x - end.x, g.y - end.y) > 42) {
         c.save();
         c.globalAlpha = 0.53;
         drawActor(c, end, t, i === 0 ? 1 : 2);
@@ -261,7 +271,8 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
       const pose = { ...g, x: g.x - Math.min(dx, g.x - 17) };
       if (g.wind) wind(c, pose, t, i + 1);
       drawActor(c, pose, t, i === 0 ? 1 : 2);
-      if (g.grounded && (!g.wind || g.y > level.platforms[1].top) && tick >= take.length - 1)
+      if (level.motion === 'lift') drawLift(c, pose, game.jumpLead(tick), game.timeToJump(tick));
+      if (!level.motion && g.grounded && (!g.wind || g.y > level.platforms[1].top) && tick >= take.length - 1)
         spring(c, g.x, g.y - 81, t, color);
     }
     if (

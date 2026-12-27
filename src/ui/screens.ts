@@ -2,7 +2,7 @@ import { isPulseTile } from '../core/rules';
 import type { LevelDefinition } from '../levels/schema';
 import { orbitLevels } from '../orbit/levels';
 import { getTheme } from '../scene/themes';
-import { theaterLevels } from '../theater/levels';
+import { theaterLevels, type TheaterLevel } from '../theater/levels';
 import { getMechanisms, mechanismKey } from './mechanisms';
 import { routeBadges } from './routes';
 import type { LevelProgress } from './settings';
@@ -127,10 +127,47 @@ const mazeEmblem = `<svg width="34" height="34" viewBox="0 0 36 36" fill="none" 
 </svg>`;
 
 /** Side views echo the explorer, the recorded shadow and a possible jump arc. */
-function theaterPreview(wind: boolean): string {
+function theaterPreview(level: TheaterLevel): string {
   const traveler = `<path d="M-6 -14q0-5 3-6h6q3 2 3 6l3 1v2H5q0 5-4 5l3 5-3 1-2-4-2 4-3-1 2-6q-2-1-2-4h-3v-2Z"/>
     <path d="M-3 -9q-5-3-12 0l-4-2q3 8 14 5Z"/><circle cx="3" cy="-10" r="1" fill="#131d36"/>`;
-  return `<svg class="mini-theater" viewBox="0 0 210 118" fill="none" aria-hidden="true">
+  const start = '<svg class="mini-theater" viewBox="0 0 210 118" fill="none" aria-hidden="true">';
+  const exit = 'M0 -12 3 -3 11 0 3 3 0 12 -3 3 -11 0 -3 -3Z';
+  if (level.motion === 'lift') {
+    return `${start}
+      <circle cx="43" cy="45" r="36" fill="currentColor" opacity=".19"/>
+      <path d="M0 89Q9 68 28 71Q45 53 60 69Q79 58 97 76Q128 54 142 75Q156 59 190 78L210 90V118H0Z" fill="currentColor" opacity=".21"/>
+      <path d="M40 40C19 15 65 7 58 34L52 45H43Z" fill="#ffc282"/>
+      <path d="M48 19Q38 25 46 44M50 19Q58 28 50 44" stroke="#c7755b" stroke-width="3"/>
+      <path d="M43 46L46 52H50L52 46M45 54H51" stroke="#ffce99" stroke-width="2"/>
+      <path d="M0 103H110V40H147L134 118H0ZM171 51H210V118H181Z" fill="#121b35"/>
+      <path d="M0 103H110V40H147M171 51H210" stroke="currentColor" stroke-width="3"/>
+      <path d="M84 95V82M89 90V79M93 95V84" stroke="#8ae9ff" stroke-width="2"/>
+      <path d="M91 52Q97 -7 132 35" stroke="#fffbea" stroke-dasharray="3 4" stroke-width="1.7"/>
+      <g transform="translate(88 75)" fill="#99edff">${traveler}</g>
+      <g transform="translate(93 43) rotate(11)" fill="#fffbea">${traveler}</g>
+      <path transform="translate(190 28)" d="${exit}" fill="#fff6cc"/>
+    </svg>`;
+  }
+  if (level.motion === 'rail') {
+    const car = `<rect x="-15" y="0" width="30" height="12" rx="4" fill="#131830" stroke="currentColor" stroke-width="2"/>
+      <path d="M-10 6H10" stroke="#ffe9b0" stroke-width="4" stroke-dasharray="4 4"/>`;
+    return `${start}
+      <path d="M6 71L38 32L55 56L80 30L115 69L148 39L210 76V118H6Z" fill="currentColor" opacity=".15"/>
+      <path d="M0 86H31V103H183V34H210V118H0Z" fill="#121b35"/>
+      <path d="M0 86H31V103H183V34H210" stroke="currentColor" stroke-width="3"/>
+      <path d="M35 73H103M107 52H174" stroke="currentColor" stroke-width="1.5" opacity=".75"/>
+      <path d="M42 65H59L54 60M163 44H146L151 39" stroke="currentColor" stroke-width="2"/>
+      <g transform="translate(83 69)" color="#84e8ff">${car}</g>
+      <g transform="translate(124 48)" color="#edb2ff">${car}</g>
+      <path d="M83 63Q102 15 124 44" stroke="#fffbea" stroke-dasharray="3 4" stroke-width="1.7"/>
+      <g transform="translate(101 33) rotate(8)" fill="#fffbea">${traveler}</g>
+      <g transform="translate(136 101) scale(-1 1)" fill="#99edff">${traveler}</g>
+      <path d="M103 93H123M109 88L103 93L109 98" stroke="#86e3ff" stroke-width="2"/>
+      <path transform="translate(195 15)" d="${exit}" fill="#fff6cc"/>
+    </svg>`;
+  }
+  const wind = !!level.crate;
+  return `${start}
     <g fill="currentColor">
       <circle cx="126" cy="48" r="39" opacity=".13"/>
       <circle cx="126" cy="48" r="32" opacity=".16"/>
@@ -151,7 +188,7 @@ function theaterPreview(wind: boolean): string {
       <path d="M60 70Q75 -9 114 51" stroke="#fffbea" stroke-dasharray="3 4" stroke-width="1.7"/>
       <g transform="translate(58 97)" fill="#99edff">${traveler}</g>
       <g transform="translate(85 28) rotate(8)" fill="#fffbea">${traveler}</g>`}
-    <path transform="translate(185 ${wind ? 45 : 25})" d="M0 -12 3 -3 11 0 3 3 0 12 -3 3 -11 0 -3 -3Z" fill="#fff6cc"/>
+    <path transform="translate(185 ${wind ? 45 : 25})" d="${exit}" fill="#fff6cc"/>
   </svg>`;
 }
 
@@ -290,19 +327,20 @@ export function showLevelSelect(
           <h2 id="theater-title">${theaterEmblem} 第二章 · 时间剧场</h2>
           <div class="feature-list">
             ${theaterLevels.map((level) => {
-              const wind = level.slots === 2;
+              const theme = level.motion === 'lift' ? '空中接力' : level.motion === 'rail' ? '缆车换乘'
+                : level.slots === 2 ? '双影协作' : '录制影子';
               const collected = progress[level.id]?.routeBests?.spark !== undefined;
               const starLabel = collected ? '已收集星星' : '尚未收集星星';
-              return `<button class="level-card feature-option" data-level-id="${level.id}">
+              return `<button class="level-card feature-option" data-level-id="${level.id}" data-motion="${level.motion ?? ''}">
                 <span class="level-heading">
                   <span class="level-number">${level.number}</span>
                   <strong>${level.name}</strong>
                   <span class="stage-star${collected ? ' collected' : ''}" role="img" aria-label="${starLabel}" title="${starLabel}">${collected ? '★' : '☆'}</span>
                   <span class="level-arrow" aria-hidden="true">↗</span>
                 </span>
-                ${theaterPreview(wind)}
+                ${theaterPreview(level)}
                 <span class="level-copy">
-                  <span class="level-theme">${wind ? '双影协作' : '录制影子'}</span>
+                  <span class="level-theme">${theme}</span>
                   <small>${level.description}</small>
                 </span>
                 ${renderProgress(progress[level.id], '个影子')}
