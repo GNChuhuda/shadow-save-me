@@ -3,6 +3,7 @@ import { inWind, onCrate, type Theater } from './engine';
 import { LEFT_MARK, RIGHT_MARK } from './rail';
 import { postHint, stormHint } from './cues';
 import { concertHint } from './concertHints';
+import { prismGuide } from './prism';
 
 const symbols = {
   toss: 'M3 16a4 4 0 1 1 8 0a4 4 0 1 1-8 0M7 8c3-7 12-7 13 3m-4-3 4 4 2-5',
@@ -44,6 +45,7 @@ export function markup(level: TheaterLevel, hasNext: boolean) {
       <div class="th-title"><small>第二章 · 时间剧场</small><h1><b>${level.number}</b> ${level.name}</h1></div>
       <div class="th-group">${btn('trail', '轨迹')}${btn('sound', '音效')}${btn('music', '音乐')}${btn('help', '玩法')}${btn('pause', '暂停', '', false)}</div>
     </header>
+    ${s?.kind === 'prism' ? prismGuide(s) : ''}
     <section class="th-screen" aria-label="${level.description}">
       <canvas aria-label="${level.description}"></canvas>
       <div class="th-live"><i></i><span></span><time></time></div>

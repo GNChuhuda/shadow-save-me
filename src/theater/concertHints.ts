@@ -3,7 +3,7 @@ import type { Theater } from './engine';
 
 const standBy: Record<Concert['kind'], string> = {
   tide: '右岸取月光，再乘浪板返回左岸',
-  prism: '先右后左取镜片，再去右岸',
+  prism: '右取 ① 对调，左取 ② 复原',
   loom: '先短弦，再长弦，集齐才开环',
   ice: '倒放启航，先左再右，最后返回左岸',
   finale: '借弦峰按顺序奏响三枚音符',
@@ -15,7 +15,7 @@ export function concertHint(game: Theater) {
   const { kind } = s;
   const { actor: a } = f;
   if (p.reason === 'beam')
-    return kind === 'prism' && p.note === 1 ? '镜片已换色，倒带看光幕颜色' : '撞上光幕了，倒带调整过幕时间';
+    return kind === 'prism' && p.note === 1 ? '光幕已对调，倒带看对应的棱镜' : '撞上光幕了，倒带调整过幕时间';
   if (p.reason === 'spike') return '碰到红刺了，倒带到起跳前';
   if (p.reason === 'fall') return '踏空了，倒带调整落点或改录';
   if (p.practice) {
@@ -31,10 +31,10 @@ export function concertHint(game: Theater) {
     }
     switch (kind) {
       case 'prism':
-        if (!tick) return '上层取镜片会换色，先试着跳过棱镜';
-        if (p.open[1]) return '粉光已熄 · 取镜片后蓝粉互换';
-        if (p.open[0]) return '蓝光已熄 · 取镜片后蓝粉互换';
-        return '上层往返共过幕五次，站稳后留影';
+        if (!tick) return '点上方 ① ② 预览光幕变化';
+        if (p.open[1]) return '粉色光幕暂时熄灭 · 取镜片才换色';
+        if (p.open[0]) return '蓝色光幕暂时熄灭 · 取镜片才换色';
+        return '在蓝菱或粉环上方跳起，熄灭同色光幕';
       case 'tide':
         if (!tick) return '试着跑和跳，浪板会跟随你';
         if (a.x > 870) return '右岸取月光，记得留出折返时间';
@@ -69,9 +69,9 @@ export function concertHint(game: Theater) {
   if (p.deck && !p.deck.solid) return '琴弦断开，点「改录」调整间距';
   if (takes.every((t) => tick >= t.length - 1)) return '影子已停，倒带重试或点「改录」';
   if (kind === 'prism') {
-    if (!p.note) return '向右取镜片 ① · 触碰后换色';
-    if (p.note === 1) return '← 蓝粉已互换，折返取镜片 ②';
-    return '光幕已复原 · 向右进环 →';
+    if (!p.note) return '先取右侧 ① · 光幕将对调 →';
+    if (p.note === 1) return '← 中间变成蓝菱，折返取 ②';
+    return '中间恢复粉环 · 向右进环 →';
   }
   if (kind === 'loom' && p.note < 2 && Math.abs(a.x - s.notes[p.note].x) < 120 && !tuned(s, p.note, p.deck))
     return p.note ? '第二枚要长弦，紫影需要落后更多' : '第一枚要短弦，紫影需要靠近';

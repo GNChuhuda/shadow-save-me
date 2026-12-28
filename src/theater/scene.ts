@@ -248,7 +248,7 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
   c.scale(scale, scale);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let pan = 0;
-  return (tick: number, time: number, reverse: boolean, trail: boolean) => {
+  return (tick: number, time: number, reverse: boolean, trail: boolean, preview = 0) => {
     const f = game.history[tick];
     const actor = f.actor;
     const ghosts = game.ghosts(tick);
@@ -261,7 +261,7 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
         dot(c, x, y, 1 + (i % 2), '#fffbca88');
       }
     if (f.storm) drawStormAction(c, game, tick, t, reduced);
-    if (f.performance) drawConcert(c, game, tick, t, trail, ghosts);
+    if (f.performance) drawConcert(c, game, tick, t, trail, ghosts, preview);
     c.save();
     if (f.performance && sealed(level.concert!, f.performance)) {
       drawSealedPortal(
@@ -395,11 +395,11 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
       );
     }
     pan = reduced || !tick ? target : pan + (target - pan) * 0.13;
-    if (f.performance) {
+    if (f.performance && !preview) {
       const offset = (Math.round(100 * pan) / 100) * (WIDTH - visible);
       if (visible < WIDTH - 1) overview(c, game, tick, offset, visible, ghosts);
       drawLoomStatus(c, game, tick, t, visible, offset);
     }
-    canvas.style.objectPosition = Math.round(100 * pan) + '% 50%';
+    canvas.style.objectPosition = preview ? '50% 50%' : Math.round(100 * pan) + '% 50%';
   };
 }

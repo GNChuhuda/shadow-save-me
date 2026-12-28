@@ -49,7 +49,7 @@ const acts: Act[] = [
   {
     number: 17,
     name: '折光',
-    description: '先右后左取回两枚镜片，每取一枚，蓝粉光幕就会互换。',
+    description: '右边的镜片对调三道光幕的颜色，左边的镜片让它们复原。',
     platforms: [
       { left: 0, right: 226, top: 344 },
       { left: 340, right: 514, top: 266 },
@@ -72,8 +72,8 @@ const acts: Act[] = [
         { x: 900, pad: 300, floor: 360 },
       ],
       rules: [
-        '在下层棱镜上方跳起，同色光幕会短暂熄灭。上层先取右边的镜片 ①，再折返取左边的 ②，最后去右岸。',
-        '每取一枚镜片，三道光幕都会换色。回程再穿过同一处时，需要另一种颜色。排练时先想好这五次过幕的顺序。',
+        '起步前点上方的 ① 或 ② 预览。三个图形从左到右代表三道光幕。跳过下层的蓝菱或粉环，对应的光幕就会短暂熄灭。',
+        '先向右取 ①，让蓝菱和粉环对调，再折回取 ② 复原。只有上层光幕换色，下层棱镜始终不动。',
       ],
     },
   },
@@ -244,7 +244,7 @@ export function project(
 
 // Clocks belong to the light sources. Rewire the curtains, not the timers:
 // a shard cannot lengthen an opening or reset the recording on rewind.
-export function beamSource(stage: Concert, p: Performance, index: number) {
+export function beamSource(stage: Concert, p: Pick<Performance, 'note'>, index: number) {
   return stage.kind === 'prism' && p.note === 1 ? (index === 1 ? 0 : 1) : index;
 }
 

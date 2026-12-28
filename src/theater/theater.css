@@ -94,6 +94,59 @@
   width: min(100%, 1392px, max(680px, calc(200svh - 408px)));
   min-width: 0;
 }
+.th-prism {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 9px;
+  color: #dfcbad91;
+}
+.th-prism button {
+  font-size: 14px;
+  font-weight: 600;
+  gap: 16px;
+  min-width: 152px;
+  height: 40px;
+  background: #14182e;
+}
+.th-prism button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.th-prism button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 16px #ffcb7614;
+  background: #49343a;
+}
+.th-sequence {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.th-sequence i {
+  width: 11px;
+  height: 11px;
+  box-shadow: 0 0 8px currentColor;
+}
+.th-sequence .blue {
+  width: 9px;
+  height: 9px;
+  color: #83ebff;
+  transform: rotate(45deg);
+  background: currentColor;
+  border-radius: 1px;
+}
+.th-sequence .pink {
+  color: #ffa6ce;
+  border: 3px solid;
+  border-radius: 50%;
+}
+@media (min-height: 541px) and (min-width: 621px) {
+  .th-17 .th-shell {
+    width: min(100%, 1392px, max(680px, calc(200svh - 506px)));
+  }
+}
 .th-header,
 .th-group,
 .th-rail,
@@ -450,6 +503,31 @@
   }
 }
 @media (max-width: 620px) and (orientation: portrait) {
+  .th-prism {
+    gap: 5px;
+  }
+  .th-prism button {
+    flex: 1;
+    min-width: 0;
+    max-width: 140px;
+    height: 46px;
+    font-size: 12px;
+    line-height: 1;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .th-17.th-concert .th-screen {
+    height: min(48svh, 92vw, max(222px, calc(100svh - 310px)));
+  }
+  /* Frame all three curtains and both shards without moving the player camera. */
+  .th-screen.prism-preview canvas {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    height: auto;
+    max-height: 100%;
+    aspect-ratio: 5/4;
+  }
   .th-concert .th-live {
     padding-inline: 7px;
   }
@@ -558,6 +636,39 @@
   }
 }
 @media (max-height: 540px) and (orientation: landscape) {
+  .th-17 .th-header {
+    min-width: min(100vw - 30px, 544px);
+    position: relative;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .th-prism {
+    position: absolute;
+    z-index: 1;
+    top: 4px;
+    left: calc(50% - 32px);
+    transform: translateX(-50%);
+    gap: 4px;
+  }
+  .th-prism b {
+    display: none;
+  }
+  .th-prism button {
+    min-width: 0;
+    height: 36px;
+    padding: 2px 7px;
+    font-size: 11px;
+    line-height: 1;
+    gap: 3px;
+    flex-direction: column;
+  }
+  .th-sequence {
+    gap: 6px;
+    transform: scale(0.83);
+  }
+  .th-prism button:enabled:hover {
+    background: #352d39;
+  }
   .th-stage {
     padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
     touch-action: none;
@@ -646,6 +757,14 @@
   }
   .th-dialog {
     padding: 18px;
+  }
+}
+@media (orientation: landscape) and (max-width: 548px) {
+  .th-17 .th-title {
+    display: none;
+  }
+  .th-prism {
+    left: calc(50% - 68px);
   }
 }
 @media (max-height: 340px) and (orientation: landscape) {

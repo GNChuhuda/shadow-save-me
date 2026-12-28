@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Theater, type Input } from '../src/theater/engine';
 import { concerts, SEA, RUNWAY, beamSource, missedGoal, sealed, tuned } from '../src/theater/concert';
 import { prompt } from '../src/theater/panel';
+import { prismPattern, prismChangeProgress } from '../src/theater/prism';
 
 // Each route contains complete takes at 60 Hz. Tuples hold the number of frames,
 // direction (right by default), and a single jump on the first frame.
@@ -256,6 +257,31 @@ describe('时间剧场进阶', () => {
     run(t, [[21, 0], [33], [59, 1, true], [74, 1, true], [108, 1, true]]);
     expect(t.frame.performance).toMatchObject({ note: 1, reason: 'beam' });
     expect(t.frame.won).toBe(false);
+  });
+  it('折光预览只展示三道光幕的顺序，换色提示跟随拾取和倒带', () => {
+    const t = prepare(17);
+    const s = t.level.concert!;
+    const initial = ['blue', 'pink', 'blue'];
+    const swapped = ['pink', 'blue', 'pink'];
+    expect([0, 1, 2].map((note) => prismPattern(s, note))).toEqual([initial, swapped, initial]);
+    expect(t.tick).toBe(0);
+    expect(t.frame.performance?.note).toBe(0);
+    run(t, routes[17][1].slice(0, 7));
+    const progress = () => prismChangeProgress(t.history, t.tick);
+    const pattern = () => prismPattern(s, t.frame.performance!.note);
+    t.rewind(t.tick - 290);
+    expect(progress()).toBe(0);
+    expect(pattern()).toEqual(initial);
+    t.rewind(1);
+    expect(progress()).toBeUndefined();
+    expect(pattern()).toEqual(swapped);
+    t.rewind(t.tick - 175);
+    expect(progress()).toBeCloseTo(4 / 48);
+    t.rewind(4);
+    expect(progress()).toBe(0);
+    t.rewind(1);
+    expect(progress()).toBeUndefined();
+    expect(pattern()).toEqual(initial);
   });
   it('折光每次取镜片都对调同色光路，保留剩余时间，倒带后能恢复', () => {
     const t = prepare(17);

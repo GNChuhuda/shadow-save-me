@@ -8,6 +8,7 @@ import { createScene } from './scene';
 import { atWindow, EAST, UP_TICKS, WEST } from './pass';
 import { DROP } from './storm';
 import { onCrest, missedGoal } from './concert';
+import { previewHint } from './prism';
 
 interface Callbacks {
   menu: () => void;
@@ -48,8 +49,11 @@ export function mountTheater(
   const btn = (name: string) => controls.get(name)!;
   const dialog = find<HTMLDialogElement>('dialog');
   const canvas = find<HTMLCanvasElement>('canvas');
+  const screen = find('.th-screen');
   const draw = createScene(canvas, game);
   const abort = new AbortController();
+  const stages = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-prism]'));
+  let preview = 0;
   const options = { signal: abort.signal };
   const held = new Map<string, string>();
   const hint = find('.th-prompt');
@@ -131,6 +135,7 @@ export function mountTheater(
     }
     if (action === 'resume') return close();
     if (action === 'reset') {
+      preview = 0;
       close();
       game.reset();
       replay = null;
@@ -171,6 +176,7 @@ export function mountTheater(
         return;
       }
       if (action === 'retry') {
+        preview = 0;
         game.retry();
         tell('已回到起点，保留所有影子');
       } else if (action === 'save') {
@@ -228,6 +234,16 @@ export function mountTheater(
   pad.addEventListener('selectstart', preventNative);
   pad.addEventListener('dragstart', preventNative);
   const releasePointer = (e: PointerEvent) => lift(String(e.pointerId));
+  for (const [i, button] of stages.entries()) {
+    button.addEventListener('click', (e) => {
+      if (game.tick || replay !== null || dialog.open) return;
+      if (e.detail) button.blur();
+      preview = preview === i ? 0 : i;
+      messageUntil = 0;
+      sound.play('tap');
+      render();
+    });
+  }
   for (const button of buttons) {
     const action = button.dataset.act!;
     if (['left', 'right', 'rewind', 'jump', 'wind', 'toss'].includes(action)) {
@@ -250,6 +266,12 @@ export function mountTheater(
     'keydown',
     (e) => {
       if (dialog.open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      if (
+        e.code === 'Space' &&
+        e.target instanceof HTMLElement &&
+        e.target.matches('[data-prism]:focus-visible')
+      )
+        return;
       const action =
         e.code === 'KeyF' && level.motion === 'pass'
           ? 'toss'
@@ -331,7 +353,8 @@ export function mountTheater(
       messageUntil = 0;
       sound.play('blocked');
     } else if (f.performance?.offKey && !before.performance?.offKey) sound.play('blocked');
-    else if (f.performance && f.performance.note !== before.performance?.note) sound.play('unlock');
+    else if (f.performance && f.performance.note !== before.performance?.note)
+      sound.play(level.concert?.kind === 'prism' && f.performance.note === 1 ? 'bridge' : 'unlock');
     else if (f.performance?.open.some((v, i) => v && !before.performance?.open[i])) sound.play('gate');
     else if (f.performance?.deck?.solid && !before.performance?.deck?.solid) sound.play('bridge');
     else if (f.pass?.toss || (f.pass?.phase === 'down' && before.pass?.phase !== 'down')) sound.play('echo');
@@ -360,7 +383,18 @@ export function mountTheater(
     const reverse = down('rewind');
     const full = tick === MAX_TICKS;
     const busy = game.frame.won;
-    draw(tick, seconds, reverse, trail);
+    if (stages.length) {
+      const locked = !!tick || busy || reverse;
+      if (locked) preview = 0;
+      screen.classList.toggle('prism-preview', !!preview);
+      const selected = preview || f.performance!.note;
+      for (const [i, button] of stages.entries()) {
+        if (button.disabled !== locked) button.disabled = locked;
+        const pressed = String(i === selected);
+        if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+      }
+    }
+    draw(tick, seconds, reverse, trail, preview);
     live.classList.toggle('active', !busy && !!tick && !reverse && !f.failed);
     set(
       stateName,
@@ -448,9 +482,11 @@ export function mountTheater(
             ? '松开即可从这里继续'
             : full
               ? '本段已满，留影、倒带或重试'
-              : seconds < messageUntil
-                ? message
-                : prompt(game)
+              : preview
+                ? previewHint(preview)
+                : seconds < messageUntil
+                  ? message
+                  : prompt(game)
     );
   }
   function loop(now: number) {

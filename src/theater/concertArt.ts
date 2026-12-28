@@ -18,9 +18,11 @@ import {
 import type { Theater, Actor } from './engine';
 import type { TheaterLevel } from './levels';
 import { drawScenery } from './scenery';
+import { prismChangeProgress } from './prism';
 
 type C = CanvasRenderingContext2D;
 const blue = '#83ebff',
+  rose = '#ffa6ce',
   violet = '#eda4ff',
   gold = '#ffdd83',
   mint = '#8effda',
@@ -176,17 +178,42 @@ function crystal(c: C, x: number, y: number, r: number, color: string, pink: boo
   circle(c, x, y, r - 2, color);
   circle(c, x, y, r * 0.45, dark);
 }
-function beam(c: C, s: Concert, index: number, p: Performance, t: number) {
+function beam(c: C, s: Concert, index: number, p: Performance, t: number, pulse?: number) {
   const { x, floor } = s.beams[index];
   const source = beamSource(s, p, index);
   const pad = s.beams[source].pad,
     open = p.open[source];
   const pink = s.kind === 'prism' && source === 1;
-  const color = pink ? '#ffa6ce' : blue;
+  const color = pink ? rose : blue;
   c.save();
   c.setLineDash([6, 8]);
-  line(c, color + 'bf', 2, pad, RUNWAY - 4, x, floor);
+  line(
+    c,
+    color + (pulse === undefined ? 'bf' : 'ff'),
+    pulse === undefined ? 2 : 3.5,
+    pad,
+    RUNWAY - 4,
+    x,
+    floor
+  );
   c.setLineDash([]);
+  if (pulse !== undefined) {
+    const u = Math.min(1, pulse * 1.6);
+    const px = pad + (x - pad) * u,
+      py = RUNWAY + (floor - RUNWAY) * u;
+    glow(c, px, py, 32, color);
+    crystal(c, px, py, 10, color, pink);
+    c.save();
+    c.globalAlpha = 1 - pulse;
+    for (const y of [75, floor]) {
+      c.beginPath();
+      c.arc(x, y, 20 + 36 * pulse, 0, tau);
+      c.strokeStyle = color;
+      c.lineWidth = 4;
+      c.stroke();
+    }
+    c.restore();
+  }
   rect(c, pad - WELL, RUNWAY - 6, 2 * WELL, 11, dark, 4);
   rect(c, pad - WELL, RUNWAY - 3, 2 * WELL, 5, color, 2);
   crystal(c, pad, RUNWAY, 13, color, pink);
@@ -287,10 +314,14 @@ function symbol(c: C, s: Concert, i: number, active: boolean, t: number, ready: 
   c.stroke();
   if (moon) fill(c, gold, 'M4 -17 A18 18 0 1 0 17 7 A16 16 0 0 1 4 -17');
   else if (s.kind === 'prism') {
-    fill(c, active ? '#ffedb1' : '#8b93b2', 'M-15 12L-9 -9L12 -18L9 8L-5 18Z');
-    fill(c, active ? '#ffa453' : '#545679', 'M-15 12L12 -18L-1 9L-5 18Z');
-    fill(c, '#ffffff', 'M-9 -9L12 -18L-5 -6L-15 12Z');
-    label(c, 0, -48, i + 1 + ' · 换色', tint);
+    // Both shards show the middle curtain before and after the pickup.
+    if (!active) c.globalAlpha = 0.56;
+    crystal(c, -15, 0, 9, i ? blue : rose, !i);
+    crystal(c, 15, 0, 9, i ? rose : blue, !!i);
+    line(c, tint, 2.5, -6, 0, 5, 0, 1, -4);
+    line(c, tint, 2.5, 5, 0, 1, 4);
+    c.globalAlpha = 1;
+    label(c, 0, -48, i ? '② 复原' : '① 对调', tint);
   } else {
     fill(c, tint, 'M0 6V-15Q15 -11 13 1Q10 -6 4 -6V8C4 18 -15 18 -13 9Q-12 3 0 6Z');
     if (s.kind === 'loom') label(c, -84, 0, i ? '2 · 长弦' : '1 · 短弦', tint);
@@ -353,9 +384,12 @@ export function overview(
   line(c, '#8994b6', 2, 0, 30, w, 30);
   for (const [i, b] of s.beams.entries()) {
     const source = beamSource(s, p, i);
-    const tint = source === 1 ? '#ffa6ce' : blue;
+    const tint = source === 1 ? rose : blue;
     rect(c, map(s.beams[source].pad - WELL), 28, map(WELL * 2), 5, tint);
-    line(c, p.open[source] ? mint + '70' : tint, 5, map(b.x), 4, map(b.x), 19);
+    if (s.kind === 'prism') {
+      if (!p.open[source]) line(c, tint, 4, map(b.x), 9, map(b.x), 20);
+      crystal(c, map(b.x), 7, 8, tint, source === 1);
+    } else line(c, p.open[source] ? mint + '70' : tint, 5, map(b.x), 4, map(b.x), 19);
   }
   for (const x of s.spikes) {
     const sx = map(x);
@@ -373,34 +407,33 @@ export function overview(
   circle(c, x, y, 6, '#fff4dc');
   c.restore();
 }
-export function drawConcert(c: C, game: Theater, tick: number, t: number, trail: boolean, ghosts: Actor[]) {
+export function drawConcert(
+  c: C,
+  game: Theater,
+  tick: number,
+  t: number,
+  trail: boolean,
+  ghosts: Actor[],
+  preview = 0
+) {
   const level = game.level,
     s = level.concert!,
     f = game.history[tick],
     p = f.performance!;
   const actors = p.practice ? [...ghosts, f.actor] : ghosts;
   const d = p.deck;
-  const index = cueIndex(s, p);
+  const index = preview ? preview - 1 : cueIndex(s, p);
   c.save();
   c.lineJoin = 'round';
   c.lineCap = 'round';
-  for (const i of s.beams.keys()) beam(c, s, i, p, t);
-  if (s.kind === 'prism' && p.note && t) {
-    for (let k = tick; k > Math.max(0, tick - 32); k--) {
-      if (game.history[k - 1].performance!.note === p.note) continue;
-      const { x, y } = s.notes[p.note - 1],
-        a = (tick - k) / 32;
-      c.save();
-      c.globalAlpha = 1 - a;
-      for (let j = 0; j < 12; j++) {
-        const angle = (j * tau) / 12 + a,
-          r = 36 + a * 66;
-        gem(c, x + r * Math.cos(angle), y + r * Math.sin(angle), 8, j % 2 ? blue : '#ffa6ce');
-      }
-      c.restore();
-      break;
-    }
-  }
+  const lights = preview ? { ...p, note: preview } : p;
+  const pulse =
+    s.kind === 'prism' && t
+      ? preview
+        ? (t * 0.75) % 1
+        : prismChangeProgress(game.history, tick)
+      : undefined;
+  for (const i of s.beams.keys()) beam(c, s, i, lights, t, pulse);
   if (d) {
     for (let i = 0; i < actors.length; i++) {
       const a = actors[i],
