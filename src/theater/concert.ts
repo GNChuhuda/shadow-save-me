@@ -49,11 +49,11 @@ const acts: Act[] = [
   {
     number: 17,
     name: '折光',
-    description: '下层的跃起熄灭光幕。粉色光路会左右翻转。',
+    description: '先右后左取回两枚镜片，每取一枚，蓝粉光幕就会互换。',
     platforms: [
       { left: 0, right: 226, top: 344 },
-      { left: 340, right: 490, top: 266 },
-      { left: 640, right: 813, top: 345 },
+      { left: 340, right: 514, top: 266 },
+      { left: 620, right: 813, top: 345 },
       { left: 936, right: 1200, top: 260 },
     ],
     goal: 1110,
@@ -61,7 +61,10 @@ const acts: Act[] = [
     concert: {
       kind: 'prism',
       starts: [76],
-      notes: [],
+      notes: [
+        { x: 745, y: 312 },
+        { x: 409, y: 233 },
+      ],
       spikes: [],
       beams: [
         { x: 300, pad: 300, floor: 360 },
@@ -69,15 +72,15 @@ const acts: Act[] = [
         { x: 900, pad: 300, floor: 360 },
       ],
       rules: [
-        '下层跳过棱镜，能让同色光幕短暂熄灭。左边的蓝棱镜同时控制两端，粉棱镜控制镜像位置的光幕。',
-        '上层需要从左向右连续跨过三个缺口。注意光幕重新亮起的时间。留影后，光幕收拢时穿过。',
+        '在下层棱镜上方跳起，同色光幕会短暂熄灭。上层先取右边的镜片 ①，再折返取左边的 ②，最后去右岸。',
+        '每取一枚镜片，三道光幕都会换色。回程再穿过同一处时，需要另一种颜色。排练时先想好这五次过幕的顺序。',
       ],
     },
   },
   {
     number: 18,
     name: '织桥',
-    description: '让两道影子拉紧琴弦，踩着合跳的弦峰摘取两枚音符。',
+    description: '先摘短弦音符，再摘长弦音符。集齐两枚才能打开出口。',
     platforms: [{ left: 1000, right: 1200, top: 176 }],
     goal: 1110,
     spark: { x: 614, y: 182 },
@@ -91,8 +94,8 @@ const acts: Act[] = [
       beams: [],
       spikes: [640],
       rules: [
-        '蓝影在前，紫影在后。两人间距适中时，脚下的弦会织成桥。保持在底轨亮带里，琴弦会带着你前进。',
-        '两人同时离地，琴弦才会上升。先摘短弦音符，再摘长弦音符。调整两人的距离，让白针进入金色区域。',
+        '正式演出时，先碰到左边的短弦音符，再碰右边的长弦音符。两枚都打勾，出口才会开启。金星可不拿。',
+        '录紫影时，第一处跟紧蓝影，第二处多落后一些。两人同时跳，弦才会升高。让白针落进金色区域，再从弦上跳起来碰音符。',
       ],
     },
   },
@@ -163,6 +166,10 @@ export interface Performance {
   follow?: boolean;
   open: number[];
   note: number;
+  /** Rewindable evidence for the still-missing note, independent of the final pose. */
+  hadLift?: boolean;
+  hadSpan?: boolean;
+  offKey?: boolean;
   reason?: 'fall' | 'beam' | 'spike';
 }
 
@@ -235,6 +242,24 @@ export function project(
   return { ...prev, deck: platform(stage, cast), open };
 }
 
+// Clocks belong to the light sources. Rewire the curtains, not the timers:
+// a shard cannot lengthen an opening or reset the recording on rewind.
+export function beamSource(stage: Concert, p: Performance, index: number) {
+  return stage.kind === 'prism' && p.note === 1 ? (index === 1 ? 0 : 1) : index;
+}
+
+export function sealed(stage: Concert, p: Performance) {
+  return (stage.kind === 'loom' || stage.kind === 'prism') && p.note < stage.notes.length;
+}
+
+export function missedGoal(level: TheaterLevel, f: Frame) {
+  const s = level.concert,
+    p = f.performance;
+  if (!s || !p || p.practice || !sealed(s, p)) return false;
+  const exit = level.platforms.at(-1)!;
+  return f.actor.grounded && f.actor.y === exit.top && f.actor.x >= exit.left - 16;
+}
+
 export function canKeep(stage: Concert, frame: Frame) {
   const p = frame.performance!;
   if (p.take || !stage.reverse) return true;
@@ -275,7 +300,7 @@ export function finishConcert(level: TheaterLevel, f: Frame) {
     p = f.performance!,
     a = f.actor;
   if (p.practice) return;
-  if (st.beams.some(({ x }, i) => !p.open[i] && Math.abs(a.x - x) < 21)) p.reason = 'beam';
+  if (st.beams.some(({ x }, i) => !p.open[beamSource(st, p, i)] && Math.abs(a.x - x) < 21)) p.reason = 'beam';
   // Match the tapered teeth. Clearing the shorter outside spikes is safe.
   if (
     st.spikes.some((x) => {
@@ -290,11 +315,25 @@ export function finishConcert(level: TheaterLevel, f: Frame) {
     return;
   }
   const near = (v: Point, r: number) => Math.hypot(a.x - v.x, a.y - 32 - v.y) < r;
-  if (st.notes[p.note] && near(st.notes[p.note], 40) && tuned(st, p.note, p.deck)) p.note++;
+  if (st.kind === 'loom' && p.deck && st.notes[p.note]) {
+    // At least 20 units of lift are needed to touch the note even at the apex.
+    // A neutral jump follows the string; allow a running jump from either edge.
+    const dx = Math.abs(st.notes[p.note].x - p.deck.x);
+    if (p.deck.solid && p.deck.top < SEA - 20 && dx < 190) {
+      p.hadLift = true;
+      if (tuned(st, p.note, p.deck)) p.hadSpan = true;
+    }
+  }
+  if (st.notes[p.note] && near(st.notes[p.note], 40)) {
+    if (tuned(st, p.note, p.deck)) {
+      p.note++;
+      if (st.kind === 'loom') p.offKey = p.hadLift = p.hadSpan = false;
+    } else if (st.kind === 'loom') p.offKey = true;
+  }
   if (near(level.spark, 30)) f.spark = true;
   f.won =
     p.note === st.notes.length &&
     a.grounded &&
     a.y === level.platforms.at(-1)!.top &&
-    Math.abs(a.x - level.goal) <= 33;
+    (st.kind === 'loom' ? a.x >= level.goal - 33 : Math.abs(a.x - level.goal) <= 33);
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Theater, type Input } from '../src/theater/engine';
-import { concerts, SEA, RUNWAY } from '../src/theater/concert';
+import { concerts, SEA, RUNWAY, beamSource, missedGoal, sealed, tuned } from '../src/theater/concert';
 import { prompt } from '../src/theater/panel';
 
 // Each route contains complete takes at 60 Hz. Tuples hold the number of frames,
@@ -28,8 +28,33 @@ const routes: Record<number, Hold[][]> = {
     ],
   ],
   17: [
-    [[30], [73, 1, true], [25, 1, true], [39, -1], [63, -1, true]],
-    [[21, 0], [33], [59, 1, true], [74, 1, true], [108, 1, true]],
+    [
+      [30],
+      [80, 1, true],
+      [24, 1, true],
+      [40, 0],
+      [61, -1],
+      [26, -1, true],
+      [21, 0],
+      [60],
+      [25, 1, true],
+      [9, 0],
+      [58, -1],
+      [63, -1, true],
+    ],
+    [
+      [21, 0],
+      [33],
+      [59, 1, true],
+      [65, 1, true],
+      [40, 0],
+      [26, -1],
+      [55, -1, true],
+      [56, 0],
+      [19],
+      [75, 1, true],
+      [108, 1, true],
+    ],
   ],
   18: [
     [[60], [74, 0, true], [42], [83, 1, true], [68, 0, true]],
@@ -225,6 +250,41 @@ describe('时间剧场进阶', () => {
     run(t, routes[17].at(-1)!);
     expect(t.frame.won).toBe(true);
   });
+  it('折光的原三跳路线会被换色后的光幕拦住', () => {
+    const t = stage(17);
+    record(t, [[30], [73, 1, true], [25, 1, true], [39, -1], [63, -1, true]]);
+    run(t, [[21, 0], [33], [59, 1, true], [74, 1, true], [108, 1, true]]);
+    expect(t.frame.performance).toMatchObject({ note: 1, reason: 'beam' });
+    expect(t.frame.won).toBe(false);
+  });
+  it('折光每次取镜片都对调同色光路，保留剩余时间，倒带后能恢复', () => {
+    const t = prepare(17);
+    const s = t.level.concert!;
+    const curtains = () =>
+      s.beams.map((_, i) => t.frame.performance!.open[beamSource(s, t.frame.performance!, i)]);
+    const live = routes[17][1];
+    run(t, live.slice(0, 7));
+    expect(t.frame.performance?.note).toBe(2);
+    t.rewind(t.tick - 290);
+    expect(curtains()).toEqual([12, 0, 12]);
+    t.rewind(1);
+    expect(curtains()).toEqual([0, 13, 0]);
+    t.rewind(t.tick - 171);
+    expect(curtains()).toEqual([6, 0, 6]);
+    t.rewind(1);
+    expect(curtains()).toEqual([0, 7, 0]);
+    t.rewind(t.tick);
+    run(t, live);
+    expect(t.frame.won).toBe(true);
+  });
+  it('折光没有折返取第二枚时，即使到达右岸也不会通关', () => {
+    const t = prepare(17);
+    run(t, routes[17][1].slice(0, 4));
+    run(t, [[155, 0], [14], [110, 1, true]]);
+    expect(t.frame.won).toBe(false);
+    expect(missedGoal(t.level, t.frame)).toBe(true);
+    expect(prompt(t)).toContain('镜片 ②');
+  });
   it('织桥两次照抄同一段动作只能奏响短弦，换成错开的紫影即可通过', () => {
     const t = stage(18);
     const [blue, purple, live] = routes[18];
@@ -233,10 +293,60 @@ describe('时间剧场进阶', () => {
     run(t, live);
     expect(t.frame.won).toBe(false);
     expect(t.frame.performance?.note).toBe(1);
+    expect(missedGoal(t.level, t.frame)).toBe(true);
+    expect(prompt(t)).toContain('缺长弦音符');
+    expect(prompt(t)).toContain('改录');
+    expect(prompt(t)).toContain('落后');
     expect(t.editLast()).toBe(true);
     t.rewind(t.tick);
     record(t, purple);
     run(t, live);
+    expect(t.frame.won).toBe(true);
+  });
+  it('织桥漏跳第一枚，摘到金星仍会锁环，等两影停下也应提示倒带补跳', () => {
+    const t = prepare(18);
+    const live = routes[18][2];
+    run(t, [[130, 0], ...live.slice(2), [60, 0]]);
+    expect(t.frame.spark).toBe(true);
+    expect(t.frame.performance?.note).toBe(0);
+    expect(missedGoal(t.level, t.frame)).toBe(true);
+    expect(prompt(t)).toContain('缺短弦音符');
+    expect(prompt(t)).toContain('倒带');
+    t.rewind(t.tick - 81);
+    run(t, live.slice(1));
+    expect(t.frame.won).toBe(true);
+    expect(sealed(t.level.concert!, t.frame.performance!)).toBe(false);
+  });
+  it('织桥误触长弦音符会记住弦长不符的原因，回到起跳前清除', () => {
+    const t = stage(18);
+    record(t, routes[18][0]);
+    record(t, [[61], [74, 0, true], [41], [81, 1, true], [2, 0], [68, 0, true]]);
+    run(t, [...routes[18][2].slice(0, 5), [8, 0, true], [70]]);
+    expect(t.frame.performance).toMatchObject({ note: 1, offKey: true });
+    expect(prompt(t)).toContain('改录');
+    t.rewind(t.tick - 280);
+    expect(t.frame.performance?.offKey).toBe(false);
+    expect(t.frame.performance?.note).toBe(1);
+  });
+  it('织桥允许两个音符各自弦长的边界，间隔区不计入任意一枚', () => {
+    const s = stage(18).level.concert!;
+    const deck = (right: number) => ({ left: 0, right, top: 350, x: right / 2, solid: true });
+    expect([105, 210, 211, 239, 240, 345].map((n) => [tuned(s, 0, deck(n)), tuned(s, 1, deck(n))])).toEqual([
+      [true, false],
+      [true, false],
+      [false, false],
+      [false, false],
+      [false, true],
+      [false, true],
+    ]);
+  });
+  it('织桥集齐长短弦音符即可进环，金星不参与判定', () => {
+    const t = stage(18);
+    record(t, [[60], [74, 0, true], [125], [68, 0, true]]);
+    record(t, [[65], [89, 0, true], [95], [10, 0], [68, 0, true]]);
+    run(t, routes[18][2]);
+    expect(t.frame.spark).toBe(false);
+    expect(t.frame.performance?.note).toBe(2);
     expect(t.frame.won).toBe(true);
   });
   it('织桥只有一人跳时弦不上升，离开允许范围时断弦', () => {

@@ -5,12 +5,15 @@ import {
   SEA,
   WELL,
   AFTERGLOW,
+  beamSource,
+  sealed,
   cueIndex,
   partner,
   targetSpan,
   tuned,
   type Concert,
   type Deck,
+  type Performance,
 } from './concert';
 import type { Theater, Actor } from './engine';
 import type { TheaterLevel } from './levels';
@@ -167,9 +170,18 @@ function spike(c: C, x: number, ice: boolean, t: number) {
   line(c, '#ffc2a1', 3, -9, -74, 0, -83, 9, -74);
   c.restore();
 }
-function beam(c: C, s: Concert, index: number, open: number, t: number) {
-  const { x, pad, floor } = s.beams[index];
-  const pink = pad > x;
+function crystal(c: C, x: number, y: number, r: number, color: string, pink: boolean) {
+  if (!pink) return gem(c, x, y, r, color);
+  circle(c, x, y, r + 2, dark);
+  circle(c, x, y, r - 2, color);
+  circle(c, x, y, r * 0.45, dark);
+}
+function beam(c: C, s: Concert, index: number, p: Performance, t: number) {
+  const { x, floor } = s.beams[index];
+  const source = beamSource(s, p, index);
+  const pad = s.beams[source].pad,
+    open = p.open[source];
+  const pink = s.kind === 'prism' && source === 1;
   const color = pink ? '#ffa6ce' : blue;
   c.save();
   c.setLineDash([6, 8]);
@@ -177,7 +189,7 @@ function beam(c: C, s: Concert, index: number, open: number, t: number) {
   c.setLineDash([]);
   rect(c, pad - WELL, RUNWAY - 6, 2 * WELL, 11, dark, 4);
   rect(c, pad - WELL, RUNWAY - 3, 2 * WELL, 5, color, 2);
-  gem(c, pad, RUNWAY, 13, color);
+  crystal(c, pad, RUNWAY, 13, color, pink);
   if (!open) {
     const g = c.createLinearGradient(x - 23, 0, x + 23, 0);
     g.addColorStop(0, color + '00');
@@ -187,7 +199,7 @@ function beam(c: C, s: Concert, index: number, open: number, t: number) {
     c.fillRect(x - 23, 70, 46, floor - 70);
     line(c, color, 8, x, 70, x, floor);
     line(c, '#fffeec', 3, x, 70, x, floor);
-    for (let j = 0; j < 5; j++) gem(c, x, 86 + ((j / 5 + t * 0.45) % 1) * (floor - 110), 7, color);
+    for (let j = 0; j < 5; j++) crystal(c, x, 86 + ((j / 5 + t * 0.45) % 1) * (floor - 110), 7, color, pink);
   } else {
     c.setLineDash([3, 12]);
     line(c, color + '65', 2, x, 68, x, floor);
@@ -199,7 +211,7 @@ function beam(c: C, s: Concert, index: number, open: number, t: number) {
     c.lineWidth = 4;
     c.stroke();
   }
-  for (const y of [75, floor]) gem(c, x, y, 15, open ? mint : color);
+  for (const y of [75, floor]) crystal(c, x, y, 15, color, pink);
   c.restore();
 }
 function vessel(c: C, d: Deck, ice: boolean, t: number) {
@@ -274,12 +286,17 @@ function symbol(c: C, s: Concert, i: number, active: boolean, t: number, ready: 
   c.lineWidth = active ? 3 : 1;
   c.stroke();
   if (moon) fill(c, gold, 'M4 -17 A18 18 0 1 0 17 7 A16 16 0 0 1 4 -17');
-  else {
+  else if (s.kind === 'prism') {
+    fill(c, active ? '#ffedb1' : '#8b93b2', 'M-15 12L-9 -9L12 -18L9 8L-5 18Z');
+    fill(c, active ? '#ffa453' : '#545679', 'M-15 12L12 -18L-1 9L-5 18Z');
+    fill(c, '#ffffff', 'M-9 -9L12 -18L-5 -6L-15 12Z');
+    label(c, 0, -48, i + 1 + ' · 换色', tint);
+  } else {
     fill(c, tint, 'M0 6V-15Q15 -11 13 1Q10 -6 4 -6V8C4 18 -15 18 -13 9Q-12 3 0 6Z');
-    if (s.notes.length > 1)
-      label(c, 0, -44, i + 1 + (s.kind === 'loom' ? (i ? ' · 长弦' : ' · 短弦') : ''), tint);
+    if (s.kind === 'loom') label(c, -84, 0, i ? '2 · 长弦' : '1 · 短弦', tint);
+    else if (s.notes.length > 1) label(c, 0, -44, String(i + 1), tint);
   }
-  if (active) line(c, ready ? gold : '#ff987b', 4, -7, 36, 0, 43, 7, 36);
+  if (active && s.kind !== 'prism') line(c, ready ? gold : '#ff987b', 4, -7, 36, 0, 43, 7, 36);
   c.restore();
 }
 function forecast(c: C, game: Theater, tick: number, ghosts: Actor[], trail: boolean) {
@@ -335,9 +352,10 @@ export function overview(
   rect(c, map(offset), -1, map(visible), 40, '#c1e7ff21', 7);
   line(c, '#8994b6', 2, 0, 30, w, 30);
   for (const [i, b] of s.beams.entries()) {
-    const tint = b.pad > b.x ? '#ffa6ce' : blue;
-    rect(c, map(b.pad - WELL), 28, map(WELL * 2), 5, tint);
-    line(c, p.open[i] ? mint + '70' : tint, 5, map(b.x), 4, map(b.x), 19);
+    const source = beamSource(s, p, i);
+    const tint = source === 1 ? '#ffa6ce' : blue;
+    rect(c, map(s.beams[source].pad - WELL), 28, map(WELL * 2), 5, tint);
+    line(c, p.open[source] ? mint + '70' : tint, 5, map(b.x), 4, map(b.x), 19);
   }
   for (const x of s.spikes) {
     const sx = map(x);
@@ -346,7 +364,7 @@ export function overview(
   if (p.deck) line(c, p.deck.solid ? mint : '#ff8778', 3, map(p.deck.left), 21, map(p.deck.right), 21);
   for (const [i, v] of s.notes.entries())
     if (i >= p.note) gem(c, map(v.x), 8, 8, i === p.note ? gold : '#8d94bb');
-  circle(c, map(level.goal), 10, 8, mint);
+  circle(c, map(level.goal), 10, 8, sealed(s, p) ? '#ff946c' : mint);
   circle(c, map(level.goal), 10, 5, dark);
   for (const [i, a] of actors.entries()) circle(c, map(a.x), a.grounded ? 30 : 24, 6, i ? violet : blue);
   const x = map(f.actor.x),
@@ -366,7 +384,23 @@ export function drawConcert(c: C, game: Theater, tick: number, t: number, trail:
   c.save();
   c.lineJoin = 'round';
   c.lineCap = 'round';
-  for (const [i, qty] of p.open.entries()) beam(c, s, i, qty, t);
+  for (const i of s.beams.keys()) beam(c, s, i, p, t);
+  if (s.kind === 'prism' && p.note && t) {
+    for (let k = tick; k > Math.max(0, tick - 32); k--) {
+      if (game.history[k - 1].performance!.note === p.note) continue;
+      const { x, y } = s.notes[p.note - 1],
+        a = (tick - k) / 32;
+      c.save();
+      c.globalAlpha = 1 - a;
+      for (let j = 0; j < 12; j++) {
+        const angle = (j * tau) / 12 + a,
+          r = 36 + a * 66;
+        gem(c, x + r * Math.cos(angle), y + r * Math.sin(angle), 8, j % 2 ? blue : '#ffa6ce');
+      }
+      c.restore();
+      break;
+    }
+  }
   if (d) {
     for (let i = 0; i < actors.length; i++) {
       const a = actors[i],

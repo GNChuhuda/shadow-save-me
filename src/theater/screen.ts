@@ -7,7 +7,7 @@ import { markup, prompt } from './panel';
 import { createScene } from './scene';
 import { atWindow, EAST, UP_TICKS, WEST } from './pass';
 import { DROP } from './storm';
-import { onCrest } from './concert';
+import { onCrest, missedGoal } from './concert';
 
 interface Callbacks {
   menu: () => void;
@@ -327,7 +327,11 @@ export function mountTheater(
         if (f.storm?.strike?.target === 'bridge') sound.shatter();
         else sound.play(f.storm ? 'collapse' : 'blocked');
       }
-    } else if (f.performance && f.performance.note !== before.performance?.note) sound.play('unlock');
+    } else if (missedGoal(level, f) && !missedGoal(level, before)) {
+      messageUntil = 0;
+      sound.play('blocked');
+    } else if (f.performance?.offKey && !before.performance?.offKey) sound.play('blocked');
+    else if (f.performance && f.performance.note !== before.performance?.note) sound.play('unlock');
     else if (f.performance?.open.some((v, i) => v && !before.performance?.open[i])) sound.play('gate');
     else if (f.performance?.deck?.solid && !before.performance?.deck?.solid) sound.play('bridge');
     else if (f.pass?.toss || (f.pass?.phase === 'down' && before.pass?.phase !== 'down')) sound.play('echo');
@@ -410,7 +414,12 @@ export function mountTheater(
       hint.classList.toggle('cue', !busy && !reverse && (!!canToss || game.timeToJump() || onCrest(f)));
       hint.classList.toggle(
         'danger',
-        !busy && !reverse && (!!f.failed || (!!f.storm?.warning && !f.storm.practice))
+        !busy &&
+          !reverse &&
+          (!!f.failed ||
+            missedGoal(level, f) ||
+            !!f.performance?.offKey ||
+            (!!f.storm?.warning && !f.storm.practice))
       );
     }
     const start = !!level.concert && !!n && !tick;

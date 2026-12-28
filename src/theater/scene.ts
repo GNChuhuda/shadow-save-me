@@ -1,5 +1,7 @@
 import { drawActor } from './actor';
 import { concertSet, drawConcert, overview } from './concertArt';
+import { sealed } from './concert';
+import { drawSealedPortal, drawLoomStatus } from './goalArt';
 import { drawBackdrop } from './backdrop';
 import { drawScaffold } from './scaffold';
 import { drawLift, drawRail } from './motion';
@@ -261,13 +263,24 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
     if (f.storm) drawStormAction(c, game, tick, t, reduced);
     if (f.performance) drawConcert(c, game, tick, t, trail, ghosts);
     c.save();
-    if (
-      (f.pass && f.pass.phase !== 'caught') ||
-      (f.storm && !f.storm.core) ||
-      (f.performance && f.performance.note !== level.concert!.notes.length)
-    )
-      c.globalAlpha = 0.56;
-    portal(c, level.goal, level.platforms.at(-1)!.top, t, level.goal < 600);
+    if (f.performance && sealed(level.concert!, f.performance)) {
+      drawSealedPortal(
+        c,
+        level.goal,
+        level.platforms.at(-1)!.top,
+        f.performance.note,
+        level.concert!.notes.length,
+        t
+      );
+    } else {
+      if (
+        (f.pass && f.pass.phase !== 'caught') ||
+        (f.storm && !f.storm.core) ||
+        (f.performance && f.performance.note !== level.concert!.notes.length)
+      )
+        c.globalAlpha = 0.56;
+      portal(c, level.goal, level.platforms.at(-1)!.top, t, level.goal < 600);
+    }
     c.restore();
     if (!f.spark && (!f.storm || f.storm.glassAge < 0 || starActive(f.storm))) {
       c.save();
@@ -382,8 +395,11 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
       );
     }
     pan = reduced || !tick ? target : pan + (target - pan) * 0.13;
-    if (f.performance && visible < WIDTH - 1)
-      overview(c, game, tick, (Math.round(100 * pan) / 100) * (WIDTH - visible), visible, ghosts);
+    if (f.performance) {
+      const offset = (Math.round(100 * pan) / 100) * (WIDTH - visible);
+      if (visible < WIDTH - 1) overview(c, game, tick, offset, visible, ghosts);
+      drawLoomStatus(c, game, tick, t, visible, offset);
+    }
     canvas.style.objectPosition = Math.round(100 * pan) + '% 50%';
   };
 }

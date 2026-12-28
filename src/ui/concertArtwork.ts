@@ -45,28 +45,32 @@ export const concertArtwork: Record<number, Artwork> = {
     `,
   },
   17: {
-    theme: '交错光幕',
+    theme: '镜片换色',
     accent: '#ffb586',
     draw: traveler => `
-      <circle cx="109" cy="51" r="36" fill="currentColor" opacity=".18"/>
-      <circle cx="109" cy="51" r="28" fill="currentColor"/>
+      <circle cx="173" cy="36" r="33" fill="currentColor" opacity=".18"/>
+      <circle cx="173" cy="36" r="23" fill="currentColor"/>
       <path d="M0 51L32 39 83 72 111 44 163 74 210 46V104H0Z" fill="#80425b"/>
       <path d="M0 64Q33 49 81 69T155 70Q179 55 210 58V106H0Z" fill="#4e3052"/>
       <path d="M0 82Q55 70 98 79T210 70V105H0Z" fill="#24213f"/>
-      <path d="M0 62H210" stroke="currentColor" stroke-width="3"/>
-      <path d="M14 55Q61 0 99 38T194 28" stroke="#fff6db" stroke-dasharray="4 4" stroke-width="2"/>
-      <g transform="translate(64 12)" stroke="${blue}">
-        <rect x="-7" width="14" height="48" fill="#6af0ff" opacity=".25"/>
-        <path d="M0 0V48" stroke-width="4"/><path d="M0 -9 7 0 0 9 -7 0Z" fill="#284360" stroke-width="2"/>
-      </g>
-      <g transform="translate(147 12)" stroke="#ffa5d2">
-        <rect x="-7" width="14" height="48" fill="#ff56b3" opacity=".3"/>
-        <path d="M0 0V48" stroke-width="4"/><path d="M0 -9 7 0 0 9 -7 0Z" fill="#7c395c" stroke-width="2"/>
-      </g>
-      ${cast(traveler, 112, 51, white)}
+      <path d="M0 62H39V69H0ZM60 47H85V54H60ZM112 62H143V69H112ZM166 47H210V54H166Z" fill="#24213f"/>
+      <path d="M0 62H39M60 47H85M112 62H143M166 47H210" stroke="currentColor" stroke-width="3"/>
+      ${[52, 96, 157].map((x, i) => `
+        <g transform="translate(${x} 11)" stroke="${i === 1 ? '#ffa5d2' : blue}">
+          <path d="M0 0V55" stroke-width="13" opacity=".24"/>
+          <path d="M0 0V55" stroke-width="3"/>
+          <path d="M0 -8 6 0 0 8 -6 0Z" fill="#282345" stroke-width="2"/>
+        </g>`).join('')}
+      <path d="M128 32Q106 0 75 19" stroke="#ffefb8" stroke-width="2" stroke-dasharray="4 3"/>
+      <path d="M78 11L73 20 83 21" stroke="#ffefb8" stroke-width="2.5"/>
+      <path d="M72 25 80 31 74 40 66 36Z" fill="#acbfea" stroke="#edf2ff" stroke-width="2"/>
+      <path d="M130 37 137 48 128 55 121 45Z" fill="#ffd263" stroke="#fffac9" stroke-width="2.5" class="mini-ray"/>
+      ${cast(traveler, 110, 46, white, true)}
       ${floor}
-      <path d="M25 101Q64 52 103 101" stroke="${blue}" stroke-width="1.5" stroke-dasharray="3 3"/>
-      ${cast(traveler, 64, 78, blue)}
+      <path d="M32 104H72" stroke="${blue}" stroke-width="5"/>
+      <path d="M94 104H134" stroke="#ffa5d2" stroke-width="5"/>
+      <path d="M24 97Q52 52 80 97Q114 51 144 97" stroke="${blue}" stroke-width="1.5" stroke-dasharray="3 3"/>
+      ${cast(traveler, 52, 86, blue)}
     `,
   },
   18: {
