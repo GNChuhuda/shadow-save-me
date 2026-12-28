@@ -385,9 +385,10 @@ function mountLevel(level: LevelDefinition): Session {
 const params = new URLSearchParams(location.search);
 const mini = params.get('mini');
 const requested = params.get('level');
+// Preserve shared links to the old cable-car demo with their original revision.
+const oldRail = requested === '14' && params.get('rev') === '4014696';
 const entrance = mini === null
-  ? [...levels, ...theaterLevels].find(level => String(level.number) === requested)
-    ?? (requested === '14' ? theaterLevels.find(level => level.id === 'theater14') : undefined)
+  ? [...levels, ...theaterLevels].find(level => String(level.number) === (oldRail ? '13' : requested))
   : orbitLevels.find((_, index) => String(index + 1) === mini);
 if (entrance) startLevel(entrance.id);
 else if (mini !== null) openMiniGames();

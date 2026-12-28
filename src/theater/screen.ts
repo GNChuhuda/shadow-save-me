@@ -5,6 +5,8 @@ import { HEIGHT, HZ, MAX_TICKS, Theater } from './engine';
 import type { TheaterLevel } from './levels';
 import { markup, prompt } from './panel';
 import { createScene } from './scene';
+import { atWindow, EAST, UP_TICKS, WEST } from './pass';
+import { DROP } from './storm';
 
 interface Callbacks {
   menu: () => void;
@@ -59,6 +61,7 @@ export function mountTheater(
   const spark = find('.th-spark');
   const starCount = find('.th-spark span');
   let jump = false,
+    toss = false,
     wind = false,
     trail = loadTrailEnabled();
   let replay: number | null = null;
@@ -84,7 +87,7 @@ export function mountTheater(
   }
   function release() {
     held.clear();
-    jump = wind = false;
+    jump = wind = toss = false;
     root.querySelectorAll('.th-pad .active').forEach((el) => el.classList.remove('active'));
   }
   function show(kind: 'pause' | 'help' | 'win') {
@@ -98,6 +101,11 @@ export function mountTheater(
     btn('resume').hidden = won;
     btn('next').hidden = btn('replay').hidden = !won;
     dialog.showModal();
+    // A short landscape viewport otherwise scrolls to the focused footer button.
+    if (kind === 'help') {
+      find('dialog h2').focus({ preventScroll: true });
+      dialog.scrollTop = 0;
+    }
   }
   function close() {
     dialog.close();
@@ -152,6 +160,10 @@ export function mountTheater(
         jump = true;
         return;
       }
+      if (action === 'toss') {
+        toss = true;
+        return;
+      }
       if (action === 'wind' && level.crate) {
         wind = true;
         return;
@@ -160,6 +172,10 @@ export function mountTheater(
         game.retry();
         tell('已回到起点，保留所有影子');
       } else if (action === 'save') {
+        if (!game.rehearsed && !game.takes.length) {
+          tell(prompt(game));
+          return;
+        }
         if (!game.save()) {
           tell(game.takes.length === level.slots ? '影子已满，可点「改录」调整上一段' : '移动后站稳再留影');
           return;
@@ -182,6 +198,7 @@ export function mountTheater(
   }
 
   function press(token: string, action: string) {
+    if (level.motion === 'storm' && !game.tick) void sound.prepareStorm();
     if (action === 'left' || action === 'right' || action === 'rewind') {
       if (game.frame.won) return;
       held.set(token, action);
@@ -206,7 +223,7 @@ export function mountTheater(
   const releasePointer = (e: PointerEvent) => lift(String(e.pointerId));
   for (const button of buttons) {
     const action = button.dataset.act!;
-    if (['left', 'right', 'rewind', 'jump', 'wind'].includes(action)) {
+    if (['left', 'right', 'rewind', 'jump', 'wind', 'toss'].includes(action)) {
       button.addEventListener('touchstart', preventNative, { passive: false });
       button.addEventListener('pointerdown', (e) => {
         if (button.disabled || e.button !== 0) return;
@@ -227,11 +244,13 @@ export function mountTheater(
     (e) => {
       if (dialog.open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
       const action =
-        e.code === 'KeyQ' && level.motion
-          ? 'slow'
-          : e.code === 'KeyE' && level.motion === 'lift' && game.canJoin
-            ? 'join'
-            : keys[e.code];
+        e.code === 'KeyF' && level.motion === 'pass'
+          ? 'toss'
+          : e.code === 'KeyQ' && level.motion
+            ? 'slow'
+            : e.code === 'KeyE' && level.motion === 'lift' && game.canJoin
+              ? 'join'
+              : keys[e.code];
       if (!action) return;
       e.preventDefault();
       if (!e.repeat) press(e.code, action);
@@ -272,15 +291,15 @@ export function mountTheater(
     }
     if (down('rewind')) {
       game.rewind(3);
-      jump = wind = false;
+      jump = wind = toss = false;
       messageUntil = 0;
       return;
     }
     const before = game.frame;
     const left = down('left'),
       right = down('right');
-    const moved = game.step({ move: left === right ? 0 : left ? -1 : 1, jump, wind });
-    jump = wind = false;
+    const moved = game.step({ move: left === right ? 0 : left ? -1 : 1, jump, wind, toss });
+    jump = wind = toss = false;
     if (!moved) return;
     const f = game.frame;
     if (f.won) {
@@ -294,7 +313,22 @@ export function mountTheater(
       flash();
       tell('已回到安全位置，调整起跳点再试');
       sound.play('undo');
-    } else if (f.cable !== undefined && before.cable === undefined) sound.play('bridge');
+    } else if (f.failed) {
+      if (!before.failed) {
+        release();
+        messageUntil = 0;
+        if (f.storm?.strike?.target === 'bridge') sound.shatter();
+        else sound.play(f.storm ? 'collapse' : 'blocked');
+      }
+    } else if (f.pass?.toss || (f.pass?.phase === 'down' && before.pass?.phase !== 'down'))
+      sound.play('echo');
+    else if (f.pass && f.pass.phase !== before.pass?.phase)
+      sound.play(f.pass.phase === 'caught' ? 'unlock' : 'gate');
+    else if (f.storm?.glassAge === 0) sound.shatter();
+    else if (f.storm?.strike) sound.play(f.storm.practice ? 'echo' : 'collapse');
+    else if (f.storm?.boxAge === DROP && before.storm?.boxAge === DROP - 1) sound.play('bridge');
+    else if (f.storm?.core && !before.storm?.core) sound.play('unlock');
+    else if (f.cable !== undefined && before.cable === undefined) sound.play('bridge');
     else if (f.spark && !before.spark) sound.play('unlock');
     else if (f.effect === 'lift') sound.play('gate');
     else if (f.effect === 'bounce') sound.play('echo');
@@ -314,7 +348,7 @@ export function mountTheater(
     const full = tick === MAX_TICKS;
     const busy = game.frame.won;
     draw(tick, seconds, reverse, trail);
-    live.classList.toggle('active', !busy && !!tick && !reverse);
+    live.classList.toggle('active', !busy && !!tick && !reverse && !f.failed);
     set(
       stateName,
       replay !== null
@@ -323,11 +357,15 @@ export function mountTheater(
           ? '抵达'
           : reverse
             ? '倒带'
-            : !tick
-              ? '待机'
-              : full
-                ? '已录满'
-                : '录制中'
+            : f.failed
+              ? '失误'
+              : f.pass?.phase === 'practice' || f.storm?.practice
+                ? '排练'
+                : !tick
+                  ? '待机'
+                  : full
+                    ? '已录满'
+                    : '录制中'
     );
     set(timer, (tick / HZ).toFixed(1) + ' s');
     set(counter, n + ' / ' + level.slots);
@@ -346,9 +384,21 @@ export function mountTheater(
         btn('join').hidden = !game.canJoin;
         btn('save').hidden = game.canJoin;
       }
-      hint.classList.toggle('cue', !busy && !reverse && game.frame.actor.grounded && game.timeToJump());
+      const canToss =
+        f.pass &&
+        (f.pass.phase === 'practice'
+          ? f.pass.ready && !f.pass.rehearsed && atWindow(f.actor, WEST)
+          : f.pass.phase === 'held' &&
+            atWindow(f.actor, EAST) &&
+            !!game.takes[0]?.[tick + UP_TICKS]?.pass?.stay);
+      if (f.pass) btn('toss').classList.toggle('ready', !!canToss);
+      hint.classList.toggle('cue', !busy && !reverse && (!!canToss || game.timeToJump()));
+      hint.classList.toggle(
+        'danger',
+        !busy && !reverse && (!!f.failed || (!!f.storm?.warning && !f.storm.practice))
+      );
     }
-    btn('save').disabled = busy || n >= level.slots || !tick || !f.actor.grounded;
+    btn('save').disabled = busy || n >= level.slots || !tick || !f.actor.grounded || !game.rehearsed;
     btn('edit').disabled = busy || !n;
     btn('retry').disabled = busy || !tick;
     btn('rewind').disabled = busy || (!tick && !reverse);

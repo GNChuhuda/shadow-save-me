@@ -30,6 +30,20 @@ function audioFixture() {
 }
 
 describe('移动音效', () => {
+  it('碎桥只在进入引雷操作时加载一次，沿用静音开关', async () => {
+    const { sound, fetchSample, playSample } = audioFixture();
+    sound.unlock();
+    expect(fetchSample).toHaveBeenCalledOnce();
+    await Promise.all([sound.prepareStorm(), sound.prepareStorm()]);
+    await sound.prepareStorm();
+    expect(fetchSample).toHaveBeenCalledTimes(2);
+    sound.shatter();
+    expect(playSample).toHaveBeenCalledOnce();
+    sound.setMuted(true);
+    sound.shatter();
+    expect(playSample).toHaveBeenCalledOnce();
+  });
+
   it('首次操作只加载一次，加载中即时回退，解码后每步只播一段', async () => {
     const { sound, fetchSample, decode, buffer, sampleSource, playSample, playTone } = audioFixture();
     sound.play('step');

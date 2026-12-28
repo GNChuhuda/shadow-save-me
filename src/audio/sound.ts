@@ -67,6 +67,8 @@ export class Sound {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
   private steps: AudioBuffer | null = null;
+  private strike: AudioBuffer | null = null;
+  private loadingStrike = false;
   private nextStep = 0;
   private muted = loadMuted();
 
@@ -89,6 +91,31 @@ export class Sound {
       this.music.attach(this.context);
     }
     if (this.context.state === 'suspended') void this.context.resume().catch(() => {});
+  }
+
+  /** The clock tower is the only scene that needs the shattering-glass sample. */
+  async prepareStorm(): Promise<void> {
+    if (this.strike || this.loadingStrike) return;
+    this.unlock();
+    if (!this.context) return;
+    this.loadingStrike = true;
+    try {
+      const response = await fetch(new URL('./storm-strike.wav', import.meta.url));
+      if (response.ok) this.strike = await this.context.decodeAudioData(await response.arrayBuffer());
+    } catch {
+      // A failed download still leaves the normal collapse cue available.
+    } finally {
+      this.loadingStrike = false;
+    }
+  }
+
+  shatter(): void {
+    if (!this.strike || !this.context || !this.master) return this.play('collapse');
+    if (this.muted || this.context.state !== 'running') return;
+    const source = this.context.createBufferSource();
+    source.buffer = this.strike;
+    source.connect(this.master);
+    source.start();
   }
 
   /** Pause both channels in the background, preserving the music playhead. */

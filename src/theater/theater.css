@@ -16,6 +16,18 @@
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
+.th-14 {
+  --accent: #ffcb76;
+  --soft: #fff1da;
+  --outline: #ffaa663d;
+  --halo: #ac4b3a49;
+}
+.th-15 {
+  --accent: #8ce6ff;
+  --soft: #ccefff;
+  --outline: #85caff44;
+  --halo: #2556a561;
+}
 .th-13 {
   --accent: #e0c3ff;
   --soft: #fdedff;
@@ -161,7 +173,17 @@
   height: 7px;
   width: 7px;
 }
-.th-prompt.cue {
+.th-prompt.danger {
+  color: #fff8ea;
+  border-color: #ff9973;
+  background: #5e1b27ef;
+}
+.th-14 .th-prompt,
+.th-15 .th-prompt {
+  bottom: min(2%, 12px);
+}
+.th-prompt.cue,
+.th-stage .th-pad [data-act='toss'].ready {
   color: #301b22;
   background: #ffda84;
   box-shadow: 0 0 22px #ffc45280;
@@ -305,6 +327,10 @@
   box-shadow: inset 0 2px 6px #0003;
 }
 .th-dialog {
+  max-height: 85svh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   color: #f8f7ff;
   width: min(92%, 460px);
   border-radius: 22px;
@@ -319,6 +345,7 @@
   backdrop-filter: blur(4px);
 }
 .th-dialog h2 {
+  outline: none;
   margin: 12px 0 18px;
   font-size: 28px;
   letter-spacing: 0.08em;
@@ -601,8 +628,72 @@
   }
 }
 @media (max-height: 340px) and (orientation: landscape) {
+  .th-dialog .th-rules p {
+    font-size: 12px;
+    margin-block: 3px;
+    line-height: 1.4;
+  }
+  .th-dialog .th-actions {
+    margin-top: 5px;
+  }
+  .th-dialog .th-actions button {
+    padding-block: 9px;
+  }
   .th-pad [data-act='rewind'] span,
   .th-group [data-act='home'] {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .th-14 .th-pad,
+  .th-15 .th-pad {
+    width: min(calc(100vw - 40px - env(safe-area-inset-left) - env(safe-area-inset-right)), 850px);
+    position: relative;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .th-14 .th-pad button,
+  .th-15 .th-pad button {
+    min-width: clamp(48px, 9vw, 78px);
+    min-height: 46px;
+  }
+  .th-14 .th-pad > div,
+  .th-15 .th-pad > div {
+    gap: clamp(4px, 1vw, 10px);
+  }
+  .th-dialog {
+    width: min(95%, 640px);
+    max-height: 94svh;
+  }
+  .th-dialog h2 {
+    font-size: 20px;
+    margin-block: 4px 8px;
+  }
+  .th-rules p {
+    margin-block: 6px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .th-actions {
+    margin-top: 10px;
+  }
+}
+@media (orientation: landscape) and (max-height: 415px) {
+  .th-15 .th-prompt,
+  .th-14 .th-prompt {
+    bottom: 2px;
+    font-size: 11px;
+    padding-block: 2px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 535px) {
+  .th-14 .th-pad button,
+  .th-15 .th-pad button {
+    min-width: 42px;
+    padding-inline: 4px;
+  }
+  .th-14 .th-time span,
+  .th-15 .th-time span {
     display: none;
   }
 }

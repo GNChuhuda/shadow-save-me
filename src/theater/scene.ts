@@ -2,6 +2,9 @@ import { drawActor } from './actor';
 import { drawBackdrop } from './backdrop';
 import { drawScaffold } from './scaffold';
 import { drawLift, drawRail } from './motion';
+import { drawPostSet, drawPostAction } from './postArt';
+import { drawStormSet, drawStormAction } from './stormArt';
+import { glass, starActive, STAR_WINDOW } from './storm';
 import { BOX, HEIGHT, REACH, WIDTH, at, type Actor, type Frame, type Theater } from './engine';
 
 type Brush = CanvasRenderingContext2D;
@@ -39,7 +42,7 @@ function wheel(c: Brush, x: number, y: number, r: number, theta: number, color: 
   c.restore();
 }
 
-function portal(c: Brush, x: number, y: number, time: number) {
+function portal(c: Brush, x: number, y: number, time: number, left = false) {
   c.save();
   c.translate(x, y - 59);
   halo(c, 0, 0, 92, '#61ffef');
@@ -63,7 +66,7 @@ function portal(c: Brush, x: number, y: number, time: number) {
     const r = 29 * (0.5 + 0.5 * Math.cos(time + i));
     dot(c, Math.cos(a) * r, Math.sin(a) * r, (i % 2) + 1, '#dbfff5ad');
   }
-  c.scale(1 + 0.08 * Math.sin(time * 3), 1);
+  c.scale((left ? -1 : 1) * (1 + 0.08 * Math.sin(time * 3)), 1);
   c.fillStyle = '#f7ffe5';
   c.fill(new Path2D('M-17 -4H1V-14L17 0 1 14V4H-17Z'));
   c.restore();
@@ -206,6 +209,22 @@ function burst(c: Brush, f: Frame, age: number) {
   c.restore();
 }
 
+function postalPose(game: Theater, tick: number, actor: Actor, ghost: boolean) {
+  const ball = game.history[tick].pass;
+  if (!ball) return actor;
+  const carrying = ghost ? ball.phase === 'carried' : ball.phase === 'held' || ball.phase === 'caught';
+  let reach = carrying ? 0.8 : 0;
+  for (let i = 0; i < 16 && i <= tick; i++) {
+    const frame = game.history[tick - i].pass!;
+    if (ghost ? frame.ghostToss : frame.toss) {
+      reach = 1 - i / 16;
+      break;
+    }
+  }
+  const facing = carrying ? ((ball.x < actor.x ? -1 : 1) as 1 | -1) : actor.facing;
+  return { ...actor, reach, facing };
+}
+
 /** Static artwork stays on its own canvas. Only the performers and lights move. */
 export function createScene(canvas: HTMLCanvasElement, game: Theater) {
   const level = game.level;
@@ -215,8 +234,12 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
   cache.height = canvas.height = HEIGHT * scale;
   const scene = cache.getContext('2d')!;
   scene.scale(scale, scale);
-  drawBackdrop(scene, level.number);
-  drawScaffold(scene, level);
+  if (level.motion === 'pass') drawPostSet(scene);
+  else if (level.motion === 'storm') drawStormSet(scene);
+  else {
+    drawBackdrop(scene, level.number);
+    drawScaffold(scene, level);
+  }
   const c = canvas.getContext('2d', { alpha: false })!;
   c.scale(scale, scale);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -227,14 +250,31 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
     const ghosts = game.ghosts(tick);
     const t = reduced ? 0 : time;
     c.drawImage(cache, 0, 0, WIDTH, HEIGHT);
-    if (!reduced)
+    if (!reduced && !f.storm && !f.pass)
       for (let i = 0; i < 49; i++) {
         const x = (i * 509 + time * (4 + (i % 9))) % WIDTH;
         const y = HEIGHT - ((i * 137 + time * (7 + (i % 17))) % HEIGHT);
         dot(c, x, y, 1 + (i % 2), '#fffbca88');
       }
-    portal(c, level.goal, level.platforms.at(-1)!.top, t);
-    if (!f.spark) star(c, level.spark.x, level.spark.y, t);
+    if (f.storm) drawStormAction(c, game, tick, t, reduced);
+    c.save();
+    if ((f.pass && f.pass.phase !== 'caught') || (f.storm && !f.storm.core)) c.globalAlpha = 0.56;
+    portal(c, level.goal, level.platforms.at(-1)!.top, t, !!f.pass);
+    c.restore();
+    if (!f.spark && (!f.storm || f.storm.glassAge < 0 || starActive(f.storm))) {
+      c.save();
+      if ((f.storm && !starActive(f.storm)) || (f.pass && !['carried', 'down'].includes(f.pass.phase)))
+        c.globalAlpha = 0.48;
+      if (f.storm && starActive(f.storm)) {
+        c.beginPath();
+        c.arc(level.spark.x, level.spark.y, 26, -TAU / 4, TAU * (0.75 - f.storm.glassAge / STAR_WINDOW));
+        c.strokeStyle = '#fff3b1';
+        c.lineWidth = 3;
+        c.stroke();
+      }
+      star(c, level.spark.x, level.spark.y, t);
+      c.restore();
+    }
     if (f.crate !== undefined) crate(c, f.crate, level.platforms[0].top);
     if (level.motion === 'rail')
       drawRail(c, f.cable, game.history[tick - 1]?.cable, level.platforms[1].top, t, ghosts[0] ?? actor);
@@ -270,7 +310,7 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
       const dx = overlap * (i === 0 && ghosts.length === 2 ? 44 : 25);
       const pose = { ...g, x: g.x - Math.min(dx, g.x - 17) };
       if (g.wind) wind(c, pose, t, i + 1);
-      drawActor(c, pose, t, i === 0 ? 1 : 2);
+      drawActor(c, postalPose(game, tick, pose, true), t, i === 0 ? 1 : 2);
       if (level.motion === 'lift' && i === 0 && actor.y > level.platforms[1].top)
         drawLift(c, pose, game.jumpLead(tick), game.timeToJump(tick));
       if (!level.motion && g.grounded && (!g.wind || g.y > level.platforms[1].top) && tick >= take.length - 1)
@@ -294,7 +334,7 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
       }
       c.restore();
     }
-    drawActor(c, actor, t, 0);
+    drawActor(c, postalPose(game, tick, actor, false), t, 0);
     if (!reduced)
       for (let i = Math.max(0, tick - 20); i <= tick; i++) {
         const past = game.history[i];
@@ -302,10 +342,30 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
         if (past.spark && !game.history[i - 1]?.spark)
           burst(c, { ...past, actor: { ...past.actor, ...level.spark } }, (tick - i) / 21);
       }
+    if (f.pass) drawPostAction(c, game, tick, t, reduced);
     // A narrow portrait display follows the performer. On wider screens the
     // entire set fits without any camera movement.
-    const target = Math.min(1, Math.max(0, (actor.x - 210) / 700));
-    pan = reduced ? target : pan + (target - pan) * 0.13;
+    let target = Math.min(1, Math.max(0, (actor.x - 210) / 700));
+    // Frame the incoming strike as well as the returning runner. Never let
+    // the performer go off screen, even if they linger on the high ledge.
+    if (
+      f.storm?.core &&
+      actor.y <= glass.top &&
+      actor.x > glass.right &&
+      (f.storm.warning?.target === 'bridge' || f.storm.glassAge >= 0)
+    ) {
+      const visible = (canvas.clientWidth * HEIGHT) / Math.max(1, canvas.clientHeight);
+      if (visible < WIDTH) {
+        const focus = f.storm.warning?.x ?? (glass.left + glass.right) / 2;
+        const desired = (focus + actor.x - visible) / 2;
+        const edge = actor.x - visible + 90;
+        target = Math.max(
+          0,
+          Math.min(1, Math.max(edge, Math.min(desired, actor.x - 110)) / (WIDTH - visible))
+        );
+      }
+    }
+    pan = reduced || !tick ? target : pan + (target - pan) * 0.13;
     canvas.style.objectPosition = Math.round(100 * pan) + '% 50%';
   };
 }

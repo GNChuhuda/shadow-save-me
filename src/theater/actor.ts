@@ -6,6 +6,7 @@ interface Pose {
   vy: number;
   grounded: boolean;
   wind: boolean;
+  reach?: number;
 }
 
 const colors = [
@@ -148,7 +149,16 @@ export function drawActor(ctx: CanvasRenderingContext2D, pose: Pose, time: numbe
     const angle = grounded
       ? -stride * side * 1.08 - side * (0.24 + breath * 0.08)
       : -side * (1.18 + air * 0.73);
-    ctx.rotate(wind ? (near ? -1.4 : -1.8) : angle);
+    ctx.rotate(
+      pose.reach
+        ? angle * (1 - pose.reach) - (near ? 1.85 : 2.25) * pose.reach
+        : wind
+          ? near
+            ? -1.4
+            : -1.8
+          : angle
+    );
+    if (pose.reach) ctx.scale(1, 1 + pose.reach * 0.45);
     if (wind && near) ctx.scale(1, 1.45);
     shape('M-3 -1Q0 -4 3 -1L4 7H-4Z', near ? c.felt : c.leather, c.edge);
     shape('M-3 6Q2 4 4 8Q5 13 -1 13Q-5 12 -3 6Z', wind ? c.scarf : c.shade, c.edge);

@@ -60,7 +60,7 @@ body { padding: 0; overflow-x: clip; }
 .topline, .eyebrow, .chapters, .menu-actions button, .menu-note, .level-heading, .select-panel h1 { display: flex; align-items: center; }
 .topline { justify-content: space-between; gap: 12px; }
 .eyebrow { gap: 12px; font-size: 16px; font-weight: 750; letter-spacing: .22em; color: #e3e8ff; }
-.chapters { color: #acbcda; gap: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.chapters { color: #acbcda; gap: 6px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chapters i { width: 8px; height: 8px; border: 1px solid #7581a7; transform: rotate(45deg); }
 .chapters i.done { background: #90f7dc; box-shadow: 0 0 8px #6dd9f0; border-color: #90f7dc; }
 .chapters i:last-child { margin-right: 8px; }
@@ -149,22 +149,34 @@ kbd:last-child { margin-left: 15px; }
 }
 .feature-list .feature-option:nth-child(2) { --accent: #92f1e9; }
 .feature-list [data-motion="rail"] { --accent: #cfb6ff; }
+.feature-list [data-motion="pass"] { --accent: #ffac79; }
+.feature-list [data-motion="storm"] { --accent: #81cdff; }
 .feature-option .level-heading, .feature-option .level-badge { grid-column: 1; }
 .feature-option .level-copy { grid-area: 2 / 1; align-self: center; }
 .stage-star { color: #a4afc7; font: 19px/1 "Segoe UI Symbol", sans-serif; }
 .stage-star.collected { color: #ffe598; text-shadow: 0 0 10px #ffbd4f; }
 .mini-orbit, .mini-theater { grid-area: 1 / 2 / 4 / 3; width: 100%; height: clamp(116px, 12vw, 154px); filter: drop-shadow(0 3px 12px #07091eb0); }
 .mini-theater { color: var(--accent); }
-#theater-levels .feature-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #theater-levels .level-copy small { text-wrap: balance; }
-@media (min-width: 1160px) {
-  #theater-levels .feature-option { grid-template-columns: minmax(0, 1fr) 47%; }
-  #theater-levels .mini-theater { height: clamp(112px, 9vw, 134px); }
-}
-@media (min-width: 701px) and (max-width: 1019px) {
-  #theater-levels .feature-option { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; gap: 8px; }
-  #theater-levels .mini-theater { grid-area: 2 / 1; height: clamp(88px, 12vw, 112px); }
+@media (min-width: 701px) {
+  #theater-levels .feature-list { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #theater-levels .feature-option {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto;
+    gap: 9px; padding: clamp(11px, 1.25vw, 15px);
+  }
+  #theater-levels .mini-theater { grid-area: 2 / 1; height: auto; aspect-ratio: 210 / 118; }
   #theater-levels .level-copy { grid-area: 3 / 1; align-self: start; }
+}
+@media (min-width: 701px) and (max-width: 969px) {
+  #theater-levels .feature-list { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #theater-levels .feature-option { grid-column: span 2; }
+  #theater-levels .feature-option:nth-last-child(-n+2) { grid-column: span 3; }
+  #theater-levels .mini-theater { height: clamp(102px, 15vw, 135px); }
+}
+@media (min-width: 970px) and (max-width: 1159px) {
+  #theater-levels .level-heading { gap: 8px; font-size: 17px; }
+  #theater-levels .level-number { padding-right: 8px; }
+  #theater-levels .level-badge { font-size: 11px; padding-inline: 5px; }
 }
 .mini-ray { filter: drop-shadow(0 0 3px #ffbb4a); }
 .arcade { width: min(88%, 1060px); display: grid; grid-template-rows: auto 1fr; }
@@ -190,12 +202,13 @@ kbd:last-child { margin-left: 15px; }
 }
 @media (max-width: 700px) {
   .selection { width: 90%; }
-  .level-list, .feature-list, #theater-levels .feature-list { grid-template-columns: 1fr; }
+  .level-list, .feature-list { grid-template-columns: 1fr; }
+  .mini-theater { height: auto; aspect-ratio: 210 / 118; }
   .level-card { gap: 8px; grid-template-columns: 1fr 42%; }
   .level-card .mini-map { height: 88px; }
   .level-heading { font-size: 17px; }
   .eyebrow { font-size: 14px; letter-spacing: .13em; gap: 6px; }
-  .chapters { font-size: 12px; }
+  .chapters { font-size: 12px; gap: 4px; }
   .chapters i { width: 6px; height: 6px; }
 }
 @media (max-width: 390px) {
@@ -323,7 +336,7 @@ kbd:last-child { margin-left: 15px; }
   .star-pad::before { font-size: 10px; width: 12px; height: 12px; line-height: 11px; top: -5px; left: -5px; }
 }
 @media (max-width: 420px) {
-  .chapters { gap: 4px; }
+  .chapters { gap: 3px; }
   .mechanism-key .beat-key { gap: 4px; }
   .chapters i { width: 5px; height: 5px; }
 }

@@ -126,12 +126,71 @@ const mazeEmblem = `<svg width="34" height="34" viewBox="0 0 36 36" fill="none" 
   <circle cx="4" cy="4" r="2.3" fill="currentColor"/>
 </svg>`;
 
-/** Side views echo the explorer, the recorded shadow and a possible jump arc. */
+const theaterThemes: Record<NonNullable<TheaterLevel['motion']>, string> = {
+  lift: '双影接力',
+  rail: '缆车换乘',
+  pass: '隔层传球',
+  storm: '落地引雷',
+};
+
+/** Each miniature shows the explorer, the shadow and the central action. */
 function theaterPreview(level: TheaterLevel): string {
   const traveler = `<path d="M-6 -14q0-5 3-6h6q3 2 3 6l3 1v2H5q0 5-4 5l3 5-3 1-2-4-2 4-3-1 2-6q-2-1-2-4h-3v-2Z"/>
     <path d="M-3 -9q-5-3-12 0l-4-2q3 8 14 5Z"/><circle cx="3" cy="-10" r="1" fill="#131d36"/>`;
   const start = '<svg class="mini-theater" viewBox="0 0 210 118" fill="none" aria-hidden="true">';
   const exit = 'M0 -12 3 -3 11 0 3 3 0 12 -3 3 -11 0 -3 -3Z';
+  if (level.motion === 'pass') {
+    return `${start}
+      <defs>
+        <radialGradient id="mail-sunset">
+          <stop stop-color="#ffda8b" stop-opacity=".85"/>
+          <stop offset="1" stop-color="#ff7471" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="125" cy="53" rx="85" ry="64" fill="url(#mail-sunset)"/>
+      <circle cx="125" cy="53" r="18" fill="#ffdf9d"/>
+      <path d="M32 96L65 66 80 81 109 54 135 72 150 58 173 83 202 60V104H32Z" fill="#432650" opacity=".58"/>
+      <g transform="translate(111 18) rotate(-13)">
+        <path d="M-39 -3H-18M-32 3H-20" stroke="currentColor" stroke-width="2"/>
+        <path d="M-13 -9H13V9H-13Z" fill="#fff3ca"/>
+        <path d="M-13 -8L0 2 13 -8" stroke="#cb6757" stroke-width="2"/>
+      </g>
+      <path d="M0 38H26V46H0ZM53 38H163V46H53ZM190 38H210V46H190ZM0 103H210V118H0Z" fill="#21162f"/>
+      <path d="M0 38H26M53 38H163M190 38H210M0 103H210" stroke="currentColor" stroke-width="3"/>
+      <path d="M95 103V85H114V103M95 86L114 102M95 102L114 86" fill="#814559" stroke="#ffcf95" stroke-width="2"/>
+      <path d="M171 86Q191 61 175 30" stroke="#ffe8b9" stroke-width="2" stroke-dasharray="3 4"/>
+      <path d="M172 39L174 28 185 33" stroke="#ffe8b9" stroke-width="2"/>
+      <g transform="translate(64 36) scale(-1 1)" fill="#99edff">${traveler}</g>
+      <g transform="translate(59 101) scale(-1 1)" fill="#fffbea">${traveler}</g>
+      <path d="M54 27Q26 22 35 61" stroke="#ffce59" stroke-width="3"/>
+      <path d="M35 61Q38 77 49 87" stroke="#fff1b2" stroke-width="2" stroke-dasharray="3 4"/>
+      <circle cx="35" cy="61" r="16" fill="#ffbb3d" opacity=".23"/>
+      <circle cx="35" cy="61" r="8" fill="#ffcc49" stroke="#fff9c8" stroke-width="2.5" class="mini-ray"/>
+      <circle cx="33" cy="59" r="3" fill="#fffef3"/>
+      <path transform="translate(13 86)" d="${exit}" fill="#fff6cc"/>
+    </svg>`;
+  }
+  if (level.motion === 'storm') {
+    return `${start}
+      <g fill="currentColor">
+        <path d="M112 101V26L134 1 156 26V101Z" opacity=".15"/>
+        <circle cx="134" cy="39" r="16" fill="#273461" stroke="currentColor" stroke-width="2"/>
+        <path d="M134 27V39L142 44" stroke="#ffdf91" stroke-width="3"/>
+        <path d="M0 22Q7 8 22 14Q39 -10 69 9Q95 -2 109 18L74 28 37 21Z" opacity=".35"/>
+      </g>
+      <path d="M17 29L9 42M55 23L49 34M109 28L101 41M25 73L17 86M141 70L135 80M179 5L171 18" stroke="currentColor" stroke-width="1.5" opacity=".5"/>
+      <path d="M0 62H49V70H0ZM109 62H175V29H210V70H109ZM0 106H210V118H0Z" fill="#10152e"/>
+      <path d="M0 62H49M109 62H175V29H210M0 106H210" stroke="currentColor" stroke-width="3"/>
+      <g fill="#96f5ff" stroke="#e1ffff">
+        <path d="M50 62H64L56 72ZM62 75L77 70 74 86ZM80 88L92 78 92 90ZM92 62H109L98 73Z"/>
+      </g>
+      <path d="M89 6L65 37H80L70 63 98 28H83Z" fill="#f5ffff" stroke="#83dfff" stroke-width="2" style="filter:drop-shadow(0 0 5px #58caff)"/>
+      <path d="M82 43L100 46 104 55M72 31L60 36 49 29" stroke="#d0ffff" stroke-width="2"/>
+      <g transform="translate(34 60)" fill="#99edff">${traveler}</g>
+      <g transform="translate(125 104)" fill="#fffbea">${traveler}</g>
+      <path transform="translate(191 87)" d="${exit}" fill="#fff6cc"/>
+    </svg>`;
+  }
   if (level.motion === 'rail') {
     const car = `<rect x="-15" y="0" width="30" height="12" rx="4" fill="#131830" stroke="currentColor" stroke-width="2"/>
       <path d="M-10 6H10" stroke="#ffe9b0" stroke-width="4" stroke-dasharray="4 4"/>`;
@@ -317,7 +376,7 @@ export function showLevelSelect(
           <h2 id="theater-title">${theaterEmblem} 第二章 · 时间剧场</h2>
           <div class="feature-list">
             ${theaterLevels.map((level) => {
-              const theme = level.motion === 'lift' ? '双影接力' : level.motion === 'rail' ? '缆车换乘' : '录制影子';
+              const theme = level.motion ? theaterThemes[level.motion] : '录制影子';
               const collected = progress[level.id]?.routeBests?.spark !== undefined;
               const starLabel = collected ? '已收集星星' : '尚未收集星星';
               return `<button class="level-card feature-option" data-level-id="${level.id}" data-motion="${level.motion ?? ''}">

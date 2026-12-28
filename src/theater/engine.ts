@@ -1,5 +1,7 @@
 import type { TheaterLevel } from './levels';
 import { cars, LEFT_MARK, RIGHT_MARK, type CableCar } from './rail';
+import { LOWER, parcel, startPass, moveBall, type Pass } from './pass';
+import { charge, glass, landStorm, startStorm, stormDecks, starActive, type Storm } from './storm';
 
 export const HZ = 60;
 export const WIDTH = 1200;
@@ -40,32 +42,50 @@ export interface Frame {
   /** Position of the cable driver at this tick, including while airborne. */
   cable?: number;
   ride?: 0 | 1;
+  pass?: Pass;
+  storm?: Storm;
+  /** Hold the failed moment for a short burst of particles, then wait for rewind. */
+  failed?: number;
 }
 export interface Input {
   move: -1 | 0 | 1;
   jump?: boolean;
   wind?: boolean;
+  toss?: boolean;
 }
 export type Recording = readonly Frame[];
 
 /** Index the actual take, so waiting and extra jumps also move the cues. */
 function cues(level: TheaterLevel, take: Recording) {
   const jumps: number[] = [];
+  let lastCatch = -1;
   let far = -1,
     back = -1;
   for (let t = 1; t < take.length; t++) {
     const { actor, effect } = take[t];
+    if (take[t].pass?.stay) lastCatch = t;
     if (effect === 'jump' && actor.fromBox && actor.x >= level.platforms[0].right - 130) jumps.push(t);
     const cable = take[t].cable;
     if (cable === undefined) continue;
     if (far < 0 && cable >= RIGHT_MARK) far = t;
     if (back < 0 && far >= 0 && cable <= LEFT_MARK) back = t;
   }
-  return { jumps, far, back };
+  return { jumps, far, back, ...(level.motion === 'pass' ? { lastCatch } : {}) };
 }
-export function initial(level: TheaterLevel): Frame {
+export function initial(level: TheaterLevel, playback = false): Frame {
+  const post = level.motion === 'pass';
   return {
-    actor: { x: 76, y: level.platforms[0].top, vx: 0, vy: 0, facing: 1, grounded: true, wind: false },
+    actor: {
+      x: post && !playback ? 210 : 76,
+      y: post && playback ? LOWER : level.platforms[0].top,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      grounded: true,
+      wind: false,
+    },
+    pass: post ? startPass(!playback) : undefined,
+    storm: level.motion === 'storm' ? startStorm(!playback) : undefined,
     crate: level.crate,
     grace: 6,
     buffer: 0,
@@ -120,10 +140,18 @@ export function advance(
   ghosts: readonly Actor[],
   input: Input,
   previousGhosts: readonly Actor[] = [],
-  recordedCable?: number
+  recorded?: Frame
 ): Frame {
   if (prev.won) return prev;
   const a = { ...prev.actor };
+  if (prev.failed)
+    return {
+      ...prev,
+      failed: prev.failed + 1,
+      effect: undefined,
+      storm: prev.storm && charge(prev.storm),
+      pass: prev.pass && { ...prev.pass, toss: false, ghostToss: false },
+    };
   const next: Frame = {
     ...prev,
     actor: a,
@@ -143,7 +171,7 @@ export function advance(
   if (rail) {
     // Riders cannot move their own cars. Once a take is saved the driver
     // replays the exact cable positions, including stops and jumps.
-    next.cable = ghosts.length ? recordedCable : prev.cable;
+    next.cable = ghosts.length ? recorded?.cable : prev.cable;
     lifts = cars(next.cable);
     if (prev.ride !== undefined) {
       a.x += lifts[prev.ride].x - cars(prev.cable)[prev.ride].x;
@@ -151,7 +179,14 @@ export function advance(
     next.ride = undefined;
   }
   if (next.crate !== undefined) next.crate = pushBox(level, next.crate, [a, ...ghosts]);
-  const surfaces = level.platforms.slice();
+  if (prev.storm) next.storm = charge(prev.storm);
+  const surfaces = next.storm
+    ? stormDecks(next.storm, level.platforms)
+    : prev.pass
+      ? prev.pass.phase === 'practice'
+        ? [level.platforms[0]]
+        : [level.platforms[1], parcel]
+      : level.platforms.slice();
   if (next.crate !== undefined) {
     surfaces.push({ left: next.crate - BOX, right: next.crate + BOX, top: surfaces[0].top - BOX_HEIGHT });
     if (onCrate(level, prev.actor)) {
@@ -171,7 +206,10 @@ export function advance(
   }
   const startX = a.x;
   a.x = Math.max(HALF, Math.min(WIDTH - HALF, a.x + a.vx / HZ));
+  if (prev.pass) a.x = Math.max(ghosts.length ? HALF : 170, Math.min(1080, a.x));
   for (const s of surfaces) {
+    // The middle floor spans the underpass. Its walls end at the broken deck.
+    if (next.storm && a.y > glass.top) continue;
     if (a.y <= s.top) continue;
     if (startX + HALF <= s.left && a.x + HALF > s.left) a.x = s.left - HALF;
     if (startX - HALF >= s.right && a.x - HALF < s.right) a.x = s.right + HALF;
@@ -230,7 +268,7 @@ export function advance(
       launch(BOUNCE + Math.min(120, -g.vy * 0.28), 'lift');
     }
   }
-  if (!rail && a.vy > 0) {
+  if (!rail && !prev.pass && !prev.storm && a.vy > 0) {
     for (const ghost of ghosts) {
       const top = ghost.y - HAT;
       if (!ghost.grounded || Math.abs(ghost.x - a.x) > 42 || prev.actor.y > top || a.y < top) continue;
@@ -240,9 +278,32 @@ export function advance(
       break;
     }
   }
-  if (!next.spark && Math.hypot(level.spark.x - a.x, level.spark.y - (a.y - 32)) < 30) next.spark = true;
+  if (prev.pass) next.pass = moveBall(prev.pass, a, ghosts[0], !!input.toss, !!recorded?.pass?.toss);
+  if (next.storm) {
+    const source = next.storm.practice ? next : recorded;
+    landStorm(next.storm, a, source?.effect === 'land' ? source.actor.x : undefined);
+  }
+  if (next.storm?.hit || next.pass?.phase === 'lost') next.failed = 1;
+  const canCollect = next.pass
+    ? ['carried', 'down'].includes(next.pass.phase)
+    : next.storm
+      ? starActive(next.storm)
+      : true;
+  if (
+    !next.failed &&
+    canCollect &&
+    !next.spark &&
+    Math.hypot(level.spark.x - a.x, level.spark.y - (a.y - 32)) < 30
+  )
+    next.spark = true;
   const exit = level.platforms[level.platforms.length - 1];
-  next.won = a.grounded && a.y === exit.top && a.x >= level.goal - 22;
+  next.won =
+    !next.failed &&
+    a.grounded &&
+    a.y === exit.top &&
+    (next.pass
+      ? next.pass.phase === 'caught' && a.x <= level.goal + 22
+      : (!next.storm || (next.storm.core && next.storm.glassAge >= 0)) && a.x >= level.goal - 22);
   return next;
 }
 
@@ -285,7 +346,7 @@ export class Theater {
   }
 
   step(input: Input): boolean {
-    if (this.frame.won || this.tick >= MAX_TICKS) return false;
+    if (this.frame.won || this.tick >= MAX_TICKS || (this.frame.failed ?? 0) >= 24) return false;
     if (!this.tick && !input.move && !input.jump && !input.wind) return false;
     const take = this.takes[0];
     const next = advance(
@@ -294,7 +355,7 @@ export class Theater {
       this.ghosts(this.tick + 1),
       input,
       this.level.motion === 'lift' ? this.ghosts() : undefined,
-      take?.[Math.min(this.tick + 1, take.length - 1)].cable
+      take?.[this.tick + 1] ?? (this.level.motion === 'rail' ? take?.at(-1) : undefined)
     );
     this.frames.push(next);
     return true;
@@ -303,6 +364,7 @@ export class Theater {
   save(): boolean {
     if (!this.tick || !this.frame.actor.grounded || this.frame.won || this.takes.length >= this.level.slots)
       return false;
+    if (!this.rehearsed) return false;
     if (this.level.motion && !this.takes.length) this.marks = cues(this.level, this.frames);
     this.takes.push(this.frames);
     this.retry();
@@ -310,7 +372,12 @@ export class Theater {
   }
 
   retry(): void {
-    this.frames = [initial(this.level)];
+    this.frames = [initial(this.level, !!this.takes.length)];
+  }
+
+  get rehearsed(): boolean {
+    const { pass, storm } = this.frame;
+    return pass ? pass.rehearsed : storm ? storm.aimedGlass : true;
   }
 
   reset(): void {

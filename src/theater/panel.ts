@@ -1,8 +1,10 @@
 import type { TheaterLevel } from './levels';
 import { inWind, onCrate, type Theater } from './engine';
 import { LEFT_MARK, RIGHT_MARK } from './rail';
+import { postHint, stormHint } from './cues';
 
 const symbols = {
+  toss: 'M3 16a4 4 0 1 1 8 0a4 4 0 1 1-8 0M7 8c3-7 12-7 13 3m-4-3 4 4 2-5',
   slow: 'M3 5v14l11-7zM16 6v12M21 6v12',
   back: 'M15 5l-7 7 7 7',
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
@@ -31,6 +33,8 @@ const btn = (name: SymbolName, label: string, key = '', text = true) =>
 
 export function markup(level: TheaterLevel, hasNext: boolean) {
   const withWind = !!level.crate;
+  const post = level.motion === 'pass';
+  const storm = level.motion === 'storm';
   return `<main class="th-stage th-${level.number}">
     <div class="th-shell">
     <header class="th-header">
@@ -39,7 +43,7 @@ export function markup(level: TheaterLevel, hasNext: boolean) {
       <div class="th-group">${btn('trail', '轨迹')}${btn('sound', '音效')}${btn('music', '音乐')}${btn('help', '玩法')}${btn('pause', '暂停', '', false)}</div>
     </header>
     <section class="th-screen" aria-label="${level.description}">
-      <canvas aria-label="从左侧出发，抵达右上方的青色时空环。"></canvas>
+      <canvas aria-label="${level.description}"></canvas>
       <div class="th-live"><i></i><span></span><time></time></div>
       <div class="th-prompt" role="status"></div>
       <div class="th-flash"></div>
@@ -53,14 +57,16 @@ export function markup(level: TheaterLevel, hasNext: boolean) {
     <div class="th-pad">
       <div class="th-move">${btn('left', '向左', 'A', false)}${btn('right', '向右', 'D', false)}</div>
       <div class="th-time">${btn('rewind', '倒带', 'Z')}${level.motion ? btn('slow', '慢放', 'Q') : btn('join', '接力', 'Q')}${btn('save', '留影', 'E')}${withWind ? btn('join', '接力', 'E') : ''}</div>
-      <div class="th-motion">${withWind ? btn('wind', '吹风', 'F') : ''}${btn('jump', '跳跃', '空格')}</div>
+      <div class="th-motion">${post ? btn('toss', '抛球', 'F') : withWind ? btn('wind', '吹风', 'F') : ''}${btn('jump', '跳跃', '空格')}</div>
     </div>
     </div>
-    <dialog class="th-dialog">
+    <dialog class="th-dialog" aria-labelledby="th-dialog-title">
       <small>时间剧场 · ${level.number} ${level.name}</small>
-      <h2></h2>
+      <h2 id="th-dialog-title" tabindex="-1"></h2>
       <div class="th-rules">
-        <p>${icon('jump')}<span>左右跑动，空格跳跃。到达右上角的青色圆环即可过关。金星是额外挑战。</span></p>
+        <p>${icon('jump')}<span>左右跑动，空格跳跃。${post ? '把光球送回左下角的时空环。' : storm ? '取到高台的光核，带到右下角的时空环。' : '到达右上角的青色圆环即可过关。'}金星是额外挑战。</span></p>
+        ${post ? '<p>' + icon('toss') + '<span>先在上层右窗等表盘变金，再折回左窗。空手按 F 排练抛球，按 E 留影。</span></p><p>' + icon('left') + '<span>在楼下右窗自动取球，按 F 抛给蓝影。空手穿过消光区，赶到左窗站稳接球。回程在箱顶再跳一次可摘星。</span></p>' : ''}
+        ${storm ? '<p>' + icon('jump') + '<span>影子每次跳跃落地，0.8 秒后雷会劈中落点。先在黄纹上跳，再跑回玻璃桥上跳。蓝色是排练，留影后橙色是真雷。</span></p><p>' + icon('left') + '<span>避开雷区，等吊箱落稳再跳上去。取光核后折回，趁玻璃刚碎时从桥边起跳可摘星。</span></p>' : ''}
         <p>${icon('save')}<span>移动后自动录制。站稳按 E 留影，影子会重演你的动作，停在最后一帧。${level.motion ? '' : '跳到它的帽子上能弹得更高。'}</span></p>
         ${withWind ? '<p>' + icon('jump') + '<span>把货箱推到墙下。跳上箱顶，等一秒再跳一次，落地后留影。下一趟也跳上箱顶，圆环变金时比蓝影先跳。</span></p><p>' + icon('wind') + '<span>高台上面朝右按 F 吹风，再按 E 留影。按 E 接力或从头跑，借紫影的风冲出平台。风也能推动货箱。</span></p>' : ''}
         ${level.motion === 'rail' ? '<p>' + icon('left') + '<span>走到下层，脚下的灯带会牵动两辆车。跑到金旗，等一会儿再跑回蓝旗。留影后由影子拉车，你从上层跳上蓝车，等两车靠近时换乘。</span></p>' : ''}
@@ -83,6 +89,8 @@ export function prompt(game: Theater): string {
   const a = f.actor;
   const n = takes.length;
   const middle = level.platforms[1];
+  if (f.pass) return postHint(game);
+  if (f.storm) return stormHint(game);
   if (level.motion === 'rail') {
     const station = level.platforms.at(-1)!;
     if (a.x >= station.left - 16 && a.y <= station.top) return '进入右侧时空环';
