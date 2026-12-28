@@ -1,163 +1,208 @@
+import type { Arena } from './scenery';
+import { aimTime, clamp, lamp, reach, tau, type Duel, type Hunter } from './engine';
 import type { Point } from './levels';
 
-type C = CanvasRenderingContext2D;
-export const colors = ['#ffae42', '#55e9d0', '#cf9dff'];
-export const cream = '#fff1bc';
-const dark = '#191632';
-const tau = 2 * Math.PI;
-
-export function oval(c: C, x: number, y: number, w: number, h: number, fill: string, edge = '', line = 2) {
+export type C = CanvasRenderingContext2D;
+export const mint = '#7cffe2',
+  gold = '#ffda87';
+export const map = (a: Arena, [x, y]: Point): Point => [a.x + x * a.rx, a.y + y * a.ry];
+export const track = (a: Arena, n: number, r = 1): Point => [
+  a.x + Math.cos(n) * r * a.rx,
+  a.y + Math.sin(n) * r * a.ry,
+];
+export function glow(c: C, [x, y]: Point, r: number, color: string) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color);
+  g.addColorStop(1, color.slice(0, 7) + '00');
+  c.fillStyle = g;
+  c.fillRect(x - r, y - r, 2 * r, 2 * r);
+}
+export function oval(c: C, p: Point, x: number, y: number, fill: string, edge = '', w = 1) {
   c.beginPath();
-  c.ellipse(x, y, w, h, 0, 0, tau);
+  c.ellipse(...p, x, y, 0, 0, tau);
   if (fill) {
     c.fillStyle = fill;
     c.fill();
   }
   if (edge) {
     c.strokeStyle = edge;
-    c.lineWidth = line;
+    c.lineWidth = w;
     c.stroke();
   }
 }
-
-function shape(c: C, d: string, ink: string, stroke = '', width = 2) {
-  const p = new Path2D(d);
-  if (ink) {
-    c.fillStyle = ink;
-    c.fill(p);
-  }
-  if (stroke) {
-    c.strokeStyle = stroke;
-    c.lineWidth = width;
-    c.stroke(p);
-  }
+export function line(c: C, p: Point, q: Point, color: string, width: number) {
+  c.beginPath();
+  c.moveTo(...p);
+  c.lineTo(...q);
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.stroke();
+}
+export function spark(c: C, [x, y]: Point, r: number, color: string) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.moveTo(x, y - r);
+  c.lineTo(x + r * 0.55, y);
+  c.lineTo(x, y + r);
+  c.lineTo(x - r * 0.55, y);
+  c.fill();
 }
 
-export function line(c: C, a: Point, b: Point, ink: string, w: number) {
+function arc(c: C, a: Arena, u: number, v: number, r: number, ink: string, weight: number) {
   c.beginPath();
-  c.moveTo(...a);
-  c.lineTo(...b);
-  c.lineWidth = w;
+  c.ellipse(a.x, a.y, r * a.rx, r * a.ry, 0, u, v);
+  c.lineWidth = weight;
   c.strokeStyle = ink;
   c.stroke();
 }
 
-export function halo(c: C, p: Point, r: number, ink: string) {
-  const g = c.createRadialGradient(...p, 0, ...p, r);
-  g.addColorStop(0, ink);
-  g.addColorStop(1, ink.slice(0, 7) + '00');
+export function lightZone(c: C, a: Arena, s: Duel, t: number) {
+  const light = s.level.light;
+  if (!light) return;
+  const k = lamp(s),
+    lo = k - light.width,
+    hi = k + light.width,
+    z = a.z;
+  c.save();
+  const m = track(a, k, 1.085),
+    p: Point = [m[0], m[1] - 18 * z + 2 * z * Math.sin(t * 3)];
+  c.beginPath();
+  c.ellipse(a.x, a.y, a.rx * 1.14, a.ry * 1.14, 0, lo, hi);
+  c.ellipse(a.x, a.y, a.rx * 0.67, a.ry * 0.67, 0, hi, lo, true);
+  c.closePath();
+  const g = c.createLinearGradient(...m, ...track(a, k, 0.67));
+  g.addColorStop(0, '#58f6d978');
+  g.addColorStop(1, '#65efdf00');
   c.fillStyle = g;
-  c.fillRect(p[0] - r, p[1] - r, 2 * r, 2 * r);
-}
-
-export function jewel(c: C, x: number, y: number, r: number, ink = cream) {
-  c.save();
-  c.translate(x, y);
-  c.scale(r / 10, r / 10);
-  shape(c, 'M0 -14 Q2 -2 11 0 Q2 2 0 14 Q-2 2 -11 0 Q-2 -2 0 -14Z', ink);
+  c.fill();
+  arc(c, a, lo, hi, 1, '#052d49', 10 * z);
+  arc(c, a, lo, hi, 1, '#31d6c9', 7 * z);
+  arc(c, a, lo, hi, 1, '#cefff3', 2 * z);
+  for (const j of [lo, hi]) spark(c, track(a, j), 7 * z, mint);
+  for (let i = 0; i < 7; i++) {
+    const [x, y] = track(a, lo + (light.width * i) / 3);
+    const u = (t * 0.61 + i * 0.69) % 1;
+    c.globalAlpha = 1 - u;
+    spark(c, [x, y - 30 * u * z], 3 * z, '#edfff4');
+  }
+  c.globalAlpha = 1;
+  glow(c, p, 43 * z, '#5ffde6ad');
+  c.translate(...p);
+  c.scale(z, z);
+  line(c, [0, 8], [0, 15], gold, 2);
+  oval(c, [0, 0], 8, 10, '#63ffe4', '#143955', 2);
+  oval(c, [0, 0], 4, 9, '#efffea');
+  for (const j of [-9, 9]) line(c, [-5, j], [5, j], '#413054', 3.5);
+  spark(c, [0, -13], 3, gold);
   c.restore();
 }
 
-export function star(c: C, p: Point, t: number, lit: boolean) {
+export function telegraph(c: C, a: Arena, h: Hunter, t: number) {
+  if (!h.hp || !(h.phase === 'aim' || h.phase === 'dash')) return;
+  const wolf = h.kind === 'wolf',
+    ink = wolf ? '#d990ff' : '#ff7057',
+    bright = wolf ? '#f6d9ff' : '#ffe4ac';
+  const end = map(a, h.lock),
+    p = map(a, h.p);
+  const z = a.z,
+    k = h.phase === 'aim' ? 1 - clamp(h.timer / aimTime) : 1;
   c.save();
-  c.translate(p[0], p[1] + 2 * Math.sin(2 * t));
-  halo(c, [0, 0], lit ? 56 : 35, lit ? '#ffffb8' : '#ffbe52cf');
-  c.rotate(0.1 * Math.sin(3 * t));
-  shape(c, 'M0-19L6-7L19-5L10 4L12 17L0 11L-12 17L-10 4L-19-5L-6-7Z', '#ffcf58', '#673e53', 3);
-  shape(c, 'M0-15V0L-9 12L-7 3L-15-4L-4-5Z', '#fff6ab');
-  jewel(c, 0, 0, 5);
-  if (lit) jewel(c, 17, -16, 6);
+  line(c, p, end, '#211e498a', 16 * z);
+  line(c, p, end, ink + '83', 13 * z);
+  c.setLineDash([7 * z, 6 * z]);
+  c.lineDashOffset = -t * 24;
+  line(c, p, end, bright, 2 * z);
+  c.setLineDash([]);
+  const x = reach * a.rx,
+    y = reach * a.ry;
+  // Attack range is circular on the roof, exactly like the impact test.
+  oval(c, end, x, y, ink + '46', ink, 2 * z);
+  const r = z * (18 + 10 * (1 - k));
+  oval(c, end, r, r, '', '#252044', 3.8 * z);
+  oval(c, end, r, r, '', ink, 2 * z);
+  c.beginPath();
+  c.arc(...end, r + z * 2, -Math.PI / 2, tau * k - Math.PI / 2);
+  c.strokeStyle = bright;
+  c.lineWidth = 3 * z;
+  c.stroke();
+  c.translate(...end);
+  if (wolf) c.rotate(Math.PI / 4);
+  for (let i = 0; i < 4; i++) {
+    line(c, [r - 5 * z, 0], [r + 6 * z, 0], bright, 2.3 * z);
+    c.rotate(Math.PI / 2);
+  }
   c.restore();
 }
 
-export function anchor(c: C, p: Point, t: number) {
+// Shadows stretch away from the moving lamp. Without it the sinking sun
+// casts them toward the near edge of the stage.
+export function cast(c: C, a: Arena, s: Duel, p: Point, size: number, t: number) {
+  const source: Point = s.level.light
+    ? track(a, lamp(s), 1.1)
+    : [a.x + a.rx * 0.26 * Math.sin(0.24 * t), a.h * 0.13];
+  const x = p[0] - source[0],
+    y = p[1] - source[1];
+  const length = size * a.z * (1.3 - 0.6 * clamp(Math.hypot(x, y) / (2 * a.rx)));
   c.save();
   c.translate(...p);
-  oval(c, 0, 1, 14, 6, '#422335', cream, 2.6);
-  c.rotate(-0.24);
-  shape(c, 'M-3 1L-6-33H6L3 1L0 6Z', cream, '#57324a', 2);
-  halo(c, [0, -39], 29 + 5 * Math.sin(t * 3), '#ffce63b3');
-  shape(c, 'M0-59L16-40L0-22L-16-40Z', '#ffb634', '#4b2545', 3);
-  shape(c, 'M0-54L11-40L0-27L-11-40Z', '#fff3af');
-  shape(c, 'M0-49L6-40L0-32L-6-40Z', '#e37834');
-  c.restore();
-}
-
-export function traveler(c: C, goal: Point, night: boolean, t: number, won: boolean, depth: number) {
-  c.save();
-  c.translate(goal[0], goal[1]);
-  c.translate(0, Math.min(0, 32 * (1 - depth)));
-  const rim = night ? '#9996d5' : '#fdc28a';
-  // A cantilevered stone cornice or a wooden jetty, with a lit landing.
-  shape(c, 'M-30-35L95-35V20L46 52L-42 40Z', '#30254d63');
-  for (const dx of [-13, 59]) {
-    c.fillStyle = night ? '#373367' : '#542c49';
-    c.fillRect(dx, -75, 19, 84);
-    c.fillStyle = night ? '#565388' : '#85515a';
-    c.fillRect(dx, -75, 6, 79);
-  }
-  shape(c, 'M-51-46V-62L-9-97L120-97V-46Z', night ? '#423766' : '#572e43');
-  shape(c, 'M-51-61L-9-97H128V-61Z', night ? '#9089b7' : '#af5c4f', rim, 3);
-  for (let k = 0; k < 7; k++)
-    line(c, [-31 + k * 22, -61], [10 + k * 22, -96], night ? '#716ea1' : '#804051', 2);
-  line(c, [-50, -61], [96, -61], cream, 3);
-  for (const dx of [-39, 77]) {
-    c.fillStyle = dark;
-    c.fillRect(dx, -80, 10, 28);
-    oval(c, dx + 5, -80, 6, 3, rim);
-  }
-  shape(c, 'M10-72L-18-39L-30-3L15 4L28-43L24-73Z', '#211c40b5');
-  c.save();
-  c.translate(0, Math.max(0, 32 * (depth - 1)));
-  c.scale(1, depth);
-  halo(c, [0, 0], 59, '#ffdd6c88');
-  oval(c, 0, 0, night ? 62 : 79, night ? 27 : 31, '#31223e', cream, 3);
-  oval(c, 0, 0, 42, 16, '#4c344b', '#e7a55c');
-  c.restore();
-  c.save();
-  c.translate(11, -76);
-  oval(c, 0, 0, 34, 7, '#382438ab');
-  shape(c, 'M-14 1L-11-33L-18-23L-23-26L-13-51H11L21-28L16-26L10-31L12 0H1L0-17L-3 1Z', dark);
-  shape(c, 'M-18-20L-14-49L7-52L16-20L-4-24Z', '#92424a');
-  shape(c, 'M-18-20L-14-49L-7-47L-9-23Z', '#ffc06d');
-  oval(c, 0, -61, 15, 16, dark);
-  shape(c, 'M-15-65H7L6-53L-11-51Z', '#e39864');
-  oval(c, -9, -59, 1.7, 2.6, dark);
-  shape(c, 'M-28-70Q-20-65-15-72L-12-84L9-86L16-72Q21-68 27-73L24-66H-25Z', '#4b2643', dark, 2);
-  shape(c, 'M-13-75L14-76L15-71H-15Z', '#ffae42');
+  c.rotate(Math.atan2(y, x));
+  const fade = c.createLinearGradient(0, 0, length, 0);
+  fade.addColorStop(0, '#100e32a0');
+  fade.addColorStop(1, '#23144414');
+  c.scale(length / 40, a.z);
+  c.fillStyle = fade;
   c.beginPath();
-  c.moveTo(-12, -50);
-  c.quadraticCurveTo(12, -44, 25, -53);
-  c.lineTo(43, -52 + Math.sin(5 * t) * 4);
-  c.lineTo(31, -45);
-  c.lineTo(13, -43);
-  c.lineTo(-12, -46);
-  c.fillStyle = cream;
+  c.moveTo(-3, -7);
+  c.lineTo(28, -12);
+  c.lineTo(39, -15);
+  c.lineTo(35, -4);
+  c.lineTo(34, 4);
+  c.lineTo(39, 15);
+  c.lineTo(25, 11);
+  c.lineTo(-3, 7);
+  c.closePath();
   c.fill();
   c.restore();
-  if (!won) {
-    const y = -188 + 4 * Math.sin(t * 3);
-    halo(c, [9, y], 29, '#ffe687e3');
-    shape(c, 'M9 ' + (y - 12) + 'l11 12 -11 12 -11 -12Z', cream, '#5c3255', 2);
-    jewel(c, 9, y, 6, '#df792f');
-  }
-  c.restore();
 }
 
-export function sprite(c: C, p: Point, t: number, air: number, scale: number) {
-  c.save();
-  c.translate(...p);
-  oval(c, 0, 4, 32, 8, '#0e102cba');
-  c.scale(scale, scale * (1 + Math.sin(t * 3) * 0.035 + air * 0.13));
-  shape(
-    c,
-    'M-23 3Q-17-10-19-23Q-18-32-26-43Q-11-42-6-36Q-1-38 6-37L14-47L17-30Q25-21 21-11L26 2Q18-4 12 2Q6 10 0 4Q-8-1-11 4Q-17 7-23 3Z',
-    '#13132d',
-    '#fff3c8',
-    3.2
-  );
-  shape(c, 'M-19-38Q-6-32 2-34Q-14-30-14-14Z', '#53436e');
-  for (const x of [-3, 10]) oval(c, x, -20, 3.4, t && t % 4.7 < 0.12 ? 1 : 6, '#fff4b2');
-  shape(c, 'M-17-8L-32-14L-45-10L-36-6L-40-2L-25-5L-17-3Z', '#ff9163', '#45213f', 1.6);
-  c.restore();
+export function bursts(c: C, a: Arena, s: Duel, reduced: boolean) {
+  for (const b of s.bursts) {
+    const k = clamp(b.t / 0.68);
+    if (k >= 1) continue;
+    const good = b.effect === 'hit',
+      hurt = b.effect === 'hurt' || b.effect === 'steal';
+    const color = hurt ? '#ff785d' : good || b.effect === 'shine' ? mint : gold;
+    const strength = good ? 1.32 : hurt ? 1 : 0.5;
+    const z = a.z * strength;
+    c.save();
+    c.translate(...map(a, b.at));
+    c.globalAlpha = 1 - k;
+    const r = (11 + Math.sqrt(k) * 52) * z;
+    oval(c, [0, 0], r, (r * a.ry) / a.rx, '', color, 2.8 * z);
+    if (!reduced) {
+      glow(c, [0, -10 * z], r * 1.5, color + '94');
+      for (let i = 1; i <= (good ? 21 : 10); i++) {
+        const n = i * 2.4;
+        const d = r * (0.4 + ((i * 17) % 11) * 0.13);
+        c.save();
+        c.translate(d * Math.sin(n), d * Math.cos(n) * 0.74 - 16 * z);
+        c.rotate(-n);
+        spark(c, [0, 0], (1 - k * 0.8) * (4 + (i % 5)) * z, i % 2 ? color : '#fff7ce');
+        c.restore();
+      }
+      if (good) {
+        c.translate(0, -11 * z);
+        c.rotate(-0.58);
+        for (let i = 0; i < 2; i++) {
+          c.rotate(i * 1.5);
+          c.save();
+          c.scale(0.21, 1);
+          spark(c, [0, 0], (1 - k) * 33 * z, '#fff9d9');
+          c.restore();
+          line(c, [0, -r], [0, r], '#fffeec', 1.35 * z);
+        }
+      }
+    }
+    c.restore();
+  }
 }

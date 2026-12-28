@@ -4,68 +4,102 @@ export const borrowEmblem = `<svg width="34" height="34" viewBox="0 0 36 36" fil
   <path d="M14 16V20M22 16V20" stroke="#fff4ca" stroke-width="3.2" stroke-linecap="round"/>
 </svg>`;
 
-const shadow = `<ellipse rx="25" ry="6" fill="#1c1936"/>
+const skyline = `<path d="M-10 47H10V31H-10ZM-8 29H8V18H-8ZM-6 17H6V9H-6ZM-1 11V-1H1V11Z"/>
+  <path d="M-15 6Q-6 8 0 0Q6 8 15 6L9 11H-9ZM-17 16Q-6 18 0 10Q6 18 17 16L10 21H-10ZM-20 28Q-8 30 0 20Q8 30 20 28L11 34H-11Z"/>
+  <path d="M-5 35V40M0 35V40M5 35V40M-3 23V26M3 23V26M0 12V15" stroke="#ffdc98" stroke-width="2"/>`;
+
+const shadow = `<g transform="translate(49 98)">
+  <ellipse rx="25" ry="6" fill="#1c1936" stroke="#ffe9a6" stroke-width="1.8"/>
   <path d="M-15 0Q-10-5-12-15L-14-24L-4-19Q0-20 5-19L13-25L12-15Q11-6 16 0Q10-2 6 1Q1 4-5 1Q-9-2-15 0Z"
     fill="#17152f" stroke="#fff1be" stroke-width="1.7" stroke-linejoin="round"/>
-  <path d="M-3-13v4m8-4v4" stroke="#fff3c3" stroke-width="3.1" stroke-linecap="round"/>`;
+  <path d="M-3-13v4m8-4v4" stroke="#fff3c3" stroke-width="3.1" stroke-linecap="round"/>
+  <path d="M-10-6L-19-3L-29-9L-24-10L-27-16Z" fill="#ff9160" stroke="#ffedc1"/>
+  <path d="M-20 0L-25-22" stroke="#ffd96b" stroke-width="3"/>
+  <path d="M-32-23L-20-26L-20-21L-16-17L-31-13L-29-18Z" fill="#ff942c" stroke="#fff2bb" stroke-width="1.4"/>
+</g>`;
 
-function ferry(x: number, y: number, color: string): string {
-  return `<g transform="translate(${x} ${y})">
-    <path d="M-27-2H28L18 6H-18Z" fill="#392543"/>
-    <path d="M-15-4V-14H11V-4Z" fill="#ffebb1" stroke="#462941" stroke-width="2"/>
-    <path d="M-3-15V-3M0-21V-31" stroke="#38253c" stroke-width="2"/>
-    <path d="M0-32L13-29L0-25ZM-22-14L-13-20H8L19-14ZM-22 0H23L18 3H-18Z" fill="${color}"/>
-    <path d="M-22-14L-13-20H8L19-14Z" stroke="#462941" stroke-width="1.6"/>
-    <path d="M-27 8H27M-18 11H9" stroke="#ffe3af" stroke-width="1.4"/>
-  </g>`;
-}
+const fox = `<ellipse cx="3" rx="23" ry="5" fill="#282040"/>
+  <path d="M4-3Q15-1 14-13Q11-27 29-24Q24-22 24-15Q23-3 7-2Z" fill="#d03044" stroke="#ffbb8d" stroke-width="1.4"/>
+  <path d="M29-24Q24-22 24-15L19-19L16-15L15-20Q18-26 29-24Z" fill="#fff0bd"/>
+  <path d="M-10 0L-5-16H7L11 0H6L0-6L-5 0Z" fill="#70244b" stroke="#ffe4a8"/>
+  <path d="M-15-12L-16-31L-5-24H5L15-30L12-13L-3-4Z" fill="#eb5445" stroke="#ffdfa6" stroke-width="1.8"/>
+  <path d="M-15-13L-10-16L-3-10L6-16L13-13L-3-4Z" fill="#ffdfa6"/>
+  <path d="M-11-20L-5-17L-9-15ZM7-20L-1-17L4-15ZM-6-10H0L-3-7Z" fill="#411f42"/>`;
 
-function bird(x: number, y: number, angle: number, color: string): string {
-  return `<g transform="translate(${x} ${y}) rotate(${angle})">
-    <path d="M-21 6L-10 0Q-20-5-25-15L0-5L19-18Q17-8 10-3Q16-4 20 0L12 2L1 6L-9 4Z"
-      fill="${color}" stroke="#242047" stroke-width="1.6"/>
-    <path d="M-24-14L-2-3L18-17M-8 3L3 4L14 0" stroke="#fffae2" stroke-width="1.8"/>
-  </g>`;
+const wolf = `<ellipse rx="25" ry="6" fill="#241c42"/>
+  <path d="M-9 0Q-27-2-30-14L-22-12L-27-22L-8-13Z" fill="#8061d5" stroke="#f1dbff" stroke-width="1.5"/>
+  <path d="M-14-6L-9-19H11L15 0H7L2-6L-6 0H-12L-9-6Z" fill="#52359b" stroke="#ebd1ff"/>
+  <path d="M-19-11L-14-19L-13-34L-4-26L8-27L15-35L17-17L21-12L5-4Z" fill="#9468e4" stroke="#e9dcff" stroke-width="1.8"/>
+  <path d="M-16-13L-9-17L3-11L12-17L18-12L4-4Z" fill="#f2dfff"/>
+  <path d="M-9-21L0-17L-5-16ZM13-22L6-17L11-16ZM0-11H8L4-7Z" fill="#33215a"/>
+  <path d="M3-25L6-21L3-17L0-21Z" fill="#7efaff"/>`;
+
+function arena(night: boolean): string {
+  const id = night ? 'chase' : 'hunt';
+  const sky = night ? ['#151c54', '#564b94', '#b58ec1'] : ['#bc5878', '#ff9372', '#ffdc93'];
+  const rim = night ? '#9ad9ff' : '#ffda95';
+  const tiles = night ? '#3a427c' : '#77506b';
+  return `<defs>
+    <linearGradient id="${id}-sky" x2="0" y2="1">
+      <stop stop-color="${sky[0]}"/><stop offset=".48" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/>
+    </linearGradient>
+    <pattern id="${id}-tile" width="36" height="16" patternUnits="userSpaceOnUse">
+      <rect width="36" height="16" fill="${tiles}"/>
+      <path d="M0 0L36 16M0 16L36 0" stroke="#211f45" opacity=".33"/>
+    </pattern>
+  </defs>
+  <path d="M0 0H210V61H0Z" fill="url(#${id}-sky)"/>
+  <circle cx="89" cy="27" r="33" fill="#fff2ba" opacity=".15"/>
+  <circle cx="89" cy="27" r="23" fill="#fff2ba" opacity=".23"/>
+  <circle cx="89" cy="27" r="18" fill="${night ? '#fff9dc' : '#fff1ad'}"/>
+  <path d="M0 35L25 20L53 37L66 31L95 45L131 25L153 39L192 20L210 33V54H0Z" fill="${night ? '#594b91' : '#d17179'}"/>
+  <path d="M0 42L19 37L44 45L64 38L105 50L128 37L155 45L185 33L210 42V59H0Z" fill="${night ? '#302f67' : '#984e65'}"/>
+  <g fill="${night ? '#1c214c' : '#582f52'}">
+    <g transform="translate(12 33) scale(.5)">${skyline}</g>
+    <g transform="translate(34 10) scale(.98)">${skyline}</g>
+    <g transform="translate(54 36) scale(.45)">${skyline}</g>
+    <g transform="translate(126 34) scale(.55)">${skyline}</g>
+    <g transform="translate(189 19) scale(.8)">${skyline}</g>
+  </g>
+  <path d="M0 54H210V118H0Z" fill="${night ? '#3a417d' : '#d67971'}"/>
+  <path d="M8 57H59M71 56H109M181 57H210M0 62H34M185 61H196M8 66H27M186 66H210" stroke="${rim}" stroke-width="1.5"/>
+  <ellipse cx="105" cy="94" rx="102" ry="34" fill="#241d43"/>
+  <ellipse cx="105" cy="87" rx="102" ry="31" fill="url(#${id}-tile)" stroke="${rim}" stroke-width="2"/>
+  <ellipse cx="105" cy="87" rx="93" ry="26" stroke="#282142" stroke-width="6"/>
+  <ellipse cx="105" cy="87" rx="93" ry="26" stroke="${rim}" stroke-width="1.5"/>
+  <path d="M101 108L105 104L109 108L105 112Z" fill="${rim}"/>`;
 }
 
 export const borrowArtwork = {
   21: {
-    theme: '水上换乘', accent: '#ffca87',
-    scene: `<defs><linearGradient id="pier-sunset" x2="0" y2="1">
-      <stop stop-color="#df8792"/><stop offset=".45" stop-color="#ffd892"/><stop offset="1" stop-color="#ab576f"/>
-    </linearGradient></defs>
-    <path d="M0 0H210V118H0Z" fill="url(#pier-sunset)"/>
-    <circle cx="102" cy="35" r="28" fill="#ffe1a5" opacity=".54"/>
-    <circle cx="102" cy="35" r="21" fill="#fff2bc"/>
-    <path d="M0 31L28 22L76 45L105 38L147 44L185 21L210 28V53H0" fill="#cb7883"/>
-    <path d="M0 37L38 44L57 38L119 49L151 39L210 32V53H0Z" fill="#835270"/>
-    <path d="M167 45L171 17H180L184 45ZM167 15L175 7L184 15Z" fill="#4d395d"/>
-    <path d="M171 17H180V22H171Z" fill="#fff2bc"/>
-    <path d="M47 12q6-1 8 4q2-6 8-6M35 17q4-1 6 3q0-4 5-4" stroke="#47324d" stroke-width="1.5"/>
-    <path d="M84 53H118L138 118H68Z" fill="#ffda90" opacity=".48"/>
-    <path d="M0 74H18M78 58H109M96 64H123M86 73H114M108 88H143M149 95H192M30 109H80M112 105H134" stroke="#ffe4aa" stroke-width="2"/>
-    ${ferry(45,60,'#ffb73f')}${ferry(156,71,'#7eecda')}
-    <path d="M46 74L70 101M157 83L132 98" stroke="#553250" stroke-dasharray="3 3" stroke-width="1.6"/>
-    <ellipse cx="133" cy="98" rx="29" ry="6" fill="#241f41" stroke="#80f3df" stroke-width="1.7"/>
-    <g transform="translate(70 100)">${shadow}</g>
-    <path d="M42 99V80" stroke="#3a233c" stroke-width="2"/><path d="M42 73L47 79L42 85L37 79Z" fill="#ffef9a" stroke="#4a2b4d" stroke-width="1.5"/>`,
+    theme: '回弹反击', accent: '#ffca87',
+    scene: `${arena(false)}
+    <path d="M53 18H75M96 27H121M87 31H110M106 10H141" stroke="#ffdf9e" stroke-linecap="round" stroke-width="1.5"/>
+    <path d="M160 31L167 68" stroke="#fff0ad" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <path d="M137 27L148 21L139 8Q159 11 163 19L174 16L182 20L172 23Q165 32 151 36L154 26Z"
+      fill="#fff6de" stroke="#764363" stroke-width="1.8"/>
+    <ellipse cx="166" cy="68" rx="19" ry="5" fill="#282041" stroke="#ffecaf" stroke-width="2"/>
+    <ellipse cx="111" cy="83" rx="28" ry="10" fill="#ffe788" opacity=".14" stroke="#fff0bc" stroke-width="2"/>
+    <g transform="translate(111 83) scale(1.2)">${fox}</g>
+    <path d="M49 98L166 68" stroke="#42fcda" stroke-width="4"/>
+    <path d="M49 98L166 68" stroke="#fbffdc" stroke-width="2" stroke-dasharray="5 6"/>
+    ${shadow}`,
   },
   22: {
-    theme: '飞影接力', accent: '#9edfff',
-    scene: `<defs><linearGradient id="roof-moon" x2="0" y2="1">
-      <stop stop-color="#243967"/><stop offset="1" stop-color="#c696cc"/>
-    </linearGradient></defs>
-    <path d="M0 0H210V118H0Z" fill="url(#roof-moon)"/>
-    <circle cx="124" cy="28" r="26" fill="#ffdc99" opacity=".12"/>
-    <path d="M127 11A17 17 0 1 0 141 35A15 15 0 0 1 127 11" fill="#ffe4a2"/>
-    <path d="M40 9V17M36 13H44M99 24V30M96 27H102M155 47V53M152 50H158M184 12V18M181 15H187" stroke="#fffbe4"/>
-    <path d="M0 70L13 58L32 71L54 58L72 73L113 61L145 70L169 57L188 69L210 56V100H0Z" fill="#655494"/>
-    <path d="M0 79L24 65L43 83L90 66L102 80H113V61L124 44L135 61V77L153 66L164 80L194 58L210 70V111H0Z" fill="#343162"/>
-    <path d="M118 65V71M124 65V71M130 65V71M19 77V82M26 77V82M156 78V83M187 72V78M195 72V78" stroke="#ffdb96" stroke-width="3"/>
-    <path d="M0 97L52 76L106 96L144 79L210 97V118H0Z" fill="#615d9c"/>
-    <path d="M0 97L52 76L106 96L144 79L210 97M2 111L51 88L106 107L146 91L210 109" stroke="#a1bcf6" stroke-width="2"/>
-    ${bird(32,46,15,'#ffb460')}${bird(79,29,-18,'#79f6e4')}${bird(176,36,-2,'#c3a2ff')}
-    <path d="M33 57Q98 80 79 39Q113 14 173 47" stroke="#ffeca9" stroke-dasharray="3 4" stroke-width="1.6"/>
-    <g transform="translate(67 104)">${shadow}</g>`,
+    theme: '双兽夹击', accent: '#9edfff',
+    scene: `${arena(true)}
+    <path d="M9 9V15M6 12H12M57 21V27M54 24H60M119 11V17M116 14H122M192 5V11M189 8H195" stroke="#fff3d6" stroke-width="1.6"/>
+    <path d="M147 33L84 80Q108 86 190 80L161 33Z" fill="#6afafa" opacity=".23"/>
+    <circle cx="154" cy="27" r="22" fill="#56e3ff" opacity=".17"/>
+    <circle cx="154" cy="27" r="14" fill="#7ef9ff" opacity=".3"/>
+    <path d="M154 0V19M154 36V45" stroke="#c5edff" stroke-width="2"/>
+    <path d="M145 21H163V34H145Z" fill="#6deaff" stroke="#ecffff" stroke-width="2"/>
+    <path d="M141 20L154 13L167 20L164 22H144ZM144 34H164L160 38H148Z" fill="#262146" stroke="#a3faff" stroke-width="1.2"/>
+    <path d="M154 22V33" stroke="#efffff" stroke-width="4"/>
+    <path d="M49 98L97 72M49 98L161 93" stroke="#fa7788" stroke-width="2" stroke-dasharray="5 3"/>
+    <circle cx="49" cy="98" r="17" stroke="#ff9a8c" stroke-width="2.2"/>
+    <g transform="translate(97 72)">${fox}</g>
+    <g transform="translate(161 93) scale(-1 1)">${wolf}</g>
+    ${shadow}`,
   },
 };

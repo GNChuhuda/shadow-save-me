@@ -2,7 +2,7 @@
 
 《三步后的我》是一款与过去的自己协作的网页解谜游戏。第一章「回声迷宫」有十关，影子跟在三步之后。第二章「时间剧场」有十个横版动作关。你可以录下奔跑、跳跃、吹风和抛球的动作，再与影子同场接力。第 16 关起进入进阶演出，需要安排折返、合跳，甚至让两段录制朝相反的时间方向播放。
 
-第三章「借影」里，你成了影子。借助暮港的渡船和屋顶上飞过的候鸟，把影子钉在原地，再找机会换乘，回到旅人脚下。
+第三章「借影」里，你是白鸟脚下的小黑影。钉住自己，让飞鸟拉长回弹线。等猎手闯进线里，拔钉反击。
 
 游戏用 Vite 和 TypeScript 构建。第一章由 Three.js 渲染迷宫，无法运行 3D 时会自动退回平面棋盘。时间剧场和借影使用 Canvas 2D，星盘使用 SVG 和 Canvas。
 
@@ -15,7 +15,7 @@
 - **时间剧场**　[11 借肩](https://gnchuhuda.github.io/shadow-save-me/?level=11) · [12 乘风](https://gnchuhuda.github.io/shadow-save-me/?level=12) · [13 双轨](https://gnchuhuda.github.io/shadow-save-me/?level=13) · [14 回传](https://gnchuhuda.github.io/shadow-save-me/?level=14) · [15 引雷](https://gnchuhuda.github.io/shadow-save-me/?level=15)
 - **进阶演出**　[16 踏潮](https://gnchuhuda.github.io/shadow-save-me/?level=16) · [17 折光](https://gnchuhuda.github.io/shadow-save-me/?level=17) · [18 织桥](https://gnchuhuda.github.io/shadow-save-me/?level=18) · [19 逆流](https://gnchuhuda.github.io/shadow-save-me/?level=19) · [20 合奏](https://gnchuhuda.github.io/shadow-save-me/?level=20)
 
-- **借影**　[21 末班渡船](https://gnchuhuda.github.io/shadow-save-me/?level=21) · [22 候鸟](https://gnchuhuda.github.io/shadow-save-me/?level=22)
+- **借影**　[21 反猎](https://gnchuhuda.github.io/shadow-save-me/?level=21) · [22 围猎](https://gnchuhuda.github.io/shadow-save-me/?level=22)
 
 每次向 `main` 分支推送通过测试的版本后，GitHub Actions 会自动测试、构建并更新在线游戏。
 
@@ -77,11 +77,11 @@ src/
 │  ├─ scaffold.ts          # 平台和建筑
 │  └─ theater.css          # 桌面和触屏布局
 ├─ borrow/                 # 第三章 · 借影
-│  ├─ levels.ts            # 船影和鸟影的路线、旅人和星星位置
-│  ├─ engine.ts            # 逐拍推进、接触换乘和回弹拦截
-│  ├─ scene.ts             # 动画、落点与轨迹预览
-│  ├─ scenery.ts           # 天际线、海面、屋顶和光影
-│  ├─ art.ts / props.ts    # 旅人、影子、渡船与候鸟
+│  ├─ levels.ts            # 白鸟速度、猎手配置与青灯范围
+│  ├─ engine.ts            # 猎手预判、影钉、回弹命中和借光破盾
+│  ├─ scene.ts             # 攻击预警、轨迹与反击特效
+│  ├─ scenery.ts           # 湖畔小镇、屋顶和动态光影
+│  ├─ props.ts             # 小影、白鸟、赤狐与紫狼
 │  └─ screen.ts / borrow.css # 操作、进度和触控布局
 ├─ orbit/                  # 小游戏 · 星轨与影弦
 │  ├─ engine.ts            # 延迟、有限弦反射、连中状态和最短解
@@ -153,7 +153,7 @@ tests/
 ├─ levelSelect.test.ts     # 关卡排列、旧存档与摘星统计
 ├─ controls.test.ts        # 手机长按按钮防误触
 ├─ music.test.ts           # 按关卡切换配乐、循环与静音
-├─ borrow.test.ts          # 钉影、回弹、换乘、最少拍数与摘星
+├─ borrow.test.ts          # 实时交锋、回弹命中与破盾判定
 ├─ sound.test.ts           # 脚步与机关音效
 ├─ settings.test.ts        # 设置和通关进度的本地保存
 ├─ orbit.test.ts           # 星盘几何、反射顺序、延迟与可达状态验证
@@ -255,17 +255,20 @@ tests/
 
 ## 第三章 · 借影
 
-小黑影只能搭在影子上。每按一次「走一拍」，场上的船或鸟沿路线前进一站。旅人脚下的金环是终点。没有实时倒计时，可以停下来观察。行动和撤销均以拍与操作为单位。
+交锋开始后，白鸟沿屋顶飞行。开局小影已经钉住，先看金线怎样扫过猎手。线变青时，动作会放慢，趁机拔钉就能命中。回到鸟影后再钉住，准备下一次反击。
 
 | 操作 | 按键 | 效果 |
 | --- | --- | --- |
-| 走一拍 | 空格或 → | 推进所有船或鸟，钉住的影子留在原地 |
-| 钉住 / 拔钉 | F | 固定脚下的影子，或沿亮线回弹。回弹途中碰到的第一道影子会接住你 |
-| 换船 / 换鸟 | E | 影子相接时直接换乘，影钉自动收回 |
-| 撤销 / 重来 | Z 或 ← / R | 撤回一次操作，或从本关开头重试 |
-| 轨迹 / 玩法 | T / H | 显示未来三拍的投影位置，或查看玩法 |
+| 开始、钉住或拔钉 | 空格或 F | 开始交锋，随后用同一键钉住小影或弹回鸟影 |
+| 折返 | E 或 ← | 改变白鸟飞行方向，避开锁定或调整反击角度 |
+| 暂停 | P 或 Esc | 暂停交锋 |
+| 重来 | R | 返回本关准备状态 |
+| 轨迹 / 玩法 | T / H | 切换轨迹预览或查看玩法 |
 
-手机点按对应按钮即可。第 21 关在水面上创造换船机会，第 22 关需要结合回弹和直接换乘。让回弹线穿过星星可获得额外记录，普通通关无需摘星。
+手机点按对应按钮即可。小影有三点生命，击败全部猎手即可通关。每关记录最快用时，无伤通关可摘星。
+
+- **第 21 关《反猎》**　赤狐锁定小影后，钉住或拔钉都能改变自己的落点。它只剩一点生命时会开盾，诱它扑空再出手。
+- **第 22 关《围猎》**　赤狐追小影，紫狼抢鸟影。紫狼锁定后让白鸟折返。钉住期间，影钉或鸟影碰到青灯照亮的区域，就能借光击穿护盾。找准角度，一次回弹可以同时击中两只猎手。
 
 ## 小游戏 · 星轨与影弦
 

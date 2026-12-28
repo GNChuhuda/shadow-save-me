@@ -1,10 +1,9 @@
 import './borrow.css';
 import type { Sound } from '../audio/sound';
 import { loadTrailEnabled, saveTrailEnabled, recordWin } from '../ui/settings';
-import { move, neighbor, spring, start, type State } from './engine';
+import { act, advance, createDuel, hint, seconds, targets, type Effect } from './engine';
 import type { BorrowLevel } from './levels';
 import { createCanvas } from './scene';
-import { colors } from './art';
 
 const icons = {
   levels: 'M8 4L2 10L8 16M2 10H14Q21 10 21 17V20',
@@ -13,11 +12,12 @@ const icons = {
   trail: 'M3 19h1M7 15h1M6 9h1M11 6h1M16 9h1M16 15h1M19 13l3 3-3 3',
   sound: 'M3 9H7L12 4V20L7 15H3ZM16 8Q20 12 16 16M19 4Q26 12 19 20',
   music: 'M8 17V6L21 3V15M8 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0M21 15a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
-  undo: 'M8 4L2 10L8 16M2 10H14A7 7 0 0 1 21 17V20',
+  turn: 'M4 5H14a7 7 0 0 1 0 14H4M9 14l-5 5 5 4',
   reset: 'M3 11a9 9 0 1 1 2 7M3 4v7h7',
-  step: 'M4 4L15 12L4 20ZM20 4V20',
+  pause: 'M8 4V20M16 4V20',
+  play: 'M6 3L20 12 6 21Z',
   pin: 'M6 3H18L16 6V10L20 14H4L8 10V6ZM12 14V22',
-  transfer: 'M3 7H21L16 2M21 17H3L8 22',
+  hit: 'M12 2V6M12 18V22M2 12H6M18 12H22M20 12a8 8 0 1 1-16 0a8 8 0 1 1 16 0',
   star: 'M12 2L15 8L22 9L17 14L18 21L12 18L6 21L7 14L2 9L9 8Z',
 };
 type Icon = keyof typeof icons;
@@ -27,267 +27,331 @@ const button = (key: Icon, name: string, shortcut = '') =>
   `<button type="button" data-b="${key}" aria-label="${name}" title="${name}${shortcut ? ' · ' + shortcut : ''}">${icon(key)}<span>${name}</span>${shortcut ? `<kbd>${shortcut}</kbd>` : ''}</button>`;
 
 const keys: Record<string, string> = {
-  Space: 'step',
-  ArrowRight: 'step',
-  KeyD: 'step',
+  Space: 'pin',
   KeyF: 'pin',
-  KeyE: 'transfer',
-  KeyZ: 'undo',
-  ArrowLeft: 'undo',
+  ArrowLeft: 'turn',
+  KeyE: 'turn',
+  KeyP: 'pause',
+  Escape: 'pause',
   KeyR: 'reset',
-  KeyH: 'help',
   KeyT: 'trail',
-  Escape: 'help',
+  KeyH: 'help',
 };
-
+const clips: Record<Effect, Parameters<Sound['play']>[0]> = {
+  pin: 'step',
+  turn: 'undo',
+  aim: 'tap',
+  hit: 'gate',
+  spring: 'echo',
+  hurt: 'blocked',
+  steal: 'blocked',
+  miss: 'bridge',
+  shine: 'unlock',
+  win: 'win',
+  loss: 'collapse',
+};
+const marks = (life: number) => '<i></i>'.repeat(life);
 function markup(l: BorrowLevel) {
   return `<main class="br br-${l.number}">
-  <div class="br-shell">
-    <header>
-      ${button('levels', '选关')}${button('menu', '主菜单')}
-      <h1><small>第三章 · 借影</small><b>${l.number}</b> ${l.name}</h1>
-      ${button('trail', '轨迹')}${button('sound', '音效')}${button('music', '音乐')}${button('help', '玩法')}
-    </header>
-    <section class="br-frame">
-      <canvas aria-label="${l.description}"></canvas>
-      <div class="br-dial"><i></i><b></b><span></span></div>
-      <div class="br-star">${icon('star')}<span></span></div>
-    </section>
-    <div class="br-status">
-      <div class="br-clock"><span></span><div>${l.paths[0].map(() => '<i></i>').join('')}</div></div>
-      <div class="br-hint" role="status"></div>
-      <div class="br-edit">${button('undo', '撤销', 'Z')}${button('reset', '重来', 'R')}</div>
-    </div>
-    <div class="br-bar">
-      ${button('step', '走一拍', '空格')}${button('pin', '钉住', 'F')}${button('transfer', l.number === 21 ? '换船' : '换鸟', 'E')}
-    </div>
-    <dialog aria-labelledby="br-title"><div class="br-dialog"></div></dialog>
-  </div></main>`;
+ <div class="br-shell">
+ <header>
+ ${button('levels', '选关')}${button('menu', '主菜单')}
+ <h1><small>第三章 · 借影</small><b>${l.number}</b> ${l.name}</h1>
+ ${button('trail', '轨迹', 'T')}${button('sound', '音效')}${button('music', '音乐')}${button('help', '玩法', 'H')}
+ </header>
+ <section class="br-frame">
+ <canvas aria-label="${l.description}"></canvas>
+ <div class="br-dial"><b>小影</b><span>${marks(3)}</span></div>
+ <div class="br-foes">${l.pack.map((h) => `<div class="br-${h.kind}"><b>${h.kind === 'fox' ? '赤狐' : '紫狼'}</b><span>${marks(h.hp)}</span></div>`).join('')}</div>
+ </section>
+ <div class="br-status">
+ <div class="br-clock">${icon('star')}<span>0 秒</span></div>
+ <div class="br-hint" role="status"></div>
+ <div class="br-edit">${button('reset', '重来', 'R')}</div>
+ </div>
+ <div class="br-bar">
+ ${button('turn', '折返', 'E')}${button('pin', '开始交锋', '空格')}${button('pause', '暂停', 'P')}
+ </div>
+ <dialog aria-labelledby="br-title"><div class="br-dialog"></div></dialog>
+ </div></main>`;
 }
 
 export function mountBorrow(
   root: HTMLElement,
   level: BorrowLevel,
   sound: Sound,
-  actions: {
-    menu: () => void;
-    levels: () => void;
-    next?: () => void;
-  }
+  actions: { menu: () => void; levels: () => void; next?: () => void }
 ): () => void {
   root.innerHTML = markup(level);
-  const find = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
-  const btn = (k: Icon) => find<HTMLButtonElement>(`[data-b="${k}"]`);
-  const dialog = find<HTMLDialogElement>('dialog');
-  const frame = find('.br-frame');
-  const canvas = find<HTMLCanvasElement>('canvas');
-  const scene = createCanvas(canvas, level);
-  const night = level.number === 22;
-  const cycle = level.paths[0].length;
-  const noun = night ? '鸟' : '船';
-  const hostNames = ['橙', '青', '紫'].map((name) => name + noun + '影');
-  const history: State[] = [start];
-  const current = () => history[history.length - 1];
-  const controller = new AbortController();
-  const options = { signal: controller.signal };
+  const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const btn = (key: Icon) => find<HTMLButtonElement>(`[data-b="${key}"]`);
+  const shell = find('.br-shell'),
+    dialog = find<HTMLDialogElement>('dialog');
+  const frame = find('.br-frame'),
+    canvas = find<HTMLCanvasElement>('canvas');
+  const scene = createCanvas(canvas, level.number);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const controller = new AbortController(),
+    options = { signal: controller.signal };
+  const life = [...shell.querySelectorAll<HTMLElement>('.br-dial span,.br-foes span')];
+  const needle = btn('pin'),
+    needlePath = needle.querySelector('path')!;
+  const note = find('.br-hint'),
+    clock = find('.br-clock'),
+    value = find('.br-clock span');
+  let arena = createDuel(level);
   let trail = loadTrailEnabled(),
     timer = 0,
     raf = 0,
-    previous = start,
-    began = 0,
-    duration = 0,
-    last = 0;
-  const pips = [...root.querySelectorAll('.br-clock i')];
-
-  function hint(s: State) {
-    if (s.won) return '归影成功';
-    if (neighbor(level, s) >= 0) return '影子相接了，点「换' + noun + '」';
-    if (s.pin) {
-      const flight = spring(level, s);
-      if (flight.host !== s.host) return '回弹穿过' + hostNames[flight.host] + '，拔钉就能搭上';
-      if (flight.star && !s.star) return '回弹会穿过星星，试试拔钉';
-      if (move(level, s, 'pin').won) return '旅人就在落点，拔钉归影';
-      if (s.host === level.paths.length - 1)
-        return s.star ? '拔钉，跟着影子回到旅人身边' : '回弹穿过星星即可摘星';
-      const lastCycle = history[history.length - cycle - 1];
-      if (lastCycle?.pin === s.pin && s.turns - lastCycle.turns === cycle)
-        return '绕了一圈，试试拔钉换个位置';
-      if (night && s.host === 0) return '让回弹线穿过青鸟的影子';
-      return '影子已固定，走一拍等另一道影子';
-    }
-    if (s.host === level.paths.length - 1) return s.star ? '跟到旅人脚下' : '跟到旅人脚下 · 拔钉回弹可摘星';
-    if (s.turns >= cycle && !trail) return '可点「轨迹」查看接下来三拍';
-    if (!s.turns) return night ? '钉住鸟影，拔钉时可以弹向另一只鸟' : '搭船去右岸 · 点「走一拍」出发';
-    if (s.host === 1) return '钉住青鸟影，等紫鸟靠近';
-    if (night) return '钉住橙鸟影，观察它的回弹线';
-    return '船会折返，试着把船影钉在水面上';
-  }
-
+    previous = 0,
+    painted = 0,
+    dt = 0,
+    settled = false;
+  const finished = () => arena.mode === 'win' || arena.mode === 'loss';
   function sync() {
-    const s = current(),
-      ready = neighbor(level, s) >= 0;
-    const flight = s.pin ? spring(level, s) : null;
-    for (const [name, on] of [
+    const s = arena,
+      playing = s.mode === 'play',
+      hit = targets(s).length > 0;
+    const label =
+      s.mode === 'ready'
+        ? '开始交锋'
+        : finished()
+          ? '交锋结束'
+          : s.pin === null
+            ? '钉住'
+            : hit
+              ? '拔钉反击'
+              : '拔钉';
+    if (needle.getAttribute('aria-label') !== label) {
+      needle.querySelector('span')!.textContent = label;
+      needle.setAttribute('aria-label', label);
+      needle.title = label + ' · 空格 / F';
+      needlePath.setAttribute('d', icons[s.mode === 'ready' ? 'play' : hit ? 'hit' : 'pin']);
+      needle.classList.toggle('br-ready', hit);
+    }
+    btn('turn').disabled = btn('pause').disabled = !playing;
+    needle.disabled = finished();
+    btn('reset').disabled = s.mode === 'ready';
+    for (const [i, el] of life.entries()) {
+      const n = i ? s.foes[i - 1].hp : s.life;
+      if (el.dataset.n === String(n)) continue;
+      el.dataset.n = String(n);
+      el.setAttribute('aria-label', '剩余' + n + '点');
+      [...el.children].forEach((mark, index) => mark.classList.toggle('empty', index >= n));
+    }
+    const msg = hint(s);
+    if (note.textContent !== msg) note.textContent = msg;
+    note.classList.toggle('br-good', hit);
+    clock.classList.toggle('lit', s.life === 3);
+    const time = (finished() ? seconds(s) : Math.floor(s.time)) + ' 秒';
+    if (value.textContent !== time) value.textContent = time;
+  }
+  function preferences() {
+    for (const [id, on] of [
       ['trail', trail],
       ['music', !sound.music.isMuted],
       ['sound', !sound.isMuted],
-      ['pin', !!s.pin],
     ] as const)
-      btn(name).setAttribute('aria-pressed', String(on));
-    const pin = s.pin ? '拔钉' : '钉住';
-    btn('pin').querySelector('span')!.textContent = pin;
-    btn('pin').setAttribute('aria-label', pin);
-    btn('pin').title = pin + ' · F';
-    btn('pin').classList.toggle('br-ready', !!flight && (flight.host !== s.host || (flight.star && !s.star)));
-    btn('transfer').classList.toggle('br-ready', ready);
-    btn('undo').disabled = history.length === 1 || s.won;
-    btn('reset').disabled = history.length === 1;
-    btn('transfer').disabled = s.won || !ready;
-    btn('step').disabled = btn('pin').disabled = s.won;
-    find('.br-dial i').style.backgroundColor = colors[s.host];
-    find('.br-dial b').textContent = hostNames[s.host];
-    find('.br-dial span').textContent = s.pin ? '已钉住' : '';
-    find('.br-star').classList.toggle('lit', s.star);
-    find('.br-star span').textContent = s.star ? '1 / 1' : '0 / 1';
-    find('.br-hint').textContent = hint(s);
-    find('.br-clock span').textContent = s.turns + ' 拍';
-    pips.forEach((pip, i) => pip.classList.toggle('br-now', i === s.turns % cycle));
+      btn(id).setAttribute('aria-pressed', String(on));
   }
-
-  function paint(now: number) {
-    const progress = duration && !reduced.matches ? Math.min(1, Math.max(0, (now - began) / duration)) : 1;
-    scene.draw(current(), previous, progress, reduced.matches ? 0 : now * 0.001, trail);
-    last = now;
+  function paint() {
+    scene.draw(arena, dt, trail, reduced.matches);
   }
-  function loop(now: number) {
-    if (!document.hidden && !dialog.open && !reduced.matches && (now - last > 31 || now - began < duration))
-      paint(now);
-    raf = requestAnimationFrame(loop);
+  function pause(kind: 'pause' | 'help' | 'result') {
+    previous = 0;
+    const s = arena,
+      won = s.mode === 'win',
+      result = kind === 'result',
+      help = kind === 'help';
+    const title = result ? (won ? '反猎成功' : '小影被捕') : help ? '借影玩法' : '已暂停';
+    const about =
+      level.number === 21
+        ? '赤狐扑向红圈。它剩一点生命时会开盾，骗它扑空后再反击。'
+        : '红圈追小影，紫圈抢鸟影。折返可避开紫狼。钉住后，让任一端碰到青灯，可破盾一次。';
+    const next = actions.next ? '下一关' : '返回主菜单';
+    find('.br-dialog').innerHTML = `<small>第三章 · 借影　/　${level.number}　${level.name}</small>
+   <h2 id="br-title">${title}</h2>
+   ${
+     result
+       ? `<p>${seconds(s)} 秒　·　${won ? (s.life === 3 ? '★ 无伤通关' : '☆ 无伤通关可摘星') : level.light ? '赤狐追你，紫狼追鸟，试着变向' : '等赤狐锁定后，离开红圈'}</p>`
+       : help
+         ? `<p>${icon('pin')}你是小黑影。钉住自己，白鸟继续飞。拔钉，沿金线弹回鸟影。</p>
+   <p>${icon('hit')}线穿过猎手会变青，拔钉反击。击败所有猎手即可通关。</p>
+   <p>${icon('turn')}折返改变白鸟的飞行方向。${about}</p>
+   <p>${icon('star')}无伤通关可摘星。轨迹可预览白鸟飞行一秒的路线。</p>`
+         : `<p>${Math.floor(s.time)} 秒　·　小影剩余 ${s.life} 点</p>`
+   }
+   <div>${
+     result
+       ? `<button data-b="levels">选关</button><button data-b="reset" class="${won ? '' : 'br-main'}">再来一次</button>${won ? `<button class="br-main" data-b="${actions.next ? 'next' : 'menu'}">${next}</button>` : ''}`
+       : `${help ? '' : '<button data-b="reset">重来</button><button data-b="help">玩法</button>'}<button class="br-main" data-b="close">${s.mode === 'ready' ? '知道了' : '继续'}</button>`
+   }
+   </div>`;
+    if (!dialog.open) dialog.showModal();
   }
-  function show(won: boolean) {
-    const s = current();
-    const hint = night
-      ? '钉住鸟影，拔钉时沿亮线回弹。途中碰到另一道鸟影就会自动换鸟。'
-      : '钉住脚下的船影，船会继续走。拔钉后，你会沿亮线弹回船边。';
-    find('.br-dialog').innerHTML = `<small>第三章 · 借影　/　${level.number}</small>
-    <h2 id="br-title">${won ? '回到旅人身边' : level.name}</h2>
-    ${
-      won
-        ? `<p>${s.turns} 拍　·　${s.star ? '★ 已摘星' : '☆ 回弹经过星星可以摘星'}</p>`
-        : `<p>你是小黑影，目标是回到右边旅人的脚下。</p>
-     <p>${icon('step')}走一拍，${noun}才会前进。打开「轨迹」可看未来三拍。</p>
-     <p>${icon('pin')}${hint}</p>
-     <p>${icon('transfer')}两道影子相接时可以换${noun}，影钉自动收回。</p>
-     <p>${icon('star')}让回弹线穿过星星。摘星是可选挑战。</p>`
+  function handle() {
+    const unique = new Set(arena.sounds);
+    for (const event of unique) sound.play(clips[event]);
+    arena.sounds.length = 0;
+    sync();
+    if (finished() && !settled) {
+      settled = true;
+      if (arena.mode === 'win') recordWin(level.id, seconds(arena), arena.life === 3 ? 'spark' : undefined);
+      timer = window.setTimeout(
+        () => {
+          if (!dialog.open) pause('result');
+        },
+        reduced.matches ? 210 : 790
+      );
     }
-     <div>${won ? `<button data-b="levels">选关</button><button data-b="reset">再来一次</button><button class="br-main" data-b="${actions.next ? 'next' : 'menu'}">${actions.next ? '下一关' : '返回主菜单'}</button>` : '<button class="br-main" data-b="close">继续</button>'}</div>`;
-    dialog.showModal();
   }
-  function act(a: string) {
-    if (a === 'levels') return actions.levels();
-    if (a === 'menu') return actions.menu();
-    if (a === 'next') return actions.next?.();
-    if (a === 'close') return dialog.close();
-    if (dialog.open && a !== 'reset') return;
-    if (a === 'help') return show(current().won);
-    if (a === 'sound' || a === 'music' || a === 'trail') {
-      if (a === 'sound') sound.setMuted(!sound.isMuted);
-      if (a === 'music') sound.music.setMuted(!sound.music.isMuted);
-      if (a === 'trail') {
+  function action(key: string) {
+    if (key === 'menu') return actions.menu();
+    if (key === 'levels') return actions.levels();
+    if (key === 'next') return actions.next?.();
+    if (key === 'close') {
+      previous = 0;
+      dialog.close();
+      return;
+    }
+    if (key === 'reset') {
+      clearTimeout(timer);
+      dialog.close();
+      arena = createDuel(level);
+      settled = false;
+      previous = 0;
+      sound.play('undo');
+      sync();
+      paint();
+      return;
+    }
+    if (key === 'help') return pause(finished() ? 'result' : 'help');
+    if (dialog.open) return;
+    if (key === 'pause') {
+      if (arena.mode === 'play') pause('pause');
+      return;
+    }
+    if (key === 'turn' || key === 'pin') {
+      if (arena.mode === 'ready') {
+        previous = performance.now();
+        sound.play('tap');
+      }
+      act(arena, key);
+      handle();
+    } else {
+      if (key === 'music') sound.music.setMuted(!sound.music.isMuted);
+      if (key === 'sound') sound.setMuted(!sound.isMuted);
+      if (key === 'trail') {
         trail = !trail;
         saveTrailEnabled(trail);
       }
+      preferences();
       sound.play('tap');
-      sync();
-      paint(performance.now());
-      return;
     }
-    const s = current();
-    if (a === 'reset') {
-      clearTimeout(timer);
-      dialog.close();
-      history.length = 1;
-      previous = start;
-      duration = 0;
-      sound.play('undo');
-    } else if (s.won) return;
-    else if (a === 'undo') {
-      if (history.length === 1) return;
-      previous = history.pop()!;
-      duration = 190;
-      sound.play('undo');
-    } else if (a === 'step' || a === 'pin' || a === 'transfer') {
-      const next = move(level, s, a);
-      if (next === s) return;
-      previous = s;
-      history.push(next);
-      duration = next.won ? 760 : a === 'pin' && !s.pin ? 120 : a === 'pin' ? 490 : 330;
-      if (next.won) sound.play('win');
-      else if (next.star !== s.star) sound.play('unlock');
-      else if (next.host !== s.host) sound.play('echo');
-      else if (a === 'pin') sound.play(s.pin ? 'bridge' : 'gate');
-      else sound.play('step');
-      if (next.won) {
-        recordWin(level.id, next.turns, next.star ? 'spark' : undefined);
-        timer = window.setTimeout(
-          () => {
-            if (!dialog.open) show(true);
-          },
-          reduced.matches ? 250 : 1060
-        );
-      }
-    } else return;
-    began = performance.now();
-    sync();
-    paint(began);
+    paint();
   }
-
-  const shell = find('.br-shell');
+  function loop(now: number) {
+    if (!dialog.open && !document.hidden) {
+      const live = arena.mode === 'play' || (finished() && arena.bursts.length > 0);
+      if (live || (!reduced.matches && now - painted > 32)) {
+        const delta = previous ? Math.max(0, Math.min(0.09, (now - previous) / 1000)) : 0;
+        previous = now;
+        painted = now;
+        dt += delta;
+        if (live) {
+          advance(arena, delta);
+          handle();
+        }
+        paint();
+      }
+    }
+    raf = requestAnimationFrame(loop);
+  }
+  // Fire combat actions on contact, before a mobile browser synthesizes click.
+  // Native keyboard/assistive clicks and dialog navigation still work normally.
+  shell.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!(e.target instanceof Element) || e.button !== 0) return;
+      const b = e.target.closest<HTMLButtonElement>('.br-bar button');
+      if (!b || b.disabled || dialog.open) return;
+      e.preventDefault();
+      sound.unlock();
+      action(b.dataset.b!);
+    },
+    options
+  );
   shell.addEventListener(
     'click',
     (e) => {
       if (!(e.target instanceof Element)) return;
       const b = e.target.closest<HTMLButtonElement>('[data-b]');
-      if (!b || b.disabled) return;
+      if (!b || b.disabled || (e.detail && b.closest('.br-bar'))) return;
       if (e.detail) b.blur();
-      act(b.dataset.b!);
+      action(b.dataset.b!);
     },
     options
   );
   window.addEventListener(
     'keydown',
     (e) => {
-      if (dialog.open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.repeat) return;
+      if (dialog.open) {
+        if (e.code === 'KeyP' && !finished()) {
+          e.preventDefault();
+          action('close');
+        }
+        return;
+      }
       if (e.code === 'Space' && e.target instanceof HTMLButtonElement) return;
       const key = keys[e.code];
       if (!key) return;
       e.preventDefault();
-      if (!e.repeat) act(key);
+      action(key);
     },
     options
   );
   dialog.addEventListener(
     'cancel',
     (e) => {
-      if (current().won) e.preventDefault();
+      if (finished()) e.preventDefault();
     },
     options
   );
-  reduced.addEventListener('change', () => paint(performance.now()), options);
-  const resize = new ResizeObserver(() => {
+  dialog.addEventListener(
+    'close',
+    () => {
+      previous = 0;
+    },
+    options
+  );
+  function suspend() {
+    if (arena.mode === 'play' && !dialog.open) pause('pause');
+  }
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) suspend();
+    },
+    options
+  );
+  window.addEventListener('blur', suspend, options);
+  window.addEventListener('pagehide', suspend, options);
+  reduced.addEventListener('change', paint, options);
+  const observe = new ResizeObserver(() => {
     scene.resize();
-    paint(performance.now());
+    paint();
   });
-  resize.observe(frame);
+  observe.observe(frame);
+  preferences();
   sync();
-  paint(performance.now());
+  paint();
   raf = requestAnimationFrame(loop);
   return () => {
     cancelAnimationFrame(raf);
     clearTimeout(timer);
-    resize.disconnect();
     controller.abort();
+    observe.disconnect();
     dialog.close();
   };
 }

@@ -1,89 +1,298 @@
-import type { BorrowLevel, Point } from './levels';
+import type { BorrowLevel, Point, Kind } from './levels';
 
-export type Move = 'step' | 'pin' | 'transfer';
-export interface State {
-  readonly turns: number;
-  readonly host: number;
-  readonly pin: Point | null;
-  readonly star: boolean;
-  readonly won: boolean;
+export type Phase = 'stalk' | 'aim' | 'dash' | 'rest' | 'stun';
+export interface Hunter {
+  kind: Kind;
+  hp: number;
+  p: Point;
+  phase: Phase;
+  timer: number;
+  from: Point;
+  lock: Point;
+  last: number;
+}
+export type Command = 'pin' | 'turn';
+export type Effect =
+  'turn' | 'pin' | 'aim' | 'shine' | 'hit' | 'hurt' | 'steal' | 'spring' | 'miss' | 'win' | 'loss';
+export interface Flight {
+  from: Point;
+  to: Point;
+  t: number;
+  targets: Hunter[];
+  light: boolean;
+}
+export interface Duel {
+  level: BorrowLevel;
+  mode: 'ready' | 'play' | 'win' | 'loss';
+  life: number;
+  time: number;
+  clock: number;
+  angle: number;
+  dir: number;
+  pin: number | null;
+  light: boolean;
+  foes: Hunter[];
+  invincible: number;
+  flight: Flight | null;
+  queued: Command | null;
+  notice: string;
+  remaining: number;
+  bursts: { at: Point; t: number; effect: Effect }[];
+  sounds: Effect[];
 }
 
-export const start: State = { turns: 0, host: 0, pin: null, star: false, won: false };
+export const tau = Math.PI * 2;
+export const radius = 0.245,
+  reach = 0.31,
+  aimTime = 1.35,
+  dashTime = 0.32,
+  flyTime = 0.31;
+export const circle = (a: number): Point => [Math.cos(a), Math.sin(a)];
+export const clamp = (n: number) => Math.max(0, Math.min(1, n));
+export const ease = (t: number) => t * t * (3 - 2 * t);
+export const mix = (a: Point, b: Point, k: number): Point => [
+  a[0] + k * (b[0] - a[0]),
+  a[1] + k * (b[1] - a[1]),
+];
+const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1];
+const sub = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
+const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export const avatar = (s: Duel) => circle(s.pin ?? s.angle);
+export const shield = (h: Hunter) => h.hp === 1 && h.phase !== 'rest';
+export const lamp = (s: Duel) =>
+  s.level.light ? (s.level.light.start + s.clock * s.level.light.speed) % tau : 0;
+export const inLight = (s: Duel, a: number) =>
+  !!s.level.light && Math.cos(a - lamp(s)) >= Math.cos(s.level.light.width);
+export const seconds = (s: Duel) => Math.max(1, Math.ceil(s.time));
 
-export function at(level: BorrowLevel, host: number, turn: number): Point {
-  const path = level.paths[host];
-  return path[turn % path.length];
+export function createDuel(level: BorrowLevel): Duel {
+  return {
+    level,
+    mode: 'ready',
+    time: 0,
+    clock: 0,
+    life: 3,
+    angle: 3.82,
+    pin: 2.42,
+    dir: 1,
+    light: false,
+    invincible: 0,
+    flight: null,
+    queued: null,
+    notice: '',
+    remaining: 0,
+    bursts: [],
+    sounds: [],
+    foes: level.pack.map((h) => ({
+      kind: h.kind,
+      hp: h.hp,
+      p: h.at,
+      from: h.at,
+      lock: h.at,
+      phase: 'stalk',
+      timer: h.delay,
+      last: 0,
+    })),
+  };
 }
 
-export function here(level: BorrowLevel, s: State): Point {
-  return s.pin ?? at(level, s.host, s.turns);
+// Work on a unit circle. Projecting both the slash and the hit discs into
+// the same ellipse keeps the preview exact on portrait and landscape screens.
+export function targets(s: Duel): Hunter[] {
+  if (s.pin === null || s.flight) return [];
+  const a = avatar(s),
+    v = sub(circle(s.angle), a),
+    n = dot(v, v);
+  if (n < 0.06) return [];
+  return s.foes.filter((h) => {
+    if (!h.hp || h.phase === 'stun' || h.phase === 'dash' || (shield(h) && !s.light)) return false;
+    return dist(h.p, mix(a, circle(s.angle), clamp(dot(sub(h.p, a), v) / n))) <= radius;
+  });
 }
 
-export function mix(a: Point, b: Point, k: number): Point {
-  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+function effect(s: Duel, e: Effect, p?: Point) {
+  if (p) s.bursts.push({ effect: e, at: p, t: 0 });
+  s.sounds.push(e);
+}
+function say(s: Duel, message: string, duration: number) {
+  s.notice = message;
+  s.remaining = duration;
+}
+function charge(s: Duel) {
+  if (s.light || s.pin === null || !(inLight(s, s.pin) || inLight(s, s.angle))) return;
+  s.light = true;
+  effect(s, 'shine', avatar(s));
+  say(s, '借到灯光 · 此次可破盾', 1.2);
+}
+export function act(s: Duel, key: Command) {
+  if (s.mode === 'ready') {
+    if (key === 'pin') s.mode = 'play';
+    return;
+  }
+  if (s.mode !== 'play') return;
+  if (s.flight) {
+    if (s.flight.t > 0.12) s.queued = key;
+    return;
+  }
+  if (key === 'turn') {
+    s.dir = -s.dir;
+    effect(s, 'turn', circle(s.angle));
+    say(s, '白鸟折返', 0.45);
+    return;
+  }
+  if (s.pin === null) {
+    s.pin = s.angle;
+    s.remaining = 0;
+    effect(s, 'pin', avatar(s));
+    charge(s);
+    return;
+  }
+  const hits = targets(s);
+  s.flight = { from: avatar(s), to: circle(s.angle), t: 0, targets: hits, light: s.light };
+  s.pin = null;
+  s.light = false;
+  effect(s, 'spring');
 }
 
-// Normalize on the play plane, independent of the aspect ratio of the device.
-function distance(level: BorrowLevel, a: Point, b: Point) {
-  const [rx, ry] = level.radius;
-  return Math.hypot((a[0] - b[0]) / rx, (a[1] - b[1]) / ry);
-}
-
-export function neighbor(level: BorrowLevel, s: State) {
-  const p = here(level, s);
-  return level.paths.findIndex((_, i) => i !== s.host && distance(level, p, at(level, i, s.turns)) <= 2);
-}
-
-// First intersection of the player's center with an elliptical shadow.
-function hit(level: BorrowLevel, a: Point, b: Point, target: Point, radius: number) {
-  const [rx, ry] = level.radius;
-  const dx = (b[0] - a[0]) / rx,
-    dy = (b[1] - a[1]) / ry;
-  const x = (a[0] - target[0]) / rx,
-    y = (a[1] - target[1]) / ry;
-  const len = dx * dx + dy * dy;
-  const dot = x * dx + y * dy;
-  const discriminant = dot * dot - len * (x * x + y * y - radius * radius);
-  if (!len || discriminant < 0) return Infinity;
-  const t = (-dot - Math.sqrt(discriminant)) / len;
-  return t >= 0 && t <= 1 ? t : Infinity;
-}
-
-// Both the preview and the actual release use this trace, including the star cutoff.
-export function spring(level: BorrowLevel, s: State) {
-  const from = here(level, s);
-  const end = at(level, s.host, s.turns);
-  let fraction = 1,
-    host = s.host;
-  for (let i = 0; i < level.paths.length; i++) {
-    if (i === s.host) continue;
-    const t = hit(level, from, end, at(level, i, s.turns), 1);
-    if (t < fraction) {
-      fraction = t;
-      host = i;
+function fly(s: Duel, f: Flight, dt: number) {
+  const before = f.t;
+  f.t += dt;
+  // Resolve the frozen preview on impact, never against a later hunter position.
+  if (before < flyTime * 0.51 && f.t >= flyTime * 0.51) {
+    for (const h of f.targets) {
+      h.hp--;
+      h.last = s.dir;
+      h.phase = 'stun';
+      h.timer = 0.96;
+      effect(s, 'hit', h.p);
     }
+    if (f.targets.length) say(s, f.targets.length > 1 ? '一线双击！' : '反击命中', 0.87);
   }
-  return { host, end: mix(from, end, fraction), star: hit(level, from, end, level.star, 0.5) <= fraction };
+  if (f.t < flyTime) return;
+  s.flight = null;
+  if (!s.foes.some((h) => h.hp)) {
+    s.mode = 'win';
+    effect(s, 'win');
+    return;
+  }
+  if (s.queued) {
+    const key = s.queued;
+    s.queued = null;
+    act(s, key);
+  }
+}
+const wolf = (h: Hunter) => h.kind === 'wolf';
+function detect(s: Duel, h: Hunter) {
+  const a = wolf(h) ? s.angle : (s.pin ?? s.angle);
+  if (h.phase === 'stalk') {
+    // Each pursuer flanks the direction that hit it last. The wolf watches
+    // the bird even if the little shadow is pinned on the other side.
+    const lead = s.pin === null || wolf(h) ? a + s.dir * 0.55 : a;
+    const side = h.last * (h.hp === 1 ? 0.55 : 0.45) || (wolf(h) ? -0.42 : 0);
+    const d = wolf(h) ? 0.39 : 0.33;
+    return [d * Math.cos(lead) + side * Math.sin(lead), d * Math.sin(lead) - side * Math.cos(lead)] as Point;
+  }
+  return h.phase === 'rest' ? mix([0, 0], h.lock, 0.48) : ([0, 0] as Point);
 }
 
-export function move(level: BorrowLevel, s: State, action: Move): State {
-  if (s.won) return s;
-  let { turns, host, pin, star } = s;
-  if (action === 'step') {
-    turns++;
-  } else if (action === 'transfer') {
-    host = neighbor(level, s);
-    if (host === -1) return s;
-    pin = null;
-  } else if (pin) {
-    const trace = spring(level, s);
-    host = trace.host;
-    star ||= trace.star;
-    pin = null;
+function strike(s: Duel, h: Hunter) {
+  h.p = h.lock;
+  const at = wolf(h) ? circle(s.angle) : avatar(s);
+  if (dist(at, h.lock) < reach && s.invincible <= 0) {
+    s.life--;
+    s.invincible = 1.12;
+    effect(s, wolf(h) ? 'steal' : 'hurt', at);
+    if (wolf(h)) {
+      s.dir = -s.dir;
+      say(s, '鸟影被抢 · 白鸟折返', 1.22);
+    } else say(s, '小影受伤', 0.92);
+    h.phase = 'stun';
+    h.timer = 0.96;
+    if (!s.life) {
+      s.mode = 'loss';
+      effect(s, 'loss');
+    }
   } else {
-    pin = here(level, s);
+    h.phase = 'rest';
+    h.timer = wolf(h) ? 3.15 : 3.65;
+    effect(s, 'miss', h.lock);
+    say(s, (wolf(h) ? '紫狼' : '赤狐') + '扑空 · 可反击', 0.95);
   }
-  const won = !pin && distance(level, at(level, host, turns), level.goal) <= 2;
-  return { turns, host, pin, star, won };
+}
+function follow(s: Duel, h: Hunter, dt: number) {
+  if (!h.hp) return;
+  h.timer -= dt;
+  if (h.phase === 'dash') h.p = mix(h.from, h.lock, ease(clamp(1 - h.timer / dashTime)));
+  else if (h.phase !== 'aim') {
+    const k = h.phase === 'stalk' ? 2.7 : h.phase === 'rest' ? 3.4 : 1.9;
+    h.p = mix(h.p, detect(s, h), 1 - Math.exp(-dt * k));
+  }
+  if (h.timer > 1e-8) return;
+  if (h.phase === 'stalk') {
+    h.phase = 'aim';
+    h.timer = aimTime;
+    h.from = h.p;
+    const target = s.angle + s.dir * s.level.speed * (aimTime + dashTime);
+    h.lock = circle(wolf(h) ? target : (s.pin ?? target));
+    effect(s, 'aim');
+  } else if (h.phase === 'aim') {
+    h.phase = 'dash';
+    h.timer = dashTime;
+  } else if (h.phase === 'dash') strike(s, h);
+  else {
+    h.phase = 'stalk';
+    h.timer = wolf(h) ? 2.24 : h.hp >= 3 ? 2.85 : 2.05;
+  }
+}
+function step(s: Duel, dt: number) {
+  for (const b of s.bursts) b.t += dt;
+  if (s.bursts[0]?.t > 0.76) s.bursts = s.bursts.filter((b) => b.t <= 0.76);
+  if (s.mode !== 'play') return;
+  s.time += dt;
+  if (s.flight) {
+    fly(s, s.flight, dt);
+    return;
+  }
+  s.remaining -= dt;
+  const speed = targets(s).length ? 0.42 : 1;
+  const tick = dt * speed;
+  s.clock += tick;
+  s.angle = (s.angle + s.dir * s.level.speed * tick) % tau;
+  s.invincible = Math.max(0, s.invincible - tick);
+  charge(s);
+  for (const h of s.foes) {
+    follow(s, h, tick);
+    if (!s.life) break;
+  }
+}
+export function advance(s: Duel, seconds: number) {
+  if (!Number.isFinite(seconds) || seconds <= 0 || s.mode === 'ready') return;
+  for (let left = seconds; left > 1e-8; left -= 1 / 120) step(s, Math.min(left, 1 / 120));
+}
+
+export function hint(s: Duel): string {
+  if (s.mode === 'ready')
+    return s.level.light ? '赤狐追你 · 紫狼抢鸟影 · 青灯可破盾' : '小影已钉住 · 等金线变青，拔钉反击';
+  if (s.mode !== 'play') return s.mode === 'win' ? '反猎成功' : '小影被捕';
+  const hits = targets(s);
+  if (hits.length > 1) return '一线双击 · 快拔钉';
+  if (hits.length) return '青线穿过' + (wolf(hits[0]) ? '紫狼' : '赤狐') + ' · 拔钉反击';
+  if (s.flight) return s.flight.targets.length ? '回弹反击' : '回到鸟影';
+  const locks = s.foes.filter((h) => h.hp && h.phase === 'aim').sort((a, b) => a.timer - b.timer);
+  const aim = locks.find((h) => {
+    const to = s.angle + s.dir * s.level.speed * (h.timer + dashTime);
+    return dist(circle(wolf(h) ? to : (s.pin ?? to)), h.lock) < reach;
+  });
+  if (aim) {
+    if (wolf(aim)) return '紫狼锁定鸟影 · 折返躲避';
+    return s.pin === null ? '赤狐预判落点 · 钉住或折返' : '赤狐锁定小影 · 拔钉躲避';
+  }
+  if (locks.length) return '已避开锁定的落点';
+  if (s.remaining > 0) return s.notice;
+  if (s.foes.some((h) => h.hp && h.phase === 'rest'))
+    return s.pin === null ? '猎手扑空了 · 钉住准备反击' : '猎手露出破绽 · 调整回弹线';
+  if (s.light) return '已借青灯 · 回弹可破盾';
+  if (s.foes.some(shield)) return s.level.light ? '让鸟影或影钉碰到青灯破盾' : '狐盾升起 · 诱它扑空再反击';
+  if (s.foes.some((h) => h.last === s.dir && h.hp)) return '猎手绕到后方 · 试试折返';
+  return s.pin === null ? '钉住小影，拉开回弹线' : '等金线穿过猎手的影子';
 }

@@ -27,7 +27,7 @@
     radial-gradient(ellipse at 65% 10%, #52439888, transparent 70%), linear-gradient(#191f44, #0c1329);
 }
 .br-shell {
-  width: min(100%, 1392px, max(640px, calc(166.666svh - 314px)));
+  width: min(100%, 1392px, calc(166.666svh - 322px));
   min-width: 0;
 }
 .br header,
@@ -35,10 +35,9 @@
 .br-status,
 .br-edit,
 .br-clock,
-.br-clock div,
 .br button,
 .br-dial,
-.br-star,
+.br-foes,
 .br-dialog > div {
   display: flex;
   align-items: center;
@@ -57,6 +56,9 @@
   white-space: nowrap;
   touch-action: none;
 }
+.br header kbd {
+  display: none;
+}
 .br button * {
   pointer-events: none;
 }
@@ -65,7 +67,10 @@
   color: var(--sun);
 }
 .br button:enabled:hover {
-  filter: brightness(1.18);
+  filter: brightness(1.06);
+}
+.br .br-bar button:active:enabled {
+  transform: scale(0.965);
 }
 .br header {
   margin-bottom: 10px;
@@ -115,7 +120,7 @@
   touch-action: none;
 }
 .br-dial,
-.br-star {
+.br-foes {
   position: absolute;
   top: 14px;
   border-radius: 20px;
@@ -128,33 +133,49 @@
 .br-dial {
   left: 14px;
 }
-.br-dial i {
+.br-foes {
+  right: 14px;
+  gap: 14px;
+}
+.br-foes > div,
+.br-dial span,
+.br-foes span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.br-foes span,
+.br-dial span {
+  gap: 6px;
+}
+.br-frame i {
+  display: block;
   width: 10px;
   height: 10px;
   transform: rotate(45deg);
   border-radius: 2px;
-  margin-right: 2px;
+  color: #87f8e1;
+  background: currentColor;
+  box-shadow: 0 0 8px #adffef5e;
 }
-.br-dial span {
-  color: #ffe4a4;
+.br-fox i {
+  color: #ff936f;
 }
-.br-dial span:empty {
-  display: none;
+.br-wolf i {
+  color: #d5afff;
 }
-.br-star {
-  right: 14px;
-  font-variant-numeric: tabular-nums;
-  gap: 6px;
+.br-frame i.empty {
+  background: transparent;
+  outline: 1px solid currentColor;
+  opacity: 0.57;
+  box-shadow: none;
 }
-.br-star svg {
-  width: 16px;
-  height: 16px;
+.br-clock svg {
+  width: 17px;
+  height: 17px;
 }
-.br-star.lit {
-  color: #ffe08f;
-}
-.br-star.lit svg {
-  fill: currentColor;
+.br-clock.lit svg {
+  fill: #ffdb7e;
 }
 .br-status {
   min-height: 54px;
@@ -165,19 +186,8 @@
   color: var(--sun);
   font-variant-numeric: tabular-nums;
 }
-.br-clock div {
-  gap: 5px;
-}
-.br-clock i {
-  width: 6px;
-  height: 6px;
-  background: #f0def042;
-  border-radius: 50%;
-}
-.br-clock i.br-now {
-  background: var(--sun);
-  box-shadow: 0 0 10px var(--sun);
-  transform: scale(1.4);
+.br-hint.br-good {
+  color: #90fddf;
 }
 .br-hint {
   text-align: center;
@@ -201,12 +211,12 @@
 }
 .br-bar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1.48fr 1fr;
   gap: 12px;
 }
 .br-bar button {
-  height: 54px;
-  gap: 12px;
+  height: 58px;
+  gap: 9px;
   font-size: 17px;
   background: var(--shade2);
   border-radius: 15px;
@@ -214,14 +224,10 @@
 .br-bar button:disabled {
   opacity: 0.54;
 }
-.br [data-b='step'],
+.br [data-b='pin'],
 .br .br-main {
   background: linear-gradient(118deg, var(--sun), color-mix(in srgb, var(--sun) 82%, #ff9381));
   color: #251933;
-}
-.br [data-b='pin'][aria-pressed='true'] {
-  border-color: var(--sun);
-  color: var(--sun);
 }
 .br .br-bar button.br-ready {
   background: #8af1d7;
@@ -325,7 +331,7 @@
     border-radius: 16px;
   }
   .br-dial,
-  .br-star {
+  .br-foes {
     top: 9px;
     min-height: 30px;
     padding: 4px 9px;
@@ -334,14 +340,14 @@
   .br-dial {
     left: 9px;
   }
-  .br-star {
+  .br-foes {
     right: 9px;
   }
   .br-status {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 0;
-    min-height: 87px;
+    min-height: 85px;
   }
   .br-hint {
     grid-column: 1/-1;
@@ -361,15 +367,17 @@
   .br-clock {
     font-size: 12px;
   }
-  .br-clock div {
-    gap: 4px;
+  .br-frame i {
+    height: 8px;
+    width: 8px;
   }
-  .br-clock i {
-    width: 5px;
-    height: 5px;
+  .br-foes > div,
+  .br-dial span,
+  .br-foes span {
+    gap: 5px;
   }
-  .br-clock i.br-now {
-    transform: scale(1.45);
+  .br-foes {
+    gap: 9px;
   }
   .br-bar {
     gap: 7px;
@@ -394,8 +402,9 @@
   .br h1 {
     font-size: 15px;
   }
-  .br-clock div {
-    gap: 3px;
+  .br-foes,
+  .br-dial {
+    padding-inline: 6px;
   }
   .br-bar button {
     font-size: 14px;
@@ -433,7 +442,7 @@
     border-radius: 14px;
   }
   .br-dial,
-  .br-star {
+  .br-foes {
     top: 5px;
     padding: 2px 7px;
     font-size: 11px;
@@ -443,7 +452,7 @@
   .br-dial {
     left: 6px;
   }
-  .br-star {
+  .br-foes {
     right: 6px;
   }
   .br-status {
@@ -453,12 +462,17 @@
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
-    bottom: 52px;
+    bottom: 48px;
     background: #17132dd9;
     border-radius: 16px;
     padding: 3px 9px;
     white-space: nowrap;
     font-size: 11px;
+  }
+  .br header button span,
+  .br h1 small,
+  .br kbd {
+    display: none;
   }
   .br-clock {
     position: absolute;
@@ -470,12 +484,18 @@
     padding: 3px 10px;
     border-radius: 15px;
   }
-  .br-clock div {
-    gap: 3px;
+  .br-clock svg {
+    width: 13px;
+    height: 13px;
   }
-  .br-clock i {
-    width: 4px;
-    height: 4px;
+  .br-frame i {
+    width: 7px;
+    height: 7px;
+  }
+  .br-foes > div,
+  .br-dial span,
+  .br-foes span {
+    gap: 5px;
   }
   .br-edit {
     position: absolute;
@@ -492,7 +512,7 @@
   }
   .br-bar {
     gap: 6px;
-    margin-right: 90px;
+    margin-right: 45px;
     height: 47px;
     align-items: center;
   }

@@ -30,25 +30,29 @@ describe('主线选关', () => {
     expect(advanced).toContain('✓ 已通关 · 最少 2 个影子');
   });
 
-  it('借影独立统计拍数和星星，退出关卡后定位到原来的卡片', () => {
+  it('借影记录最快秒数和无伤星星，旧版拍数不计入新关卡，退出后定位到原卡片', () => {
     const focus = vi.fn();
     const root = {
       innerHTML: '',
-      querySelector: (selector: string) => selector === '[data-level-id="borrow22"]'
+      querySelector: (selector: string) => selector === '[data-level-id="hunt22"]'
         ? { scrollIntoView: vi.fn(), focus } : null,
       querySelectorAll: () => [],
     } as unknown as HTMLElement;
     showLevelSelect(root, levels, { onBack: vi.fn(), onSelect: vi.fn() }, {
       level11: { completed: true, bestTurns: 4 }, // 星盘番外
       borrow21: { completed: true, bestTurns: 7, routeBests: { spark: 10 } },
-    }, 'borrow22');
+      borrow22: { completed: true, bestTurns: 14, routeBests: { spark: 14 } },
+      hunt21: { completed: true, bestTurns: 12, routeBests: { spark: 15 } },
+    }, 'hunt22');
     expect(focus).toHaveBeenCalledOnce();
     expect(root.innerHTML).toContain('主线 1 / 22');
     expect(root.innerHTML).toContain('★ 0 / 10');
     const [, borrowed] = root.innerHTML.split('id="borrow-levels"');
-    expect(ids(borrowed)).toEqual(['borrow21', 'borrow22']);
+    expect(ids(borrowed)).toEqual(['hunt21', 'hunt22']);
     expect(borrowed).toContain('★ 1 / 2');
-    expect(borrowed).toContain('✓ 已通关 · 最少 7 拍');
+    expect(borrowed).toContain('✓ 已通关 · 最快 12 秒');
+    expect(borrowed).toContain('已无伤通关');
+    expect(borrowed).toContain('无伤通关可摘星');
     expect(borrowed.match(/class="mini-borrow"/g)).toHaveLength(2);
   });
 
@@ -59,7 +63,7 @@ describe('主线选关', () => {
       querySelector: (selector: string) => selector === '#start-borrow' ? { addEventListener } : null,
     } as unknown as HTMLElement;
     const onStartBorrow = vi.fn();
-    showMainMenu(root, levels, { borrow22: { completed: true, bestTurns: 10 } }, {
+    showMainMenu(root, levels, { hunt22: { completed: true, bestTurns: 10 } }, {
       onStart: vi.fn(), onStartTheater: vi.fn(), onStartBorrow, onMiniGames: vi.fn(), onSelectLevel: vi.fn(),
     });
     expect(root.innerHTML).toContain('主线 1 / 22');

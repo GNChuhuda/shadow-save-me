@@ -340,7 +340,7 @@ function renderProgress(progress: LevelProgress | undefined, unit = '步'): stri
   if (!progress?.completed) {
     return '<span class="level-badge">未通关</span>';
   }
-  const turns = progress.bestTurns === null ? '' : ` · 最少 ${progress.bestTurns} ${unit}`;
+  const turns = progress.bestTurns === null ? '' : ` · ${unit === '秒' ? '最快' : '最少'} ${progress.bestTurns} ${unit}`;
   return `<span class="level-badge done">✓ 已通关${turns}</span>`;
 }
 
@@ -363,7 +363,9 @@ function stageCards(
     const theme = art?.theme ?? (motion ? theaterThemes[motion] : '录制影子');
     const color = art ? ` style="--accent:${art.accent}"` : '';
     const collected = progress[level.id]?.routeBests?.spark !== undefined;
-    const starLabel = collected ? '已收集星星' : '尚未收集星星';
+    const starLabel = theater
+      ? (collected ? '已收集星星' : '尚未收集星星')
+      : (collected ? '已无伤通关' : '无伤通关可摘星');
     return `<button class="level-card feature-option" data-level-id="${level.id}" data-motion="${motion ?? ''}"${color}>
       <span class="level-heading">
         <span class="level-number">${level.number}</span>
@@ -377,7 +379,7 @@ function stageCards(
         <span class="level-theme">${theme}</span>
         <small>${level.description}</small>
       </span>
-      ${renderProgress(progress[level.id], theater ? '个影子' : '拍')}
+      ${renderProgress(progress[level.id], theater ? '个影子' : '秒')}
     </button>`;
   }).join('');
 }
