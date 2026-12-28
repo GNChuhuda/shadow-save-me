@@ -1,5 +1,7 @@
 import './styles.css';
 import { Sound } from './audio/sound';
+import { borrowLevels } from './borrow/levels';
+import { mountBorrow } from './borrow/screen';
 import { findLatestLiveTurn } from './core/deadlock';
 import { createInitialState, reset, rewindTo, step, undo } from './core/engine';
 import { bridgeAxis, getTurn } from './core/rules';
@@ -43,6 +45,7 @@ function getAppRoot(): HTMLElement {
 
 const root = getAppRoot();
 protectGameButtons(root);
+const campaign = [...levels, ...theaterLevels, ...borrowLevels];
 
 /** How long the exit is shown on its own before the win card appears. */
 const WIN_CARD_DELAY_MS = 1600;
@@ -69,6 +72,7 @@ function openMenu(): void {
   showMainMenu(root, levels, loadProgress(), {
     onStart: () => startLevel(levels[0].id),
     onStartTheater: () => startLevel(theaterLevels[0].id),
+    onStartBorrow: () => startLevel(borrowLevels[0].id),
     onMiniGames: openMiniGames,
     onSelectLevel: () => openLevelSelect(),
   });
@@ -80,14 +84,14 @@ function openMiniGames(): void {
   showMiniGames(root, { onBack: openMenu, onSelect: startLevel }, loadProgress());
 }
 
-function openLevelSelect(focusTheater?: string): void {
+function openLevelSelect(focusId?: string): void {
   leaveLevel();
   showLevelSelect(
     root,
     levels,
     { onBack: openMenu, onSelect: startLevel },
     loadProgress(),
-    focusTheater,
+    focusId,
   );
 }
 
@@ -101,14 +105,26 @@ function leaveLevel(nextLevel: number | 'orbit' | null = null): void {
   sound.music.selectLevel(nextLevel);
 }
 
+function chapterActions(level: { id: string; number: number }) {
+  const next = campaign.find(candidate => candidate.number === level.number + 1);
+  return {
+    menu: openMenu,
+    levels: () => openLevelSelect(level.id),
+    next: next && (() => startLevel(next.id)),
+  };
+}
+
 function startLevel(levelId: string): void {
+  const borrowed = borrowLevels.find(candidate => candidate.id === levelId);
+  if (borrowed) {
+    leaveLevel(borrowed.number);
+    removeGameControls = mountBorrow(root, borrowed, sound, chapterActions(borrowed));
+    return;
+  }
   const stage = theaterLevels.find(candidate => candidate.id === levelId);
   if (stage) {
     leaveLevel(stage.number);
-    const next = theaterLevels.find(candidate => candidate.number === stage.number + 1);
-    removeGameControls = mountTheater(root, stage, sound, {
-      menu: openMenu, levels: () => openLevelSelect(stage.id), next: next && (() => startLevel(next.id)),
-    });
+    removeGameControls = mountTheater(root, stage, sound, chapterActions(stage));
     return;
   }
   const orbit = orbitLevels.find(candidate => candidate.id === levelId);
@@ -189,7 +205,7 @@ function mountLevel(level: LevelDefinition): Session {
     elements.musicButton.setAttribute('aria-pressed', String(!sound.music.isMuted));
   };
 
-  const nextLevel = [...levels, ...theaterLevels].find((candidate) => candidate.number === level.number + 1);
+  const nextLevel = campaign.find((candidate) => candidate.number === level.number + 1);
   const nextButton = root.querySelector<HTMLButtonElement>('#win-next');
   if (nextButton) nextButton.hidden = !nextLevel;
 
@@ -388,7 +404,7 @@ const requested = params.get('level');
 // Preserve shared links to the old cable-car demo with their original revision.
 const oldRail = requested === '14' && params.get('rev') === '4014696';
 const entrance = mini === null
-  ? [...levels, ...theaterLevels].find(level => String(level.number) === (oldRail ? '13' : requested))
+  ? campaign.find(level => String(level.number) === (oldRail ? '13' : requested))
   : orbitLevels.find((_, index) => String(index + 1) === mini);
 if (entrance) startLevel(entrance.id);
 else if (mini !== null) openMiniGames();

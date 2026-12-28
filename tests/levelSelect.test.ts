@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import { borrowLevels } from '../src/borrow/levels';
 import { levels } from '../src/levels';
 import { theaterLevels } from '../src/theater/levels';
-import { showLevelSelect } from '../src/ui/screens';
+import { showLevelSelect, showMainMenu } from '../src/ui/screens';
 
-describe('时间剧场选关', () => {
+const ids = (html: string) => [...html.matchAll(/data-level-id="([^"]+)"/g)].map(match => match[1]);
+
+describe('主线选关', () => {
   it('进阶五关接在前五关之后，旧成绩和摘星只计入对应关卡', () => {
     const root = {
       innerHTML: '',
@@ -17,14 +20,50 @@ describe('时间剧场选关', () => {
       theater20: { completed: true, bestTurns: 2, routeBests: { spark: 2 } },
     });
 
-    const ids = (html: string) => [...html.matchAll(/data-level-id="([^"]+)"/g)].map(match => match[1]);
-    expect(ids(root.innerHTML)).toEqual([...levels, ...theaterLevels].map(level => level.id));
-    const [, advanced] = root.innerHTML.split('id="theater-advanced"');
+    expect(ids(root.innerHTML)).toEqual([...levels, ...theaterLevels, ...borrowLevels].map(level => level.id));
+    const [, advanced] = root.innerHTML.split('id="borrow-levels"')[0].split('id="theater-advanced"');
     expect(ids(advanced)).toEqual(['theater16', 'theater17', 'theater18', 'theater19', 'theater20']);
     expect(advanced.match(/class="mini-theater"/g)).toHaveLength(5);
     expect(advanced.match(/class="stage-star collected"/g)).toHaveLength(1);
-    expect(root.innerHTML).toContain('主线 3 / 20');
+    expect(root.innerHTML).toContain('主线 3 / 22');
     expect(root.innerHTML).toContain('★ 2 / 10');
     expect(advanced).toContain('✓ 已通关 · 最少 2 个影子');
+  });
+
+  it('借影独立统计拍数和星星，退出关卡后定位到原来的卡片', () => {
+    const focus = vi.fn();
+    const root = {
+      innerHTML: '',
+      querySelector: (selector: string) => selector === '[data-level-id="borrow22"]'
+        ? { scrollIntoView: vi.fn(), focus } : null,
+      querySelectorAll: () => [],
+    } as unknown as HTMLElement;
+    showLevelSelect(root, levels, { onBack: vi.fn(), onSelect: vi.fn() }, {
+      level11: { completed: true, bestTurns: 4 }, // 星盘番外
+      borrow21: { completed: true, bestTurns: 7, routeBests: { spark: 10 } },
+    }, 'borrow22');
+    expect(focus).toHaveBeenCalledOnce();
+    expect(root.innerHTML).toContain('主线 1 / 22');
+    expect(root.innerHTML).toContain('★ 0 / 10');
+    const [, borrowed] = root.innerHTML.split('id="borrow-levels"');
+    expect(ids(borrowed)).toEqual(['borrow21', 'borrow22']);
+    expect(borrowed).toContain('★ 1 / 2');
+    expect(borrowed).toContain('✓ 已通关 · 最少 7 拍');
+    expect(borrowed.match(/class="mini-borrow"/g)).toHaveLength(2);
+  });
+
+  it('主菜单提供独立的第三章入口', () => {
+    const addEventListener = vi.fn();
+    const root = {
+      innerHTML: '',
+      querySelector: (selector: string) => selector === '#start-borrow' ? { addEventListener } : null,
+    } as unknown as HTMLElement;
+    const onStartBorrow = vi.fn();
+    showMainMenu(root, levels, { borrow22: { completed: true, bestTurns: 10 } }, {
+      onStart: vi.fn(), onStartTheater: vi.fn(), onStartBorrow, onMiniGames: vi.fn(), onSelectLevel: vi.fn(),
+    });
+    expect(root.innerHTML).toContain('主线 1 / 22');
+    expect(root.innerHTML).toContain('第三章</small>借影');
+    expect(addEventListener).toHaveBeenCalledWith('click', onStartBorrow);
   });
 });

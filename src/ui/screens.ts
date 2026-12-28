@@ -1,9 +1,11 @@
 import { isPulseTile } from '../core/rules';
+import { borrowLevels, type BorrowLevel } from '../borrow/levels';
 import type { LevelDefinition } from '../levels/schema';
 import { orbitLevels } from '../orbit/levels';
 import { getTheme } from '../scene/themes';
 import { theaterLevels, type TheaterLevel } from '../theater/levels';
 import { concertArtwork } from './concertArtwork';
+import { borrowArtwork, borrowEmblem } from './borrowArtwork';
 import { getMechanisms, mechanismKey } from './mechanisms';
 import { routeBadges } from './routes';
 import type { LevelProgress } from './settings';
@@ -11,6 +13,7 @@ import type { LevelProgress } from './settings';
 export interface MenuCallbacks {
   readonly onStart: () => void;
   readonly onStartTheater: () => void;
+  readonly onStartBorrow: () => void;
   readonly onMiniGames: () => void;
   readonly onSelectLevel: () => void;
 }
@@ -295,7 +298,7 @@ export function showMainMenu(
     <main class="app screen-shell menu home">
       <div class="topline">
         <span class="eyebrow">${emblem} 时间回声</span>
-        ${progressSummary([...levels, ...theaterLevels], progress)}
+        ${progressSummary([...levels, ...theaterLevels, ...borrowLevels], progress)}
       </div>
       <div class="stage" aria-hidden="true">
         <div class="orbit"></div>
@@ -305,13 +308,16 @@ export function showMainMenu(
       <section class="menu-card" aria-labelledby="game-title">
         <p class="menu-kicker">THREE STEPS BEHIND ME</p>
         <h1 id="game-title">三步后的<span>我</span></h1>
-        <p class="menu-lead">在迷宫里，影子慢你三步。<br>在剧场里，它重演你的每个动作。</p>
+        <p class="menu-lead">从迷宫到剧场，影子一直跟着你。<br>这一次，轮到你做影子了。</p>
         <div class="menu-actions">
           <button class="chapter-entry" id="start-game" title="从第一关开始游戏">
             ${mazeEmblem}<span><small>第一章</small>回声迷宫</span>
           </button>
           <button class="chapter-entry theater-entry" id="start-theater">
             ${theaterEmblem}<span><small>第二章</small>时间剧场</span>
+          </button>
+          <button class="chapter-entry borrow-entry" id="start-borrow">
+            ${borrowEmblem}<span><small>第三章</small>借影</span>
           </button>
           <button id="select-level">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 0h7v7H0zm9 0h7v7H9zM0 9h7v7H0zm9 0h7v7H9z"/></svg>关卡选择
@@ -325,6 +331,7 @@ export function showMainMenu(
 
   root.querySelector('#start-game')?.addEventListener('click', callbacks.onStart);
   root.querySelector('#start-theater')?.addEventListener('click', callbacks.onStartTheater);
+  root.querySelector('#start-borrow')?.addEventListener('click', callbacks.onStartBorrow);
   root.querySelector('#mini-games')?.addEventListener('click', callbacks.onMiniGames);
   root.querySelector('#select-level')?.addEventListener('click', callbacks.onSelectLevel);
 }
@@ -337,29 +344,40 @@ function renderProgress(progress: LevelProgress | undefined, unit = '步'): stri
   return `<span class="level-badge done">✓ 已通关${turns}</span>`;
 }
 
-function theaterCards(
-  stages: readonly TheaterLevel[],
+function starTotal(
+  stages: readonly { id: string }[],
+  progress: Readonly<Record<string, LevelProgress>>,
+): string {
+  const count = stages.filter(level => progress[level.id]?.routeBests?.spark !== undefined).length;
+  return `<span class="star-total" role="img" aria-label="收集星星 ${count} / ${stages.length}">★ ${count} / ${stages.length}</span>`;
+}
+
+function stageCards(
+  stages: readonly (TheaterLevel | BorrowLevel)[],
   progress: Readonly<Record<string, LevelProgress>>,
 ): string {
   return stages.map((level) => {
-    const art = level.motion === 'concert' ? concertArtwork[level.number] : undefined;
-    const theme = art?.theme ?? (level.motion ? theaterThemes[level.motion] : '录制影子');
+    const theater = 'slots' in level;
+    const motion = theater ? level.motion : undefined;
+    const art = !theater ? borrowArtwork[level.number] : motion === 'concert' ? concertArtwork[level.number] : undefined;
+    const theme = art?.theme ?? (motion ? theaterThemes[motion] : '录制影子');
     const color = art ? ` style="--accent:${art.accent}"` : '';
     const collected = progress[level.id]?.routeBests?.spark !== undefined;
     const starLabel = collected ? '已收集星星' : '尚未收集星星';
-    return `<button class="level-card feature-option" data-level-id="${level.id}" data-motion="${level.motion ?? ''}"${color}>
+    return `<button class="level-card feature-option" data-level-id="${level.id}" data-motion="${motion ?? ''}"${color}>
       <span class="level-heading">
         <span class="level-number">${level.number}</span>
         <strong>${level.name}</strong>
         <span class="stage-star${collected ? ' collected' : ''}" role="img" aria-label="${starLabel}" title="${starLabel}">${collected ? '★' : '☆'}</span>
         <span class="level-arrow" aria-hidden="true">↗</span>
       </span>
-      ${theaterPreview(level)}
+      ${theater ? theaterPreview(level) :
+        `<svg class="mini-borrow" viewBox="0 0 210 118" fill="none" aria-hidden="true">${borrowArtwork[level.number].scene}</svg>`}
       <span class="level-copy">
         <span class="level-theme">${theme}</span>
         <small>${level.description}</small>
       </span>
-      ${renderProgress(progress[level.id], '个影子')}
+      ${renderProgress(progress[level.id], theater ? '个影子' : '拍')}
     </button>`;
   }).join('');
 }
@@ -369,23 +387,23 @@ export function showLevelSelect(
   levels: readonly LevelDefinition[],
   callbacks: LevelSelectCallbacks,
   progress: Readonly<Record<string, LevelProgress>>,
-  focusTheater?: string,
+  focusId?: string,
 ): void {
   const early = theaterLevels.filter(level => level.motion !== 'concert');
   const advanced = theaterLevels.filter(level => level.motion === 'concert');
-  const stars = theaterLevels.filter(level => progress[level.id]?.routeBests?.spark !== undefined).length;
   root.innerHTML = `
     <main class="app screen-shell menu selection">
       <div class="topline">
         <button class="quiet-button" id="back-menu">← 主菜单</button>
-        ${progressSummary([...levels, ...theaterLevels], progress)}
+        ${progressSummary([...levels, ...theaterLevels, ...borrowLevels], progress)}
       </div>
       <section class="select-panel" aria-labelledby="select-title">
         <div class="select-title-row">
           <h1 id="select-title">${emblem} 选择关卡</h1>
           <nav class="stage-links" aria-label="快速选关">
-            <button id="to-theater" class="quiet-button" aria-controls="theater-levels">第二章 · 时间剧场 ↓</button>
+            <button id="to-theater" class="quiet-button" aria-controls="theater-levels">第二章<span> · 时间剧场</span> ↓</button>
             ${advanced.length ? `<button id="to-advanced" class="quiet-button" aria-controls="theater-advanced">进阶 ${advanced[0].number}–${advanced.at(-1)!.number} ↓</button>` : ''}
+            <button id="to-borrow" class="quiet-button" aria-controls="borrow-levels">第三章<span> · 借影</span> ↓</button>
           </nav>
         </div>
         <p class="desc"><strong>第一章 · 回声迷宫</strong>　每条路线单独记录最佳步数。</p>
@@ -412,13 +430,17 @@ export function showLevelSelect(
         </div>
         <section id="theater-levels" aria-labelledby="theater-title">
           <h2 id="theater-title">${theaterEmblem} 第二章 · 时间剧场
-            <span class="star-total" role="img" aria-label="收集星星 ${stars} / ${theaterLevels.length}">★ ${stars} / ${theaterLevels.length}</span>
+            ${starTotal(theaterLevels, progress)}
           </h2>
-          <div class="feature-list">${theaterCards(early, progress)}</div>
+          <div class="feature-list">${stageCards(early, progress)}</div>
           ${advanced.length ? `<section id="theater-advanced" aria-labelledby="advanced-title">
             <h3 id="advanced-title">进阶演出</h3>
-            <div class="feature-list">${theaterCards(advanced, progress)}</div>
+            <div class="feature-list">${stageCards(advanced, progress)}</div>
           </section>` : ''}
+        </section>
+        <section id="borrow-levels" aria-labelledby="borrow-title">
+          <h2 id="borrow-title">${borrowEmblem} 第三章 · 借影 ${starTotal(borrowLevels, progress)}</h2>
+          <div class="feature-list">${stageCards(borrowLevels, progress)}</div>
         </section>
       </section>
     </main>
@@ -432,8 +454,9 @@ export function showLevelSelect(
   };
   root.querySelector('#to-theater')?.addEventListener('click', () => focusSection('#theater-levels'));
   root.querySelector('#to-advanced')?.addEventListener('click', () => focusSection('#theater-advanced'));
-  if (focusTheater) {
-    const selected = root.querySelector<HTMLButtonElement>(`[data-level-id="${focusTheater}"]`);
+  root.querySelector('#to-borrow')?.addEventListener('click', () => focusSection('#borrow-levels'));
+  if (focusId) {
+    const selected = root.querySelector<HTMLButtonElement>(`[data-level-id="${focusId}"]`);
     if (!selected) return focusSection('#theater-levels');
     selected.scrollIntoView({ block: 'center' });
     selected.focus({ preventScroll: true });
