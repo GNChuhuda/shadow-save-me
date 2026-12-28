@@ -36,15 +36,6 @@
   height: 20px;
   flex: none;
 }
-/* Some mobile browsers reset selection rules on native form controls. Keep
-   the button itself as the touch target even over a label, keycap or icon. */
-.th-stage button,
-.th-stage button * {
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-user-drag: none;
-}
 .th-stage button * {
   pointer-events: none;
 }

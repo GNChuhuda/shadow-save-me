@@ -25,6 +25,18 @@ body {
 }
 
 button { font: inherit; cursor: pointer; border: 1px solid #516485; border-radius: 10px; background: #253956; color: #ecf2ff; padding: 11px 15px; font-size: 13px; font-weight: 750; transition: transform .12s, background .12s; touch-action: manipulation; }
+/* Native buttons and their labels can each start a long-press selection. */
+button,
+button * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+@media (any-pointer: coarse) {
+  /* Keep taps on the button even over an icon, keycap or thumbnail. */
+  button * { pointer-events: none; }
+}
 button:hover { background: #324c71; }
 button:active { transform: scale(.96); }
 button:focus-visible { outline: 3px solid #a5b5fc; outline-offset: 3px; }

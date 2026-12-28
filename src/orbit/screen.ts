@@ -359,7 +359,6 @@ export function mountOrbit(
     });
     b.addEventListener('pointercancel', release);
     b.addEventListener('pointerup', release);
-    b.addEventListener('contextmenu', (e) => e.preventDefault());
     b.addEventListener('click', (e) => {
       if (e.detail && held) {
         held = false;

@@ -12,7 +12,7 @@ import { theaterLevels } from './theater/levels';
 import { mountTheater } from './theater/screen';
 import type { LevelDefinition } from './levels/schema';
 import type { SceneView } from './scene/SceneView';
-import { bindGameControls } from './ui/controls';
+import { bindGameControls, protectGameButtons } from './ui/controls';
 import { feedbackForEvent, initialFeedback } from './ui/feedback';
 import { completedRoute, routeBadges } from './ui/routes';
 import {
@@ -42,6 +42,7 @@ function getAppRoot(): HTMLElement {
 }
 
 const root = getAppRoot();
+protectGameButtons(root);
 
 /** How long the exit is shown on its own before the win card appears. */
 const WIN_CARD_DELAY_MS = 1600;

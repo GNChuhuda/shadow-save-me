@@ -347,7 +347,6 @@
   background: linear-gradient(#2e2854c9, #171738ed);
   border-color: #b8a3ff66;
   border-radius: 12px;
-  -webkit-touch-callout: none;
   box-shadow: 0 5px 16px #0003;
 }
 .ast-pad button:nth-child(n + 3) {

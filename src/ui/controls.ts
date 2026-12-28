@@ -1,5 +1,18 @@
 import type { Direction } from '../core/types';
 
+/** Bind once to the persistent app root, including buttons in new screens and dialogs. */
+export function protectGameButtons(root: HTMLElement): void {
+  // A blanket touchstart cancellation would also suppress taps and scrolling.
+  const preventSelection = (event: Event) => {
+    if (event.cancelable && event.composedPath().some(node => node instanceof HTMLButtonElement)) {
+      event.preventDefault();
+    }
+  };
+  for (const type of ['contextmenu', 'selectstart', 'dragstart']) {
+    root.addEventListener(type, preventSelection, { capture: true });
+  }
+}
+
 export interface ControlHandlers {
   readonly onMove: (direction: Direction) => void;
   readonly onUndo: () => void;
