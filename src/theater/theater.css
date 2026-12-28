@@ -17,12 +17,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 .th-13 {
-  --accent: #9cf1d7;
-  --soft: #fff2bb;
-  --outline: #aadfc950;
-  --halo: #3a827252;
-}
-.th-14 {
   --accent: #e0c3ff;
   --soft: #fdedff;
   --outline: #caa4fd45;

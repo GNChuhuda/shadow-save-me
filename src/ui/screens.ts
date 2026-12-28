@@ -132,22 +132,6 @@ function theaterPreview(level: TheaterLevel): string {
     <path d="M-3 -9q-5-3-12 0l-4-2q3 8 14 5Z"/><circle cx="3" cy="-10" r="1" fill="#131d36"/>`;
   const start = '<svg class="mini-theater" viewBox="0 0 210 118" fill="none" aria-hidden="true">';
   const exit = 'M0 -12 3 -3 11 0 3 3 0 12 -3 3 -11 0 -3 -3Z';
-  if (level.motion === 'lift') {
-    return `${start}
-      <circle cx="43" cy="45" r="36" fill="currentColor" opacity=".19"/>
-      <path d="M0 89Q9 68 28 71Q45 53 60 69Q79 58 97 76Q128 54 142 75Q156 59 190 78L210 90V118H0Z" fill="currentColor" opacity=".21"/>
-      <path d="M40 40C19 15 65 7 58 34L52 45H43Z" fill="#ffc282"/>
-      <path d="M48 19Q38 25 46 44M50 19Q58 28 50 44" stroke="#c7755b" stroke-width="3"/>
-      <path d="M43 46L46 52H50L52 46M45 54H51" stroke="#ffce99" stroke-width="2"/>
-      <path d="M0 103H110V40H147L134 118H0ZM171 51H210V118H181Z" fill="#121b35"/>
-      <path d="M0 103H110V40H147M171 51H210" stroke="currentColor" stroke-width="3"/>
-      <path d="M84 95V82M89 90V79M93 95V84" stroke="#8ae9ff" stroke-width="2"/>
-      <path d="M91 52Q97 -7 132 35" stroke="#fffbea" stroke-dasharray="3 4" stroke-width="1.7"/>
-      <g transform="translate(88 75)" fill="#99edff">${traveler}</g>
-      <g transform="translate(93 43) rotate(11)" fill="#fffbea">${traveler}</g>
-      <path transform="translate(190 28)" d="${exit}" fill="#fff6cc"/>
-    </svg>`;
-  }
   if (level.motion === 'rail') {
     const car = `<rect x="-15" y="0" width="30" height="12" rx="4" fill="#131830" stroke="currentColor" stroke-width="2"/>
       <path d="M-10 6H10" stroke="#ffe9b0" stroke-width="4" stroke-dasharray="4 4"/>`;
@@ -166,7 +150,7 @@ function theaterPreview(level: TheaterLevel): string {
       <path transform="translate(195 15)" d="${exit}" fill="#fff6cc"/>
     </svg>`;
   }
-  const wind = !!level.crate;
+  const lift = level.motion === 'lift';
   return `${start}
     <g fill="currentColor">
       <circle cx="126" cy="48" r="39" opacity=".13"/>
@@ -175,20 +159,26 @@ function theaterPreview(level: TheaterLevel): string {
       <path d="M8 100 48 39 76 69 101 54 126 80 167 36 205 75V118H8Z" opacity=".17"/>
       <path d="M0 100 36 68 68 84 101 68 128 97 179 53 210 90V118H0Z" opacity=".23"/>
     </g>
-    ${wind ? `
-      <path d="M0 103H36V66H82L58 118H0ZM169 68H210V118H190Z" fill="#121b35"/>
-      <path d="M0 103H36V66H82M169 68H210" stroke="currentColor" stroke-width="3"/>
-      <path d="M12 85h18v17H12ZM12 85l18 17M30 85 12 102" stroke="#ffd79a" stroke-width="2"/>
-      <g transform="translate(23 84)" fill="#99edff">${traveler}</g>
-      <g transform="translate(59 64)" fill="#d9bdff">${traveler}</g>
-      <path d="M71 50h39a6 6 0 1 0-6-6M81 56h60a5 5 0 1 1-5 5M93 63h16" stroke="#acfaff" stroke-width="2"/>
-      <g transform="translate(132 36) rotate(20)" fill="#fffbea">${traveler}</g>` : `
+    ${lift ? `
+      <path d="M0 106H59V42H104L85 118H0ZM174 54H210V118H190Z" fill="#121b35"/>
+      <path d="M0 106H59V42H104M174 54H210" stroke="currentColor" stroke-width="3"/>
+      <path d="M21 85H47V104H21ZM21 85L47 104M47 85L21 104" stroke="#ffd79a" stroke-width="2.5"/>
+      <path d="M29 79V68M34 76V67M39 80V69" stroke="#8ae9ff" stroke-width="2"/>
+      <path d="M37 35Q52 2 75 24" stroke="#fffbea" stroke-dasharray="3 4" stroke-width="1.7"/>
+      <g transform="translate(33 62)" fill="#99edff">${traveler}</g>
+      <g transform="translate(86 40)" fill="#d9bdff">${traveler}</g>
+      <path d="M97 27H130a6 6 0 1 0-6-6M103 34h52a5 5 0 1 1-5 5M115 41h18" stroke="#acfaff" stroke-width="2.5"/>
+      <g transform="translate(149 21) rotate(18)" fill="#fffbea">${traveler}</g>
+      <g transform="translate(77 69)" fill="#7bded2">
+        <path d="M-2 0L-6 -6L-6 -17H0Z M2 0L6 6L6 17H0Z M0 -2L6 -6H17V0Z M0 2L-6 6H-17V0Z" transform="rotate(30)"/>
+        <circle r="3" fill="#ffd79a"/>
+      </g>` : `
       <path d="M0 99H82V60H125L110 118H0ZM157 48H210V118H183Z" fill="#121b35"/>
       <path d="M0 99H82V60H125M157 48H210" stroke="currentColor" stroke-width="3"/>
       <path d="M60 70Q75 -9 114 51" stroke="#fffbea" stroke-dasharray="3 4" stroke-width="1.7"/>
       <g transform="translate(58 97)" fill="#99edff">${traveler}</g>
       <g transform="translate(85 28) rotate(8)" fill="#fffbea">${traveler}</g>`}
-    <path transform="translate(185 ${wind ? 45 : 25})" d="${exit}" fill="#fff6cc"/>
+    <path transform="translate(190 ${lift ? 32 : 25})" d="${exit}" fill="#fff6cc"/>
   </svg>`;
 }
 
@@ -327,8 +317,7 @@ export function showLevelSelect(
           <h2 id="theater-title">${theaterEmblem} 第二章 · 时间剧场</h2>
           <div class="feature-list">
             ${theaterLevels.map((level) => {
-              const theme = level.motion === 'lift' ? '空中接力' : level.motion === 'rail' ? '缆车换乘'
-                : level.slots === 2 ? '双影协作' : '录制影子';
+              const theme = level.motion === 'lift' ? '双影接力' : level.motion === 'rail' ? '缆车换乘' : '录制影子';
               const collected = progress[level.id]?.routeBests?.spark !== undefined;
               const starLabel = collected ? '已收集星星' : '尚未收集星星';
               return `<button class="level-card feature-option" data-level-id="${level.id}" data-motion="${level.motion ?? ''}">

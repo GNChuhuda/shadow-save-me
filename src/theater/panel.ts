@@ -52,7 +52,7 @@ export function markup(level: TheaterLevel, hasNext: boolean) {
     </div>
     <div class="th-pad">
       <div class="th-move">${btn('left', '向左', 'A', false)}${btn('right', '向右', 'D', false)}</div>
-      <div class="th-time">${btn('rewind', '倒带', 'Z')}${level.motion ? btn('slow', '慢放', 'Q') : btn('join', '接力', 'Q')}${btn('save', '留影', 'E')}</div>
+      <div class="th-time">${btn('rewind', '倒带', 'Z')}${level.motion ? btn('slow', '慢放', 'Q') : btn('join', '接力', 'Q')}${btn('save', '留影', 'E')}${withWind ? btn('join', '接力', 'E') : ''}</div>
       <div class="th-motion">${withWind ? btn('wind', '吹风', 'F') : ''}${btn('jump', '跳跃', '空格')}</div>
     </div>
     </div>
@@ -62,9 +62,8 @@ export function markup(level: TheaterLevel, hasNext: boolean) {
       <div class="th-rules">
         <p>${icon('jump')}<span>左右跑动，空格跳跃。到达右上角的青色圆环即可过关。金星是额外挑战。</span></p>
         <p>${icon('save')}<span>移动后自动录制。站稳按 E 留影，影子会重演你的动作，停在最后一帧。${level.motion ? '' : '跳到它的帽子上能弹得更高。'}</span></p>
-        ${withWind ? '<p>' + icon('wind') + '<span>顶住箱子向前推。按 F 开关风力，可以吹动箱子。让影子朝前吹风，你在风中跳起或跑出平台，就能飞得更远。</span></p>' : ''}
-        ${level.motion === 'lift' ? '<p>' + icon('jump') + '<span>录下在墙边起跳、落地的动作。下一趟看蓝影头顶的圆环，亮金色时先跳。影子向上追到你的脚底时会把你弹得更高。</span></p>' : ''}
-        ${level.motion === 'rail' ? '<p>' + icon('left') + '<span>影子在下层朝右跑，两车靠近。影子往回跑，两车分开。录制时在右端停一会儿，就能给自己留出换车的时间。这里的影子负责拉车，不能踩。</span></p>' : ''}
+        ${withWind ? '<p>' + icon('jump') + '<span>把货箱推到墙下。跳上箱顶，等一秒再跳一次，落地后留影。下一趟也跳上箱顶，圆环变金时比蓝影先跳。</span></p><p>' + icon('wind') + '<span>高台上面朝右按 F 吹风，再按 E 留影。按 E 接力或从头跑，借紫影的风冲出平台。风也能推动货箱。</span></p>' : ''}
+        ${level.motion === 'rail' ? '<p>' + icon('left') + '<span>走到下层，脚下的灯带会牵动两辆车。跑到金旗，等一会儿再跑回蓝旗。留影后由影子拉车，你从上层跳上蓝车，等两车靠近时换乘。</span></p>' : ''}
         <p>${level.motion ? icon('slow') + '<span>按 Q 切换半速，影子同步慢放。按 C 取回上一段录制，倒带后就能修改。' : icon('join') + '<span>留影后按 Q 直接接力，或从头与影子一起行动。按 C 调整上一道影子的位置。'}</span></p>
         <p>${icon('rewind')}<span>按住 Z 倒带。R 只重试这一趟，Esc 暂停。每段最多 90 秒。</span></p>
       </div>
@@ -84,32 +83,15 @@ export function prompt(game: Theater): string {
   const a = f.actor;
   const n = takes.length;
   const middle = level.platforms[1];
-  if (level.motion === 'lift') {
-    if (a.x > middle.right + 16) return '抵达右侧的青色时空环';
-    if (a.y <= middle.top && a.x >= middle.left) return '再向右跳过屋顶的缺口';
-    if (!n) {
-      if (a.x < middle.left - 120) return '跑到高墙下，录一次原地跳';
-      if (!a.grounded) return '落地后点「留影」';
-      return game.history.some((f) => f.effect === 'jump' && f.actor.x >= middle.left - 182)
-        ? '点「留影」，下次要比影子先跳'
-        : '在墙脚跳一次，落地后留影';
-    }
-    if (!game.marks.jumps.length) return '点「改录」，补录墙边起跳和落地';
-    if (a.y < middle.top + 24 || a.vy < -620) return '借力成功，按住向右登上高台';
-    const lead = game.jumpLead();
-    if (game.timeToJump() && a.grounded) return '现在跳！保持向右';
-    if (lead === Infinity && a.grounded) return '错过了，按「重试」或倒带再跳';
-    return '跟着蓝影向右跑，圆环变金时抢先跳';
-  }
   if (level.motion === 'rail') {
     const station = level.platforms.at(-1)!;
     if (a.x >= station.left - 16 && a.y <= station.top) return '进入右侧时空环';
     if (!n) {
-      if (a.x >= RIGHT_MARK) return '在金旗处稍停，再向左跑回蓝旗';
-      if (a.x <= LEFT_MARK && game.tick && game.history.some((f) => f.actor.x >= RIGHT_MARK))
-        return '折返完成，点「留影」';
-      if (a.vx < 0) return '跑回左侧的蓝旗，再点「留影」';
-      return '走下站台，录一趟蓝旗到金旗的折返跑';
+      if (f.cable === undefined) return '走下站台，试试脚下的灯带';
+      if (f.cable >= RIGHT_MARK) return '两车已靠近，稍停后跑回蓝旗';
+      const turned = game.history.some((frame) => (frame.cable ?? 0) >= RIGHT_MARK);
+      if (f.cable <= LEFT_MARK && turned) return '折返完成，点「留影」';
+      return turned ? '向左拉开两车，跑回蓝旗' : '向右牵引两车，跑到金旗';
     }
     if (a.y === middle.top) return '掉到下层了，倒带或点「重试」重新上车';
     if (f.ride === 1) {
@@ -128,6 +110,15 @@ export function prompt(game: Theater): string {
     return a.x < 240 ? '起步就向右跳，落到蓝车上后松手' : '搭乘缆车去往右上方';
   }
   if (f.flight || a.x > middle.right + 16) return '抵达右侧的青色时空环';
+  if (game.canJoin && level.motion === 'lift') return '点「接力」回到高台，或从头重演';
+  if (f.lifted) return '借力成功，按住向右登上高台';
+  if (level.motion === 'lift' && n && a.y > middle.top) {
+    if (!game.marks.jumps.length) return '点「改录」，在靠墙的箱顶再跳一次';
+    if (game.timeToJump()) return '现在跳！保持向右';
+    if (game.jumpLead() === Infinity && a.grounded) return '错过了，倒带到蓝影起跳前再试';
+    if (a.fromBox || onCrate(level, a)) return '圆环变金时，比蓝影先跳';
+    return '跟着蓝影跳上箱顶，等圆环变金';
+  }
   if (n && !game.tick) return '移动，和影子一起出发　·　或按「接力」直接跟上';
   if (a.y <= middle.top + 4 && a.x >= middle.left - 16) {
     if (!level.crate) return '从平台边缘向右跳，穿过时空环';
@@ -144,12 +135,16 @@ export function prompt(game: Theater): string {
   if (!n) {
     if (!level.crate) return a.x < 391 ? '向右跑到高墙下，点「留影」' : '在墙边站稳，点「留影」记录动作';
     if (f.crate! < 332) return '顶着货箱往右推，或用风把它吹到墙边';
+    if (
+      game.history.some(
+        (frame) => frame.effect === 'jump' && frame.actor.fromBox && frame.actor.x >= middle.left - 130
+      )
+    )
+      return a.grounded ? '点「留影」，记下刚才的箱顶跳跃' : '落地后点「留影」';
     if (!onCrate(level, a)) return '向右跳上货箱';
-    return '站在箱顶靠墙处，点「留影」';
+    return '在箱顶等一秒，再原地跳一次';
   }
   const first = takes[0].at(-1)!.actor;
-  if (first.x < middle.left - 154 || (level.crate && !onCrate(level, first)))
-    return level.crate ? '点「改录」，把第一道影子留在靠墙的箱顶' : '点「改录」，把影子留得更靠近高墙';
-  if (level.crate && a.y > first.y + 5) return '先跳上货箱，再跳一次踩蓝影的帽子';
+  if (first.x < middle.left - 154) return '点「改录」，把影子留得更靠近高墙';
   return '靠近蓝影再跳，踩帽子弹起时按住向右';
 }

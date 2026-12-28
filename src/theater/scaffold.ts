@@ -4,12 +4,11 @@ type Paint = string | CanvasGradient;
 
 /** Architectural foreground. Every detail is clipped to a solid collision slab. */
 export function drawScaffold(ctx: CanvasRenderingContext2D, level: TheaterLevel): void {
-  const island = level.number === 13;
-  const railway = level.number === 14;
+  const railway = level.motion === 'rail';
   const night = level.number === 12 || railway;
   const ink = '#12132b';
-  const iron = island ? '#1d4e5b' : railway ? '#443969' : night ? '#334776' : '#4e4667';
-  const rim = island ? '#78b2af' : railway ? '#9179be' : night ? '#6684ac' : '#987384';
+  const iron = railway ? '#443969' : night ? '#334776' : '#4e4667';
+  const rim = railway ? '#9179be' : night ? '#6684ac' : '#987384';
   const bronze = night ? '#97655a' : '#ac6151';
   const brass = night ? '#e9a46d' : '#ffc277';
 
@@ -113,16 +112,7 @@ export function drawScaffold(ctx: CanvasRenderingContext2D, level: TheaterLevel)
     circle(0, 0, 85, wash(-85, 170, bronze, '#62394c', '#382440'));
     circle(0, 0, 81, wash(-81, 162, brass, bronze, '#634054'));
     circle(0, 0, 79, ink);
-    circle(
-      0,
-      0,
-      74,
-      island
-        ? wash(-74, 148, '#224959', '#417776')
-        : night
-          ? wash(-74, 148, '#23385f', '#48829b')
-          : wash(-74, 148, '#b57666', '#794a58')
-    );
+    circle(0, 0, 74, night ? wash(-74, 148, '#23385f', '#48829b') : wash(-74, 148, '#b57666', '#794a58'));
     for (let i = 0; i < 12; i++) {
       ctx.rotate(Math.PI / 6);
       stud(0, -85);
@@ -142,14 +132,7 @@ export function drawScaffold(ctx: CanvasRenderingContext2D, level: TheaterLevel)
         shape('M-1 -49L0 -57L1 -49L0 -24Z', '#ffc27a78');
       }
     }
-    if (island) {
-      for (let i = 0; i < 8; i++) {
-        ctx.rotate(Math.PI / 4);
-        const tip = i % 2 ? 67 : 37;
-        shape(`M-9 -9L0 ${-tip}L9 -9L0 0Z`, '#ca8c5d');
-        shape(`M-9 -9L0 ${-tip}V0Z`, '#ffdf98');
-      }
-    } else if (night) {
+    if (night) {
       circle(0, 0, 22, ink);
       circle(0, 0, 19, wash(-19, 38, brass, bronze, '#4c3048'));
     } else {

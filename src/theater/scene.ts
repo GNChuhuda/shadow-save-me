@@ -237,7 +237,7 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
     if (!f.spark) star(c, level.spark.x, level.spark.y, t);
     if (f.crate !== undefined) crate(c, f.crate, level.platforms[0].top);
     if (level.motion === 'rail')
-      drawRail(c, f.cable, game.history[tick - 1]?.cable, level.platforms[1].top, t);
+      drawRail(c, f.cable, game.history[tick - 1]?.cable, level.platforms[1].top, t, ghosts[0] ?? actor);
 
     const cast = [...ghosts, actor];
     for (const a of cast) {
@@ -271,7 +271,8 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
       const pose = { ...g, x: g.x - Math.min(dx, g.x - 17) };
       if (g.wind) wind(c, pose, t, i + 1);
       drawActor(c, pose, t, i === 0 ? 1 : 2);
-      if (level.motion === 'lift') drawLift(c, pose, game.jumpLead(tick), game.timeToJump(tick));
+      if (level.motion === 'lift' && i === 0 && actor.y > level.platforms[1].top)
+        drawLift(c, pose, game.jumpLead(tick), game.timeToJump(tick));
       if (!level.motion && g.grounded && (!g.wind || g.y > level.platforms[1].top) && tick >= take.length - 1)
         spring(c, g.x, g.y - 81, t, color);
     }

@@ -58,7 +58,8 @@ export function drawRail(
   x: number | undefined,
   previous: number | undefined,
   deck: number,
-  t: number
+  t: number,
+  runner: Actor
 ) {
   c.save();
   const start = cars(LEFT_MARK);
@@ -70,6 +71,33 @@ export function drawRail(
   flag(c, LEFT_MARK, deck, 1, blue, t);
   flag(c, RIGHT_MARK, deck, -1, gold, t);
   const driver = Math.max(LEFT_MARK, Math.min(RIGHT_MARK, x ?? LEFT_MARK));
+  const engaged = x !== undefined && runner.grounded && runner.y === deck;
+  // Pair the light at the runner's feet with both axles. The first walk
+  // downstairs and its replay show the very same mechanical response.
+  if (engaged) {
+    for (const car of p) {
+      const accent = car.car === 0 ? blue : gold;
+      c.save();
+      c.beginPath();
+      c.moveTo(runner.x, deck - 3);
+      c.quadraticCurveTo((runner.x + car.x) / 2, deck - 24, car.x, car.top + 26);
+      c.strokeStyle = accent + '55';
+      c.lineWidth = 2;
+      c.stroke();
+      c.setLineDash([6, 21]);
+      c.lineDashOffset = car.car === 0 ? -driver / 2 : driver / 2;
+      c.strokeStyle = accent + 'c5';
+      c.lineWidth = 3;
+      c.stroke();
+      c.restore();
+    }
+    c.save();
+    c.translate(runner.x, deck + 1);
+    c.scale(1, 0.21);
+    disc(c, 0, 0, 35, blue + '55');
+    disc(c, 0, 0, 24, '#e4ffff');
+    c.restore();
+  }
   rounded(c, LEFT_MARK, deck + 3, RIGHT_MARK - LEFT_MARK, 6, 3, ink);
   if (driver > LEFT_MARK) rounded(c, LEFT_MARK, deck + 4, driver - LEFT_MARK, 4, 2, blue);
   for (let i = 0; i <= 14; i++) {
@@ -138,12 +166,12 @@ export function drawRail(
 /** Gold is the takeoff window. The inner hand follows the recorded jump,
  * not wall time, so pausing, half speed and rewind all keep it in sync. */
 export function drawLift(c: Brush, g: Actor, lead: number, ready: boolean) {
-  if (lead > 86 && g.vy >= 0) return;
-  const active = ready || g.vy < 0;
+  if (lead > 86 && !(g.fromBox && g.vy < 0)) return;
+  const active = ready || !!(g.fromBox && g.vy < 0);
   const color = active ? '#ffdc75' : '#88f6ff';
   c.save();
   c.translate(g.x, g.y - 96);
-  if (g.vy < 0) {
+  if (g.fromBox && g.vy < 0) {
     c.fillStyle = '#a1faff70';
     c.fill(new Path2D('M-14 82L0 27L14 82Z'));
     for (const offset of [0, 13]) {

@@ -383,8 +383,10 @@ function mountLevel(level: LevelDefinition): Session {
 // Allow direct playtests of a chapter without changing the default start screen.
 const params = new URLSearchParams(location.search);
 const mini = params.get('mini');
+const requested = params.get('level');
 const entrance = mini === null
-  ? [...levels, ...theaterLevels].find(level => String(level.number) === params.get('level'))
+  ? [...levels, ...theaterLevels].find(level => String(level.number) === requested)
+    ?? (requested === '14' ? theaterLevels.find(level => level.id === 'theater14') : undefined)
   : orbitLevels.find((_, index) => String(index + 1) === mini);
 if (entrance) startLevel(entrance.id);
 else if (mini !== null) openMiniGames();

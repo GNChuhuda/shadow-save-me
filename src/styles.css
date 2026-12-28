@@ -136,7 +136,6 @@ kbd:last-child { margin-left: 15px; }
     linear-gradient(110deg, #151e3aee, #1c1e47ad), #10172b;
 }
 .feature-list .feature-option:nth-child(2) { --accent: #92f1e9; }
-.feature-list [data-motion="lift"] { --accent: #aff0c0; }
 .feature-list [data-motion="rail"] { --accent: #cfb6ff; }
 .feature-option .level-heading, .feature-option .level-badge { grid-column: 1; }
 .feature-option .level-copy { grid-area: 2 / 1; align-self: center; }
@@ -144,6 +143,17 @@ kbd:last-child { margin-left: 15px; }
 .stage-star.collected { color: #ffe598; text-shadow: 0 0 10px #ffbd4f; }
 .mini-orbit, .mini-theater { grid-area: 1 / 2 / 4 / 3; width: 100%; height: clamp(116px, 12vw, 154px); filter: drop-shadow(0 3px 12px #07091eb0); }
 .mini-theater { color: var(--accent); }
+#theater-levels .feature-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#theater-levels .level-copy small { text-wrap: balance; }
+@media (min-width: 1160px) {
+  #theater-levels .feature-option { grid-template-columns: minmax(0, 1fr) 47%; }
+  #theater-levels .mini-theater { height: clamp(112px, 9vw, 134px); }
+}
+@media (min-width: 701px) and (max-width: 1019px) {
+  #theater-levels .feature-option { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; gap: 8px; }
+  #theater-levels .mini-theater { grid-area: 2 / 1; height: clamp(88px, 12vw, 112px); }
+  #theater-levels .level-copy { grid-area: 3 / 1; align-self: start; }
+}
 .mini-ray { filter: drop-shadow(0 0 3px #ffbb4a); }
 .arcade { width: min(88%, 1060px); display: grid; grid-template-rows: auto 1fr; }
 .arcade .select-panel { align-self: center; margin-block: 34px max(34px, 10svh); }
@@ -168,7 +178,7 @@ kbd:last-child { margin-left: 15px; }
 }
 @media (max-width: 700px) {
   .selection { width: 90%; }
-  .level-list, .feature-list { grid-template-columns: 1fr; }
+  .level-list, .feature-list, #theater-levels .feature-list { grid-template-columns: 1fr; }
   .level-card { gap: 8px; grid-template-columns: 1fr 42%; }
   .level-card .mini-map { height: 88px; }
   .level-heading { font-size: 17px; }

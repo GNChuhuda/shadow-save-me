@@ -226,7 +226,12 @@ export function mountTheater(
     'keydown',
     (e) => {
       if (dialog.open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
-      const action = e.code === 'KeyQ' && level.motion ? 'slow' : keys[e.code];
+      const action =
+        e.code === 'KeyQ' && level.motion
+          ? 'slow'
+          : e.code === 'KeyE' && level.motion === 'lift' && game.canJoin
+            ? 'join'
+            : keys[e.code];
       if (!action) return;
       e.preventDefault();
       if (!e.repeat) press(e.code, action);
@@ -289,7 +294,8 @@ export function mountTheater(
       flash();
       tell('已回到安全位置，调整起跳点再试');
       sound.play('undo');
-    } else if (f.spark && !before.spark) sound.play('unlock');
+    } else if (f.cable !== undefined && before.cable === undefined) sound.play('bridge');
+    else if (f.spark && !before.spark) sound.play('unlock');
     else if (f.effect === 'lift') sound.play('gate');
     else if (f.effect === 'bounce') sound.play('echo');
     else if (f.ride !== undefined && f.effect === 'land') sound.play('echo');
@@ -333,9 +339,13 @@ export function mountTheater(
     marker.style.left = (100 * tick) / duration + '%';
     set(starCount, f.spark ? '1 / 1' : '0 / 1');
     spark.classList.toggle('lit', f.spark);
-    if (!level.motion) btn('join').disabled = busy || !n || !!tick;
+    if (!level.motion) btn('join').disabled = busy || !game.canJoin;
     else {
       btn('slow').setAttribute('aria-pressed', String(slow));
+      if (level.motion === 'lift') {
+        btn('join').hidden = !game.canJoin;
+        btn('save').hidden = game.canJoin;
+      }
       hint.classList.toggle('cue', !busy && !reverse && game.frame.actor.grounded && game.timeToJump());
     }
     btn('save').disabled = busy || n >= level.slots || !tick || !f.actor.grounded;

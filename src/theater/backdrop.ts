@@ -53,9 +53,8 @@ export function drawBackdrop(ctx: CanvasRenderingContext2D, levelNumber: number)
   const night = levelNumber === 12;
   const brush = brushes(ctx, night ? 97 : 13);
   ctx.save();
-  if (levelNumber === 13 || levelNumber === 14) {
-    if (levelNumber === 13) drawCloudIslands(brush);
-    else drawAuroraExpress(brush);
+  if (levelNumber === 13) {
+    drawAuroraExpress(brush);
     ctx.restore();
     return;
   }
@@ -373,137 +372,6 @@ export function drawBackdrop(ctx: CanvasRenderingContext2D, levelNumber: number)
   edge.addColorStop(1, '#16152f45');
   rect(edge, 0, 0, 1200, 600);
   ctx.restore();
-}
-
-// The lee sides of the islands and balloons share the same sea-green shadows.
-function drawCloudIslands({ ctx, random, gradient, rect, disk, glow, path }: Brushes) {
-  rect(gradient(0, 460, '#328fa4', '#76d5c7', '#ffe8ac', '#ffcd8c', '#77b6b0'), 0, 0, 1200, 600);
-  const sun = 395;
-  glow(sun, 176, 305, '#fff896');
-  disk('#ffffbf66', sun, 176, 62);
-  disk(gradient(120, 235, '#ffffef', '#fff8ad'), sun, 176, 54);
-  for (let x = -780; x <= 980; x += 80) {
-    const edge = sun + x;
-    const w = 12 + random() * 54;
-    path('#fffae51a', `M${sun} 167L${edge} 570h${w}Z`);
-  }
-  // Wind-swept clouds over the sea of mist.
-  for (let i = 0; i < 24; i++) {
-    const x = random() * 1250,
-      y = random() * 230 + 26;
-    const span = 30 + random() * 125;
-    path('#fffdcd40', `M${x - span} ${y}q${span} -8 ${span * 2.4} -5q${-span * 0.56} 4 ${-span * 2.4} 5`);
-  }
-  function cloudbank(y: number, height: number, light: string, shadow: string) {
-    const body = gradient(y - height * 1.5, y + 54, light, shadow);
-    let d = 'M-110 650';
-    let x = -110;
-    while (x < 1270) {
-      const r = height * (0.38 + random() * 0.73);
-      const top = y + height * (Math.sin(x * 0.013) * 0.33 + Math.cos(x * 0.027) * 0.19);
-      d += `L${x} ${top} c${-0.2 * r} ${-0.44 * r} ${0.18 * r} ${-0.68 * r} ${0.45 * r} ${-0.63 * r}`;
-      d += `c${0.45 * r} ${-0.82 * r} ${1.42 * r} ${-0.44 * r} ${1.49 * r} ${0.03 * r} q${0.6 * r} ${-0.06 * r} ${0.7 * r} ${0.6 * r}`;
-      x += 2.1 * r;
-    }
-    d += 'L1300 650Z';
-    path('#fffde384', d, 3);
-    path(body, d);
-  }
-  cloudbank(280, 50, '#fffbd7', '#ffc68e');
-  cloudbank(342, 63, '#fff4bb', '#ecb083');
-
-  function island(x: number, y: number, scale: number, alpha: number) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-    ctx.globalAlpha = alpha;
-    // Fractured basalt underside with a small waterfall evaporating into the mist.
-    const d =
-      'M-108 0L-99 24L-78 30L-64 55L-48 58L-36 86L-24 74L-12 103L15 94L33 67L55 64L76 29L92 25L108 -2Z';
-    path(gradient(0, 108, '#376876', '#538e92', '#a8cabc'), d);
-    path(
-      '#396474',
-      'M-85 0L-65 41L-52 34L-36 86L-24 74L-19 41L-3 64L-12 104L23 49L13 27L45 47L51 15L75 24L80 0Z'
-    );
-    path(
-      '#ffecad88',
-      'M105 -1L91 24L73 30L56 59L44 60L66 20L85 12L89 0Z M-8 105L11 60L8 86Z M-41 10L-32 35L-31 10Z'
-    );
-    path(
-      gradient(8, 137, '#c0ffff', '#a3eddf99', '#abfffa00'),
-      'M-69 -6L-65 161H-57L-55 -4M-53 -3L-51 120L-48 119V-5Z'
-    );
-    path(
-      '#6c9f76',
-      'M-111 0Q-90 -13 -53 -9Q9 -23 108 -5L104 4Q64 6 52 14Q37 4 3 6L-4 16Q-28 9 -43 8L-55 0L-77 9Z'
-    );
-    path('#ddeb91', 'M-109 -2Q-76 -13 -46 -11Q-5 -21 111 -6Q73 0 52 0L30 -5L19 -1L-16 -5L-33 -1L-63 -5Z');
-    for (let i = 0; i < 21; i++) {
-      const tx = random() * 179 - 94;
-      const h = 14 + random() * 29;
-      path(i % 2 ? '#2b716d' : '#408e72', `M${tx - 8} -8l8 ${-h}l7 ${h}Z`);
-      path('#a5c879', `M${tx} ${-h - 8}l7 ${h}h-3Z`);
-    }
-    // A lighthouse and its keeper's cottage.
-    path('#d3a376', 'M-6 -10L1 -79H24L31 -10Z M30 -10V-32H62V-10Z');
-    path('#fff1c5', 'M13 -78H24L31 -10H15Z M47 -32H62V-10H47Z');
-    path('#aa5649', 'M24 -32L41 -49L68 -32Z M-2 -47L0 -59H25L27 -47Z');
-    path(
-      '#285264',
-      'M-4 -76H29V-83H-4Z M-3 -99L11 -112L28 -99Z M-1 -83V-99H26V-83Z M9 -10V-26H17V-10Z M38 -15V-25H44V-15Z'
-    );
-    path('#ffffcc', 'M3 -86V-97H10V-86Z M14 -86V-97H22V-86Z');
-    glow(18, -91, 21, '#ffffc3');
-    path('#436666', 'M11 -108V-129', 1.8);
-    path('#cc604f', 'M11 -129L36 -125L11 -119Z');
-    ctx.restore();
-  }
-  island(395, 276, 0.39, 0.4);
-  island(294, 320, 0.25, 0.32);
-  cloudbank(423, 82, '#fffde5', '#6aada4');
-  island(163, 314, 0.96, 0.94);
-  cloudbank(480, 58, '#ffefba', '#7eafb0');
-  cloudbank(555, 98, '#a9d7bf', '#41647b');
-
-  function balloon(x: number, y: number, scale: number, alpha: number) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-    ctx.rotate(-0.085);
-    ctx.globalAlpha = alpha;
-    const hull = 'M0 -62C-72 -62 -68 10 -37 42L-14 70H14L37 42C68 10 72 -62 0 -62';
-    path('#ffefb5', hull, 3.5);
-    path(gradient(-64, 70, '#ffd678', '#ffeebc', '#db9657', '#584960'), hull);
-    for (const sign of [1, -1]) {
-      ctx.save();
-      ctx.scale(sign, 1);
-      path(
-        gradient(-62, 69, '#ffbb6f', '#ec6650', '#8e4657', '#57475f'),
-        'M0 -62C53 -57 54 -11 35 27L10 70H5C22 18 35 -55 0 -62'
-      );
-      path('#8a5b59', 'M52 -3Q38 23 26 6Q15 25 0 9V13Q15 29 26 10Q38 27 52 1Z');
-      path('#ffe08a', 'M52 -3Q38 23 26 6Q15 25 0 9', 2);
-      path('#745058', 'M27 8L12 69 M-14 68L-11 92 M-13 70L8 93', 1.5);
-      disk('#ffe491', 26, 7, 3.5);
-      ctx.restore();
-    }
-    path('#fffdcd83', 'M9 -60Q48 -53 51 -14Q53 -49 9 -60Z');
-    path('#64485a', 'M-18 66H18V71H-18Z M-13 88H13L10 105H-10Z');
-    rect('#ca8355', -13, 90, 26, 4);
-    glow(0, 70, 16, '#fff4a6');
-    ctx.restore();
-  }
-  balloon(221, 111, 0.92, 1);
-  balloon(318, 183, 0.35, 0.74);
-  balloon(1014, 70, 0.46, 0.7);
-  for (let i = 0; i < 7; i++) {
-    ctx.save();
-    ctx.translate(451 + i * 15, 135 - i * 3 + random() * 20);
-    ctx.rotate((random() - 0.5) * 0.75);
-    path('#576766', 'M-7 -3Q-3 -3 0 0Q3 -4 7 -3Q3 -2 0 2Q-3 -1 -7 -3');
-    ctx.restore();
-  }
-  rect(gradient(380, 540, '#26384500', '#4f488345'), 0, 380, 1200, 220);
 }
 
 // Fine vertical rays keep the aurora translucent over the stars.
