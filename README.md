@@ -46,7 +46,7 @@ src/
 ├─ audio/
 │  ├─ sound.ts             # 管理 Web Audio、脚步采样与机关提示音
 │  ├─ music.ts             # 根据关卡选择配乐，控制加载、循环和淡入淡出
-│  ├─ music/               # 十首原创配乐，每首一分钟
+│  ├─ music/               # 主线十首与星盘番外一首，每首一分钟
 │  ├─ storm-strike.wav     # 第十五关的雷击碎桥声
 │  └─ spoon-steps.wav      # 三段等长的勺子敲击采样，每段 120 毫秒
 ├─ theater/                # 第二章 · 时间剧场
@@ -271,11 +271,12 @@ tests/
 | 5–6 | [《镜潮》](src/audio/music/03-mirror-tide.mp3) | 大提琴长音衬着钟摆般的脉冲 |
 | 7–8 | [《旋转星盘》](src/audio/music/04-turning-sky.mp3) | 高低声部轮流接过动机 |
 | 9–10 | [《齿轮之桥》](src/audio/music/05-clockwork-bridge.mp3) | 钢琴与弦乐交错推进 |
-| 11–12 和星盘番外 | [《星光之弦》](src/audio/music/06-starlit-chord.mp3) | 钢琴和钟琴遥相呼应，中段加入弦乐 |
-| 13–14 | [《云间追逐》](src/audio/music/07-sky-chase.mp3) | 轻快的木质短音与拨弦交替，中段弦乐应答 |
-| 15–16 | [《雷雨时钟》](src/audio/music/08-storm-clock.mp3) | 拨弦、钟声与木管相互应答 |
-| 17–18 | [《镜中织影》](src/audio/music/09-woven-glass.mp3) | 柔和琴音与清脆拨弦交替 |
-| 19–20 | [《倒转星河》](src/audio/music/10-star-reversal.mp3) | 低音脉动与高音琴键交织，弦乐渐强 |
+| 11–12 | [《初次留影》](src/audio/music/06-first-echo.mp3) | 钢琴先行，大提琴在停顿处应答 |
+| 13–14 | [《追光接力》](src/audio/music/07-light-relay.mp3) | 低音拨弦与钢琴交替，小提琴逐步拉长旋律 |
+| 15–16 | [《潮汐将至》](src/audio/music/08-approaching-tide.mp3) | 低音钢琴下方响起吉他的短促节拍，弦乐缓缓涌起 |
+| 17–18 | [《折光之后》](src/audio/music/09-after-refraction.mp3) | 钢琴与中提琴彼此回应，高低弦乐在中段交织 |
+| 19–20 | [《让时间回流》](src/audio/music/10-time-flows-back.mp3) | 吉他和钢琴的回环中逐渐加入弦乐与鼓点 |
+| 星盘番外 | [《星光之弦》](src/audio/music/06-starlit-chord.mp3) | 钢琴和钟琴遥相呼应，中段加入弦乐 |
 
 配乐由 Sound 为本项目生成，经过循环接点编辑与响度匹配。进入关卡时只加载当前曲目。同组直接进入下一关、重试和撤销会保留播放位置。回到菜单或选关页时音乐淡出，切到后台时暂停音频。
 

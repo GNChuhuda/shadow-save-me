@@ -1,7 +1,10 @@
+/// <reference types="vite/client" />
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Music } from '../src/audio/music';
 
 afterEach(() => vi.unstubAllGlobals());
+
+const files = Object.keys(import.meta.glob('../src/audio/music/*.mp3'));
 
 function fixture() {
   const buffer = { duration: 60 };
@@ -36,9 +39,27 @@ describe('关卡配乐', () => {
       expect(node.stop).not.toHaveBeenCalled();
       expect(fetchTrack).toHaveBeenCalledTimes(i + 1);
       expect(fetchTrack.mock.calls[i][0]).toContain(`/music/${String(i + 1).padStart(2, '0')}-`);
+      const name = new URL(fetchTrack.mock.calls[i][0]).pathname.split('/').at(-1);
+      expect(files).toContain(`../src/audio/music/${name}`);
     }
     music.selectLevel(null);
     for (const { value } of createBufferSource.mock.results) expect(value.stop).toHaveBeenCalledOnce();
+  });
+
+  it('星盘番外保留原曲，与同编号的时间剧场分开播放', async () => {
+    const { music, context, fetchTrack, createBufferSource } = fixture();
+    music.attach(context);
+    music.selectLevel('orbit');
+    await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledOnce());
+    music.selectLevel('orbit');
+    expect(fetchTrack).toHaveBeenCalledOnce();
+    expect(fetchTrack.mock.calls[0][0]).toContain('/music/06-starlit-chord.mp3');
+    expect(files).toContain('../src/audio/music/06-starlit-chord.mp3');
+    music.selectLevel(11);
+    music.selectLevel(12);
+    await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledTimes(2));
+    expect(fetchTrack.mock.calls[1][0]).toContain('/music/06-first-echo.mp3');
+    expect(createBufferSource.mock.results[0].value.stop).toHaveBeenCalledOnce();
   });
 
   it('静音时不加载音乐，播放中静音和恢复不会重启曲目', async () => {

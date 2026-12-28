@@ -7,12 +7,15 @@ const tracks = [
   new URL('./music/03-mirror-tide.mp3', import.meta.url).href,
   new URL('./music/04-turning-sky.mp3', import.meta.url).href,
   new URL('./music/05-clockwork-bridge.mp3', import.meta.url).href,
-  new URL('./music/06-starlit-chord.mp3', import.meta.url).href,
-  new URL('./music/07-sky-chase.mp3', import.meta.url).href,
-  new URL('./music/08-storm-clock.mp3', import.meta.url).href,
-  new URL('./music/09-woven-glass.mp3', import.meta.url).href,
-  new URL('./music/10-star-reversal.mp3', import.meta.url).href,
+  new URL('./music/06-first-echo.mp3', import.meta.url).href,
+  new URL('./music/07-light-relay.mp3', import.meta.url).href,
+  new URL('./music/08-approaching-tide.mp3', import.meta.url).href,
+  new URL('./music/09-after-refraction.mp3', import.meta.url).href,
+  new URL('./music/10-time-flows-back.mp3', import.meta.url).href,
 ];
+
+// The bonus puzzles share level numbers with the first pair in chapter two.
+const orbitTrack = new URL('./music/06-starlit-chord.mp3', import.meta.url).href;
 
 // The masters are matched to about -22 LUFS. Leave room for steps and gates.
 const VOLUME = 0.29;
@@ -39,8 +42,10 @@ export class Music {
     this.startIfNeeded();
   }
 
-  selectLevel(level: number | null): void {
-    const track = level === null ? null : tracks[Math.floor((level - 1) / 2)] ?? null;
+  selectLevel(level: number | 'orbit' | null): void {
+    const track = typeof level === 'number'
+      ? tracks[Math.floor((level - 1) / 2)] ?? null
+      : level === 'orbit' ? orbitTrack : null;
     if (this.selected !== track) {
       this.selected = track;
       this.pending?.abort();

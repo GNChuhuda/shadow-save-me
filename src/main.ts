@@ -92,19 +92,19 @@ function openLevelSelect(focusTheater?: string): void {
 }
 
 /** Pass the next level through so consecutive rooms can share a single music loop. */
-function leaveLevel(nextLevel: { number: number } | null = null): void {
+function leaveLevel(nextLevel: number | 'orbit' | null = null): void {
   removeGameControls?.();
   removeGameControls = null;
   scene?.stopAttract();
   scene?.detach();
   session = null;
-  sound.music.selectLevel(nextLevel?.number ?? null);
+  sound.music.selectLevel(nextLevel);
 }
 
 function startLevel(levelId: string): void {
   const stage = theaterLevels.find(candidate => candidate.id === levelId);
   if (stage) {
-    leaveLevel(stage);
+    leaveLevel(stage.number);
     const next = theaterLevels.find(candidate => candidate.number === stage.number + 1);
     removeGameControls = mountTheater(root, stage, sound, {
       menu: openMenu, levels: () => openLevelSelect(stage.id), next: next && (() => startLevel(next.id)),
@@ -113,7 +113,7 @@ function startLevel(levelId: string): void {
   }
   const orbit = orbitLevels.find(candidate => candidate.id === levelId);
   if (orbit) {
-    leaveLevel(orbit);
+    leaveLevel('orbit');
     const next = orbitLevels.find(candidate => candidate.number === orbit.number + 1);
     removeGameControls = mountOrbit(root, orbit, sound, {
       menu: openMenu, levels: openMiniGames, next: next && (() => startLevel(next.id)),
@@ -123,7 +123,7 @@ function startLevel(levelId: string): void {
   const level = getLevel(levelId);
   if (!level) throw new Error(`未知关卡：${levelId}`);
 
-  leaveLevel(level);
+  leaveLevel(level.number);
   showGameScreen(root, level, {
     onBackToMenu: openMenu,
     onBackToLevels: () => openLevelSelect(),
