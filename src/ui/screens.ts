@@ -3,6 +3,7 @@ import type { LevelDefinition } from '../levels/schema';
 import { orbitLevels } from '../orbit/levels';
 import { getTheme } from '../scene/themes';
 import { theaterLevels, type TheaterLevel } from '../theater/levels';
+import { concertArtwork } from './concertArtwork';
 import { getMechanisms, mechanismKey } from './mechanisms';
 import { routeBadges } from './routes';
 import type { LevelProgress } from './settings';
@@ -131,6 +132,7 @@ const theaterThemes: Record<NonNullable<TheaterLevel['motion']>, string> = {
   rail: '缆车换乘',
   pass: '隔层传球',
   storm: '落地引雷',
+  concert: '进阶演出',
 };
 
 /** Each miniature shows the explorer, the shadow and the central action. */
@@ -139,6 +141,9 @@ function theaterPreview(level: TheaterLevel): string {
     <path d="M-3 -9q-5-3-12 0l-4-2q3 8 14 5Z"/><circle cx="3" cy="-10" r="1" fill="#131d36"/>`;
   const start = '<svg class="mini-theater" viewBox="0 0 210 118" fill="none" aria-hidden="true">';
   const exit = 'M0 -12 3 -3 11 0 3 3 0 12 -3 3 -11 0 -3 -3Z';
+  if (level.motion === 'concert' && concertArtwork[level.number]) {
+    return `${start}${concertArtwork[level.number].draw(traveler)}</svg>`;
+  }
   if (level.motion === 'pass') {
     return `${start}
       <defs>
@@ -277,7 +282,7 @@ function progressSummary(
 ): string {
   const count = stages.filter(({ id }) => progress[id]?.completed).length;
   const dots = stages.map(({ id }) => `<i class="${progress[id]?.completed ? 'done' : ''}"></i>`);
-  return `<span class="chapters">${dots.join('')} ${label} ${count} / ${stages.length}</span>`;
+  return `<span class="chapters"><span class="chapter-marks" aria-hidden="true">${dots.join('')}</span>${label} ${count} / ${stages.length}</span>`;
 }
 
 export function showMainMenu(
@@ -332,13 +337,43 @@ function renderProgress(progress: LevelProgress | undefined, unit = '步'): stri
   return `<span class="level-badge done">✓ 已通关${turns}</span>`;
 }
 
+function theaterCards(
+  stages: readonly TheaterLevel[],
+  progress: Readonly<Record<string, LevelProgress>>,
+): string {
+  return stages.map((level) => {
+    const art = level.motion === 'concert' ? concertArtwork[level.number] : undefined;
+    const theme = art?.theme ?? (level.motion ? theaterThemes[level.motion] : '录制影子');
+    const color = art ? ` style="--accent:${art.accent}"` : '';
+    const collected = progress[level.id]?.routeBests?.spark !== undefined;
+    const starLabel = collected ? '已收集星星' : '尚未收集星星';
+    return `<button class="level-card feature-option" data-level-id="${level.id}" data-motion="${level.motion ?? ''}"${color}>
+      <span class="level-heading">
+        <span class="level-number">${level.number}</span>
+        <strong>${level.name}</strong>
+        <span class="stage-star${collected ? ' collected' : ''}" role="img" aria-label="${starLabel}" title="${starLabel}">${collected ? '★' : '☆'}</span>
+        <span class="level-arrow" aria-hidden="true">↗</span>
+      </span>
+      ${theaterPreview(level)}
+      <span class="level-copy">
+        <span class="level-theme">${theme}</span>
+        <small>${level.description}</small>
+      </span>
+      ${renderProgress(progress[level.id], '个影子')}
+    </button>`;
+  }).join('');
+}
+
 export function showLevelSelect(
   root: HTMLElement,
   levels: readonly LevelDefinition[],
   callbacks: LevelSelectCallbacks,
   progress: Readonly<Record<string, LevelProgress>>,
-  focusTheater = false,
+  focusTheater?: string,
 ): void {
+  const early = theaterLevels.filter(level => level.motion !== 'concert');
+  const advanced = theaterLevels.filter(level => level.motion === 'concert');
+  const stars = theaterLevels.filter(level => progress[level.id]?.routeBests?.spark !== undefined).length;
   root.innerHTML = `
     <main class="app screen-shell menu selection">
       <div class="topline">
@@ -348,7 +383,10 @@ export function showLevelSelect(
       <section class="select-panel" aria-labelledby="select-title">
         <div class="select-title-row">
           <h1 id="select-title">${emblem} 选择关卡</h1>
-          <button id="to-theater" class="quiet-button" aria-controls="theater-levels">第二章 · 时间剧场 ↓</button>
+          <nav class="stage-links" aria-label="快速选关">
+            <button id="to-theater" class="quiet-button" aria-controls="theater-levels">第二章 · 时间剧场 ↓</button>
+            ${advanced.length ? `<button id="to-advanced" class="quiet-button" aria-controls="theater-advanced">进阶 ${advanced[0].number}–${advanced.at(-1)!.number} ↓</button>` : ''}
+          </nav>
         </div>
         <p class="desc"><strong>第一章 · 回声迷宫</strong>　每条路线单独记录最佳步数。</p>
         <div class="level-list">
@@ -373,41 +411,33 @@ export function showLevelSelect(
             .join('')}
         </div>
         <section id="theater-levels" aria-labelledby="theater-title">
-          <h2 id="theater-title">${theaterEmblem} 第二章 · 时间剧场</h2>
-          <div class="feature-list">
-            ${theaterLevels.map((level) => {
-              const theme = level.motion ? theaterThemes[level.motion] : '录制影子';
-              const collected = progress[level.id]?.routeBests?.spark !== undefined;
-              const starLabel = collected ? '已收集星星' : '尚未收集星星';
-              return `<button class="level-card feature-option" data-level-id="${level.id}" data-motion="${level.motion ?? ''}">
-                <span class="level-heading">
-                  <span class="level-number">${level.number}</span>
-                  <strong>${level.name}</strong>
-                  <span class="stage-star${collected ? ' collected' : ''}" role="img" aria-label="${starLabel}" title="${starLabel}">${collected ? '★' : '☆'}</span>
-                  <span class="level-arrow" aria-hidden="true">↗</span>
-                </span>
-                ${theaterPreview(level)}
-                <span class="level-copy">
-                  <span class="level-theme">${theme}</span>
-                  <small>${level.description}</small>
-                </span>
-                ${renderProgress(progress[level.id], '个影子')}
-              </button>`;
-            }).join('')}
-          </div>
+          <h2 id="theater-title">${theaterEmblem} 第二章 · 时间剧场
+            <span class="star-total" role="img" aria-label="收集星星 ${stars} / ${theaterLevels.length}">★ ${stars} / ${theaterLevels.length}</span>
+          </h2>
+          <div class="feature-list">${theaterCards(early, progress)}</div>
+          ${advanced.length ? `<section id="theater-advanced" aria-labelledby="advanced-title">
+            <h3 id="advanced-title">进阶演出</h3>
+            <div class="feature-list">${theaterCards(advanced, progress)}</div>
+          </section>` : ''}
         </section>
       </section>
     </main>
   `;
 
   bindLevelCards(root, callbacks);
-  const goToTheater = () => {
-    const section = root.querySelector('#theater-levels');
+  const focusSection = (selector: string) => {
+    const section = root.querySelector(selector);
     section?.scrollIntoView({ block: 'start' });
     section?.querySelector('button')?.focus({ preventScroll: true });
   };
-  root.querySelector('#to-theater')?.addEventListener('click', goToTheater);
-  if (focusTheater) goToTheater();
+  root.querySelector('#to-theater')?.addEventListener('click', () => focusSection('#theater-levels'));
+  root.querySelector('#to-advanced')?.addEventListener('click', () => focusSection('#theater-advanced'));
+  if (focusTheater) {
+    const selected = root.querySelector<HTMLButtonElement>(`[data-level-id="${focusTheater}"]`);
+    if (!selected) return focusSection('#theater-levels');
+    selected.scrollIntoView({ block: 'center' });
+    selected.focus({ preventScroll: true });
+  }
 }
 
 export function showMiniGames(

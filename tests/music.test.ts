@@ -25,7 +25,7 @@ describe('关卡配乐', () => {
     music.selectLevel(1);
     expect(fetchTrack).not.toHaveBeenCalled();
     music.attach(context);
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 10; i++) {
       music.selectLevel(2 * i + 1);
       music.selectLevel(2 * i + 2);
       await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledTimes(i + 1));
@@ -35,7 +35,7 @@ describe('关卡配乐', () => {
       music.selectLevel(2 * i + 1);
       expect(node.stop).not.toHaveBeenCalled();
       expect(fetchTrack).toHaveBeenCalledTimes(i + 1);
-      expect(fetchTrack.mock.calls[i][0]).toContain('/music/0' + (i + 1) + '-');
+      expect(fetchTrack.mock.calls[i][0]).toContain(`/music/${String(i + 1).padStart(2, '0')}-`);
     }
     music.selectLevel(null);
     for (const { value } of createBufferSource.mock.results) expect(value.stop).toHaveBeenCalledOnce();

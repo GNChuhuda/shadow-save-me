@@ -1,5 +1,6 @@
 import { LOWER, UPPER } from './pass';
 import { glass, high, STREET } from './storm';
+import { concerts, type Concert } from './concert';
 
 export interface Platform {
   left: number;
@@ -13,7 +14,8 @@ export interface TheaterLevel {
   name: string;
   description: string;
   slots: 1 | 2;
-  motion?: 'lift' | 'rail' | 'pass' | 'storm';
+  motion?: 'lift' | 'rail' | 'pass' | 'storm' | 'concert';
+  concert?: Concert;
   platforms: Platform[];
   /** Initial center of the wheeled crate on the first platform. */
   crate?: number;
@@ -99,4 +101,5 @@ export const theaterLevels: readonly TheaterLevel[] = [
     goal: 1110,
     spark: { x: 450, y: 202 },
   },
+  ...concerts,
 ];

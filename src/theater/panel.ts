@@ -2,6 +2,7 @@ import type { TheaterLevel } from './levels';
 import { inWind, onCrate, type Theater } from './engine';
 import { LEFT_MARK, RIGHT_MARK } from './rail';
 import { postHint, stormHint } from './cues';
+import { concertHint } from './concertHints';
 
 const symbols = {
   toss: 'M3 16a4 4 0 1 1 8 0a4 4 0 1 1-8 0M7 8c3-7 12-7 13 3m-4-3 4 4 2-5',
@@ -35,7 +36,8 @@ export function markup(level: TheaterLevel, hasNext: boolean) {
   const withWind = !!level.crate;
   const post = level.motion === 'pass';
   const storm = level.motion === 'storm';
-  return `<main class="th-stage th-${level.number}">
+  const s = level.concert;
+  return `<main class="th-stage th-${level.number}${s ? ' th-concert' : ''}">
     <div class="th-shell">
     <header class="th-header">
       <div class="th-group">${btn('back', '选关')}${btn('home', '主菜单', '', false)}</div>
@@ -64,10 +66,12 @@ export function markup(level: TheaterLevel, hasNext: boolean) {
       <small>时间剧场 · ${level.number} ${level.name}</small>
       <h2 id="th-dialog-title" tabindex="-1"></h2>
       <div class="th-rules">
-        <p>${icon('jump')}<span>左右跑动，空格跳跃。${post ? '把光球送回左下角的时空环。' : storm ? '取到高台的光核，带到右下角的时空环。' : '到达右上角的青色圆环即可过关。'}金星是额外挑战。</span></p>
+        <p>${icon('jump')}<span>左右跑动，空格跳跃。${s ? '点亮目标后，进入青色圆环。' : post ? '把光球送回左下角的时空环。' : storm ? '取到高台的光核，带到右下角的时空环。' : '到达右上角的青色圆环即可过关。'}金星是额外挑战。</span></p>
+        ${s ? s.rules.map((text, i) => '<p>' + icon(i ? 'jump' : 'save') + '<span>' + text + '</span></p>').join('') : ''}
         ${post ? '<p>' + icon('toss') + '<span>先在上层右窗等表盘变金，再折回左窗。空手按 F 排练抛球，按 E 留影。</span></p><p>' + icon('left') + '<span>在楼下右窗自动取球，按 F 抛给蓝影。空手穿过消光区，赶到左窗站稳接球。回程在箱顶再跳一次可摘星。</span></p>' : ''}
         ${storm ? '<p>' + icon('jump') + '<span>影子每次跳跃落地，0.8 秒后雷会劈中落点。先在黄纹上跳，再跑回玻璃桥上跳。蓝色是排练，留影后橙色是真雷。</span></p><p>' + icon('left') + '<span>避开雷区，等吊箱落稳再跳上去。取光核后折回，趁玻璃刚碎时从桥边起跳可摘星。</span></p>' : ''}
-        <p>${icon('save')}<span>移动后自动录制。站稳按 E 留影，影子会重演你的动作，停在最后一帧。${level.motion ? '' : '跳到它的帽子上能弹得更高。'}</span></p>
+        <p>${icon('save')}<span>移动后自动录制。站稳按 E 留影，${s ? '录满后按 E 原地开演，也可以直接移动或跳跃出发。' : '影子会重演你的动作，停在最后一帧。'}${level.motion ? '' : '跳到它的帽子上能弹得更高。'}</span></p>
+        ${s && s.kind !== 'prism' ? '<p>' + icon('left') + '<span>只按跳跃会跟着脚下的平台移动。想离开平台登岸，跳跃时按住方向。</span></p>' : ''}
         ${withWind ? '<p>' + icon('jump') + '<span>把货箱推到墙下。跳上箱顶，等一秒再跳一次，落地后留影。下一趟也跳上箱顶，圆环变金时比蓝影先跳。</span></p><p>' + icon('wind') + '<span>高台上面朝右按 F 吹风，再按 E 留影。按 E 接力或从头跑，借紫影的风冲出平台。风也能推动货箱。</span></p>' : ''}
         ${level.motion === 'rail' ? '<p>' + icon('left') + '<span>走到下层，脚下的灯带会牵动两辆车。跑到金旗，等一会儿再跑回蓝旗。留影后由影子拉车，你从上层跳上蓝车，等两车靠近时换乘。</span></p>' : ''}
         <p>${level.motion ? icon('slow') + '<span>按 Q 切换半速，影子同步慢放。按 C 取回上一段录制，倒带后就能修改。' : icon('join') + '<span>留影后按 Q 直接接力，或从头与影子一起行动。按 C 调整上一道影子的位置。'}</span></p>
@@ -85,6 +89,7 @@ export function markup(level: TheaterLevel, hasNext: boolean) {
 }
 
 export function prompt(game: Theater): string {
+  if (game.level.concert) return concertHint(game);
   const { frame: f, takes, level } = game;
   const a = f.actor;
   const n = takes.length;

@@ -7,6 +7,7 @@ import { markup, prompt } from './panel';
 import { createScene } from './scene';
 import { atWindow, EAST, UP_TICKS, WEST } from './pass';
 import { DROP } from './storm';
+import { onCrest } from './concert';
 
 interface Callbacks {
   menu: () => void;
@@ -61,6 +62,7 @@ export function mountTheater(
   const spark = find('.th-spark');
   const starCount = find('.th-spark span');
   let jump = false,
+    play = false,
     toss = false,
     wind = false,
     trail = loadTrailEnabled();
@@ -87,7 +89,7 @@ export function mountTheater(
   }
   function release() {
     held.clear();
-    jump = wind = toss = false;
+    jump = wind = toss = play = false;
     root.querySelectorAll('.th-pad .active').forEach((el) => el.classList.remove('active'));
   }
   function show(kind: 'pause' | 'help' | 'win') {
@@ -172,6 +174,11 @@ export function mountTheater(
         game.retry();
         tell('已回到起点，保留所有影子');
       } else if (action === 'save') {
+        if (level.concert && game.takes.length && !game.tick) {
+          play = true;
+          messageUntil = 0;
+          return;
+        }
         if (!game.rehearsed && !game.takes.length) {
           tell(prompt(game));
           return;
@@ -291,15 +298,15 @@ export function mountTheater(
     }
     if (down('rewind')) {
       game.rewind(3);
-      jump = wind = toss = false;
+      jump = wind = toss = play = false;
       messageUntil = 0;
       return;
     }
     const before = game.frame;
     const left = down('left'),
       right = down('right');
-    const moved = game.step({ move: left === right ? 0 : left ? -1 : 1, jump, wind, toss });
-    jump = wind = toss = false;
+    const moved = game.step({ move: left === right ? 0 : left ? -1 : 1, jump, wind, toss, play });
+    jump = wind = toss = play = false;
     if (!moved) return;
     const f = game.frame;
     if (f.won) {
@@ -320,8 +327,10 @@ export function mountTheater(
         if (f.storm?.strike?.target === 'bridge') sound.shatter();
         else sound.play(f.storm ? 'collapse' : 'blocked');
       }
-    } else if (f.pass?.toss || (f.pass?.phase === 'down' && before.pass?.phase !== 'down'))
-      sound.play('echo');
+    } else if (f.performance && f.performance.note !== before.performance?.note) sound.play('unlock');
+    else if (f.performance?.open.some((v, i) => v && !before.performance?.open[i])) sound.play('gate');
+    else if (f.performance?.deck?.solid && !before.performance?.deck?.solid) sound.play('bridge');
+    else if (f.pass?.toss || (f.pass?.phase === 'down' && before.pass?.phase !== 'down')) sound.play('echo');
     else if (f.pass && f.pass.phase !== before.pass?.phase)
       sound.play(f.pass.phase === 'caught' ? 'unlock' : 'gate');
     else if (f.storm?.glassAge === 0) sound.shatter();
@@ -359,13 +368,19 @@ export function mountTheater(
             ? '倒带'
             : f.failed
               ? '失误'
-              : f.pass?.phase === 'practice' || f.storm?.practice
-                ? '排练'
-                : !tick
-                  ? '待机'
-                  : full
-                    ? '已录满'
-                    : '录制中'
+              : f.performance
+                ? f.performance.practice
+                  ? n
+                    ? '紫影'
+                    : '蓝影'
+                  : '演出'
+                : f.pass?.phase === 'practice' || f.storm?.practice
+                  ? '排练'
+                  : !tick
+                    ? '待机'
+                    : full
+                      ? '已录满'
+                      : '录制中'
     );
     set(timer, (tick / HZ).toFixed(1) + ' s');
     set(counter, n + ' / ' + level.slots);
@@ -392,13 +407,24 @@ export function mountTheater(
             atWindow(f.actor, EAST) &&
             !!game.takes[0]?.[tick + UP_TICKS]?.pass?.stay);
       if (f.pass) btn('toss').classList.toggle('ready', !!canToss);
-      hint.classList.toggle('cue', !busy && !reverse && (!!canToss || game.timeToJump()));
+      hint.classList.toggle('cue', !busy && !reverse && (!!canToss || game.timeToJump() || onCrest(f)));
       hint.classList.toggle(
         'danger',
         !busy && !reverse && (!!f.failed || (!!f.storm?.warning && !f.storm.practice))
       );
     }
-    btn('save').disabled = busy || n >= level.slots || !tick || !f.actor.grounded || !game.rehearsed;
+    const start = !!level.concert && !!n && !tick;
+    if (level.concert) {
+      const title = start ? (n === level.slots ? '开演' : '跟录') : '留影';
+      const record = btn('save');
+      set(record.querySelector('span')!, title);
+      if (record.getAttribute('aria-label') !== title) {
+        record.setAttribute('aria-label', title);
+        record.title = title + ' · E';
+      }
+    }
+    btn('save').disabled =
+      busy || (!start && (n >= level.slots || !tick || !f.actor.grounded || !game.rehearsed));
     btn('edit').disabled = busy || !n;
     btn('retry').disabled = busy || !tick;
     btn('rewind').disabled = busy || (!tick && !reverse);

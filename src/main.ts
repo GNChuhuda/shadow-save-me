@@ -80,7 +80,7 @@ function openMiniGames(): void {
   showMiniGames(root, { onBack: openMenu, onSelect: startLevel }, loadProgress());
 }
 
-function openLevelSelect(focusTheater = false): void {
+function openLevelSelect(focusTheater?: string): void {
   leaveLevel();
   showLevelSelect(
     root,
@@ -107,7 +107,7 @@ function startLevel(levelId: string): void {
     leaveLevel(stage);
     const next = theaterLevels.find(candidate => candidate.number === stage.number + 1);
     removeGameControls = mountTheater(root, stage, sound, {
-      menu: openMenu, levels: () => openLevelSelect(true), next: next && (() => startLevel(next.id)),
+      menu: openMenu, levels: () => openLevelSelect(stage.id), next: next && (() => startLevel(next.id)),
     });
     return;
   }

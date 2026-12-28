@@ -1,4 +1,5 @@
 import { drawActor } from './actor';
+import { concertSet, drawConcert, overview } from './concertArt';
 import { drawBackdrop } from './backdrop';
 import { drawScaffold } from './scaffold';
 import { drawLift, drawRail } from './motion';
@@ -234,7 +235,8 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
   cache.height = canvas.height = HEIGHT * scale;
   const scene = cache.getContext('2d')!;
   scene.scale(scale, scale);
-  if (level.motion === 'pass') drawPostSet(scene);
+  if (level.concert) concertSet(scene, level);
+  else if (level.motion === 'pass') drawPostSet(scene);
   else if (level.motion === 'storm') drawStormSet(scene);
   else {
     drawBackdrop(scene, level.number);
@@ -257,9 +259,15 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
         dot(c, x, y, 1 + (i % 2), '#fffbca88');
       }
     if (f.storm) drawStormAction(c, game, tick, t, reduced);
+    if (f.performance) drawConcert(c, game, tick, t, trail, ghosts);
     c.save();
-    if ((f.pass && f.pass.phase !== 'caught') || (f.storm && !f.storm.core)) c.globalAlpha = 0.56;
-    portal(c, level.goal, level.platforms.at(-1)!.top, t, !!f.pass);
+    if (
+      (f.pass && f.pass.phase !== 'caught') ||
+      (f.storm && !f.storm.core) ||
+      (f.performance && f.performance.note !== level.concert!.notes.length)
+    )
+      c.globalAlpha = 0.56;
+    portal(c, level.goal, level.platforms.at(-1)!.top, t, level.goal < 600);
     c.restore();
     if (!f.spark && (!f.storm || f.storm.glassAge < 0 || starActive(f.storm))) {
       c.save();
@@ -283,7 +291,7 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
     for (const a of cast) {
       if (a.grounded) dot(c, a.x, a.y, 25, '#170f38a0', 5);
     }
-    if (trail) {
+    if (trail && !f.performance) {
       for (const [n, take] of game.takes.entries()) {
         for (let i = 0; i < take.length; i += 6) {
           const a = take[i].actor;
@@ -365,7 +373,17 @@ export function createScene(canvas: HTMLCanvasElement, game: Theater) {
         );
       }
     }
+    const visible = (canvas.clientWidth * HEIGHT) / Math.max(1, canvas.clientHeight);
+    if (f.performance?.practice && ghosts.length && visible < WIDTH) {
+      const mid = (ghosts[0].x + actor.x) / 2 - visible / 2;
+      target = Math.max(
+        0,
+        Math.min(1, Math.min(actor.x - 65, Math.max(actor.x - visible + 65, mid)) / (WIDTH - visible))
+      );
+    }
     pan = reduced || !tick ? target : pan + (target - pan) * 0.13;
+    if (f.performance && visible < WIDTH - 1)
+      overview(c, game, tick, (Math.round(100 * pan) / 100) * (WIDTH - visible), visible, ghosts);
     canvas.style.objectPosition = Math.round(100 * pan) + '% 50%';
   };
 }

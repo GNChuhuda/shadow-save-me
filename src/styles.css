@@ -60,10 +60,11 @@ body { padding: 0; overflow-x: clip; }
 .topline, .eyebrow, .chapters, .menu-actions button, .menu-note, .level-heading, .select-panel h1 { display: flex; align-items: center; }
 .topline { justify-content: space-between; gap: 12px; }
 .eyebrow { gap: 12px; font-size: 16px; font-weight: 750; letter-spacing: .22em; color: #e3e8ff; }
-.chapters { color: #acbcda; gap: 6px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chapters { color: #acbcda; gap: 14px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chapter-marks { display: grid; grid-auto-flow: column; gap: 6px; }
 .chapters i { width: 8px; height: 8px; border: 1px solid #7581a7; transform: rotate(45deg); }
 .chapters i.done { background: #90f7dc; box-shadow: 0 0 8px #6dd9f0; border-color: #90f7dc; }
-.chapters i:last-child { margin-right: 8px; }
+.chapters i:nth-child(11) { margin-left: 8px; }
 .home { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
 .stage { position: absolute; z-index: -1; top: 8%; bottom: 8%; left: 39%; right: -5%; display: grid; place-items: center; pointer-events: none; }
 .orbit { position: absolute; width: 82%; height: min(68%, 44vw); border: 1px solid #a99aff40; border-radius: 50%; transform: rotate(-21deg); box-shadow: 0 0 70px #9d83df14, inset 0 0 70px #9099ff14; }
@@ -108,8 +109,11 @@ kbd:last-child { margin-left: 15px; }
 .select-panel { margin: clamp(20px, 3.5vh, 48px) 0; }
 .select-panel h1 { gap: 14px; font-size: clamp(26px, 2.6vw, 40px); }
 .select-title-row { display: flex; align-items: center; gap: 12px 22px; flex-wrap: wrap; }
-#to-theater { font-size: 13px; color: #ffe0a5; border-color: #a48a6c; background: #25233c; min-height: 38px; }
-#to-theater:hover { background: #423654; }
+.stage-links { display: flex; gap: 10px; }
+.stage-links button { color: #ffe0a5; border-color: #a48a6c; background: #25233c; min-height: 40px; }
+.stage-links button:hover { background: #423654; }
+#to-advanced { color: #b9f7ed; border-color: #518e9d; background: #153146; }
+#to-advanced:hover { background: #22485e; }
 .selection .desc strong { color: #d4caff; }
 .desc { color: #b6c3da; font-size: 14px; line-height: 1.7; margin: 10px 0 22px; }
 .level-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -135,7 +139,11 @@ kbd:last-child { margin-left: 15px; }
 .win-card .route-badges { justify-content: center; margin-bottom: 18px; }
 .route-badges .current { border-color: #9cf0d1; }
 #theater-levels { margin-top: clamp(22px, 3vh, 34px); }
+#theater-levels, #theater-advanced { scroll-margin-top: 16px; }
 #theater-title { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; color: #ffe0a5; font-size: clamp(18px, 1.45vw, 22px); }
+.star-total { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#advanced-title { display: flex; align-items: center; gap: 12px; margin: 22px 0 14px; color: #b9f7ed; font-size: 16px; letter-spacing: .12em; }
+#advanced-title::after { content: ''; height: 1px; flex: 1; background: linear-gradient(90deg, #75d8c575, #75d8c510); }
 .feature-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .feature-list .feature-option {
   --accent: #ffdc99;
@@ -208,20 +216,35 @@ kbd:last-child { margin-left: 15px; }
   .level-card .mini-map { height: 88px; }
   .level-heading { font-size: 17px; }
   .eyebrow { font-size: 14px; letter-spacing: .13em; gap: 6px; }
-  .chapters { font-size: 12px; gap: 4px; }
+  .chapters { font-size: 12px; gap: 10px; }
+  .chapter-marks { gap: 4px; grid-auto-flow: row; grid-template-columns: repeat(10, 6px); }
+  .arcade .chapter-marks { grid-template-columns: none; grid-auto-flow: column; }
   .chapters i { width: 6px; height: 6px; }
+  .chapters i:nth-child(11) { margin-left: 0; }
+}
+@media (max-width: 514px) {
+  .stage-links { width: 100%; }
+  .stage-links button { flex: 1; min-height: 44px; padding-inline: 6px; }
 }
 @media (max-width: 390px) {
   .select-title-row { justify-content: space-between; gap: 6px; }
   .select-title-row h1 { gap: 6px; font-size: 22px; }
   .select-title-row .emblem { width: 25px; }
-  #to-theater { padding-inline: 8px; font-size: 12px; }
+  .stage-links button { font-size: 12px; }
   .chapter-entry svg { width: 26px; }
   .menu-actions .chapter-entry { gap: 8px; }
   .feature-option .level-heading { gap: 8px; }
   .feature-option .level-number { padding-right: 8px; }
   .feature-option .level-badge { padding-inline: 4px; font-size: 11px; }
   .arcade .feature-option { padding: 14px; gap: 10px 4px; }
+}
+@media (max-width: 345px) {
+  .home .topline { gap: 6px; }
+  .eyebrow { letter-spacing: .05em; }
+  .eyebrow svg { width: 25px; }
+  #theater-title { gap: 6px; font-size: 16px; }
+  #theater-levels .feature-option { padding-inline: 12px; }
+  #theater-levels .level-heading { gap: 6px; }
 }
 @media (max-width: 740px) and (orientation: portrait) and (max-height: 660px) {
   .home { padding: 12px 0 20px; }
