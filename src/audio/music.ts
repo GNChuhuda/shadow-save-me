@@ -13,6 +13,7 @@ const tracks = [
   new URL('./music/09-after-refraction.mp3', import.meta.url).href,
   new URL('./music/10-time-flows-back.mp3', import.meta.url).href,
   new URL('./music/11-dusk-harbor.mp3', import.meta.url).href,
+  new URL('./music/12-lantern-gambit.mp3', import.meta.url).href,
 ];
 
 // The bonus puzzles share level numbers with the first pair in chapter two.

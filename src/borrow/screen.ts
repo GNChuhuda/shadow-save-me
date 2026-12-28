@@ -4,8 +4,12 @@ import { loadTrailEnabled, saveTrailEnabled, recordWin } from '../ui/settings';
 import { act, advance, createDuel, hint, seconds, targets, type Effect } from './engine';
 import type { BorrowLevel } from './levels';
 import { createCanvas } from './scene';
+import { contestCollects } from './contest';
+import { canLure } from './deception';
 
 const icons = {
+  special: 'M3 7H21L16 2M21 17H3L8 22',
+  ghost: 'M3 18Q6 15 4 10L4 4L9 7Q12 6 15 7L20 4L20 11Q18 16 21 19L16 17L12 20L8 17Z M10 11V13 M15 11V13',
   levels: 'M8 4L2 10L8 16M2 10H14Q21 10 21 17V20',
   menu: 'M3 11L12 3L21 11V21H15V14H9V21H3Z',
   help: 'M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0M9 9a3 3 0 1 1 4.4 2.7Q12 12.4 12 14M12 17h.01',
@@ -31,6 +35,8 @@ const keys: Record<string, string> = {
   KeyF: 'pin',
   ArrowLeft: 'turn',
   KeyE: 'turn',
+  KeyQ: 'special',
+  ArrowRight: 'special',
   KeyP: 'pause',
   Escape: 'pause',
   KeyR: 'reset',
@@ -49,20 +55,24 @@ const clips: Record<Effect, Parameters<Sound['play']>[0]> = {
   shine: 'unlock',
   win: 'win',
   loss: 'collapse',
+  break: 'collapse',
 };
 const marks = (life: number) => '<i></i>'.repeat(life);
 function markup(l: BorrowLevel) {
+  const race = l.number === 23,
+    trick = l.number === 24;
   return `<main class="br br-${l.number}">
  <div class="br-shell">
  <header>
  ${button('levels', '选关')}${button('menu', '主菜单')}
  <h1><small>第三章 · 借影</small><b>${l.number}</b> ${l.name}</h1>
+ ${race || trick ? button('pause', '暂停', 'P') : ''}
  ${button('trail', '轨迹', 'T')}${button('sound', '音效')}${button('music', '音乐')}${button('help', '玩法', 'H')}
  </header>
  <section class="br-frame">
  <canvas aria-label="${l.description}"></canvas>
- <div class="br-dial"><b>小影</b><span>${marks(3)}</span></div>
- <div class="br-foes">${l.pack.map((h) => `<div class="br-${h.kind}"><b>${h.kind === 'fox' ? '赤狐' : '紫狼'}</b><span>${marks(h.hp)}</span></div>`).join('')}</div>
+ <div class="br-dial"><b>${race ? '左台' : '小影'}</b><span>${marks(3)}</span></div>
+ <div class="br-foes">${l.pack.map((h) => `<div class="br-${h.kind}"><b>${trick ? '镇影灯' : race ? '狼台' : h.kind === 'fox' ? '赤狐' : '紫狼'}</b><span>${marks(trick ? 3 : h.hp)}</span></div>`).join('')}</div>
  </section>
  <div class="br-status">
  <div class="br-clock">${icon('star')}<span>0 秒</span></div>
@@ -70,7 +80,7 @@ function markup(l: BorrowLevel) {
  <div class="br-edit">${button('reset', '重来', 'R')}</div>
  </div>
  <div class="br-bar">
- ${button('turn', '折返', 'E')}${button('pin', '开始交锋', '空格')}${button('pause', '暂停', 'P')}
+ ${button('turn', '折返', 'E')}${button('pin', '开始交锋', '空格')}${race || trick ? button('special', race ? '换金乌' : '虚影', 'Q') : button('pause', '暂停', 'P')}
  </div>
  <dialog aria-labelledby="br-title"><div class="br-dialog"></div></dialog>
  </div></main>`;
@@ -108,10 +118,15 @@ export function mountBorrow(
     dt = 0,
     settled = false;
   const finished = () => arena.mode === 'win' || arena.mode === 'loss';
+  const starred = () => (arena.contest ? arena.contest.wolf === 0 : arena.life === 3);
+  const extra = level.number > 22 ? btn('special') : null;
+  if (extra && arena.trick) extra.querySelector('path')!.setAttribute('d', icons.ghost);
   function sync() {
     const s = arena,
       playing = s.mode === 'play',
       hit = targets(s).length > 0;
+    const risky = hit && s.contest?.carrying,
+      pickup = s.contest && contestCollects(s, s.contest);
     const label =
       s.mode === 'ready'
         ? '开始交锋'
@@ -119,30 +134,66 @@ export function mountBorrow(
           ? '交锋结束'
           : s.pin === null
             ? '钉住'
-            : hit
-              ? '拔钉反击'
-              : '拔钉';
+            : risky
+              ? '反击丢火'
+              : pickup
+                ? '拔钉取火'
+                : hit
+                  ? '拔钉反击'
+                  : '拔钉';
     if (needle.getAttribute('aria-label') !== label) {
       needle.querySelector('span')!.textContent = label;
       needle.setAttribute('aria-label', label);
       needle.title = label + ' · 空格 / F';
       needlePath.setAttribute('d', icons[s.mode === 'ready' ? 'play' : hit ? 'hit' : 'pin']);
-      needle.classList.toggle('br-ready', hit);
+    }
+    needle.classList.toggle('br-ready', hit && !risky);
+    needle.classList.toggle('br-risk', !!risky);
+    needle.classList.toggle('br-take', !!pickup);
+    if (extra) {
+      const r = s.trick;
+      const wait = r && Math.ceil(r.cooldown * 10) / 10;
+      const spent = r?.lamps.every((l) => l.broken !== null);
+      const name = s.contest
+        ? s.contest.selected === 'white'
+          ? '换金乌'
+          : '换白燕'
+        : spent
+          ? '已破盾'
+          : wait
+            ? wait.toFixed(1) + ' 秒'
+            : '虚影';
+      if (extra.querySelector('span')!.textContent !== name) {
+        extra.querySelector('span')!.textContent = name;
+        extra.setAttribute('aria-label', wait ? '虚影冷却中' : name);
+        extra.title = name + ' · Q';
+      }
+      extra.disabled = !playing || !!wait || !!spent;
+      extra.classList.toggle('br-lure', !!r && !extra.disabled && canLure(s, r));
     }
     btn('turn').disabled = btn('pause').disabled = !playing;
     needle.disabled = finished();
     btn('reset').disabled = s.mode === 'ready';
     for (const [i, el] of life.entries()) {
-      const n = i ? s.foes[i - 1].hp : s.life;
+      const n = s.contest
+        ? i
+          ? s.contest.wolf
+          : s.contest.player
+        : i && s.trick
+          ? s.trick.lamps.filter((l) => l.broken === null).length
+          : i
+            ? s.foes[i - 1].hp
+            : s.life;
       if (el.dataset.n === String(n)) continue;
       el.dataset.n = String(n);
-      el.setAttribute('aria-label', '剩余' + n + '点');
+      el.setAttribute('aria-label', s.contest ? '已送达' + n + '盏' : '剩余' + n + '点');
       [...el.children].forEach((mark, index) => mark.classList.toggle('empty', index >= n));
     }
     const msg = hint(s);
     if (note.textContent !== msg) note.textContent = msg;
-    note.classList.toggle('br-good', hit);
-    clock.classList.toggle('lit', s.life === 3);
+    note.classList.toggle('br-good', hit && !risky);
+    note.classList.toggle('br-danger', !!risky);
+    clock.classList.toggle('lit', starred());
     const time = (finished() ? seconds(s) : Math.floor(s.time)) + ' 秒';
     if (value.textContent !== time) value.textContent = time;
   }
@@ -163,7 +214,38 @@ export function mountBorrow(
       won = s.mode === 'win',
       result = kind === 'result',
       help = kind === 'help';
-    const title = result ? (won ? '反猎成功' : '小影被捕') : help ? '借影玩法' : '已暂停';
+    const title = result
+      ? s.contest
+        ? won
+          ? '灯火归台'
+          : '紫狼抢先点灯'
+        : s.trick
+          ? won
+            ? '三灯尽灭'
+            : '白狐识破了你'
+          : won
+            ? '反猎成功'
+            : '小影被捕'
+      : help
+        ? level.name + '玩法'
+        : '已暂停';
+    const summary = s.contest
+      ? '小影 ' + s.contest.player + '　·　紫狼 ' + s.contest.wolf
+      : '小影剩余 ' + s.life + ' 点';
+    const score = s.contest
+      ? starred()
+        ? '★ 零封紫狼'
+        : '☆ 零封可摘星'
+      : starred()
+        ? '★ 无伤通关'
+        : '☆ 无伤通关可摘星';
+    const retry = s.contest
+      ? '用金乌取火，送回左台'
+      : s.trick
+        ? '让虚影引它撞灯，留意佯攻'
+        : level.light
+          ? '赤狐追你，紫狼追鸟，试着变向'
+          : '等赤狐锁定后，离开红圈';
     const about =
       level.number === 21
         ? '赤狐扑向红圈。它剩一点生命时会开盾，骗它扑空后再反击。'
@@ -173,13 +255,23 @@ export function mountBorrow(
    <h2 id="br-title">${title}</h2>
    ${
      result
-       ? `<p>${seconds(s)} 秒　·　${won ? (s.life === 3 ? '★ 无伤通关' : '☆ 无伤通关可摘星') : level.light ? '赤狐追你，紫狼追鸟，试着变向' : '等赤狐锁定后，离开红圈'}</p>`
+       ? `<p>${seconds(s)} 秒　·　${won ? score : retry}</p>${s.contest ? '<p>' + summary + '</p>' : ''}`
        : help
-         ? `<p>${icon('pin')}你是小黑影。钉住自己，白鸟继续飞。拔钉，沿金线弹回鸟影。</p>
+         ? s.contest
+           ? `<p>${icon('special')}换鸟会钉住小影。实线指向选中的鸟，虚线指向另一只。</p>
+          <p>${icon('pin')}让金乌的实线扫过灯火，拔钉取火。跟鸟飞回左台，先送三盏获胜。</p>
+          <p>${icon('turn')}白燕更快，折返只改变所选鸟的方向。紫狼会追着你抢火。</p>
+          <p>${icon('hit')}反击能打落狼的火，自己的也会掉。零封紫狼可摘星。</p>`
+           : s.trick
+             ? `<p>${icon('ghost')}飞过亮灯的金弧后放虚影。它会重走你刚才两秒的路线，引白狐撞灯。</p>
+          <p>${icon('pin')}紫眼竖耳是佯攻，钉在灯下稳住。红眼冲锋时拔钉，让白狐撞灯。</p>
+          <p>${icon('turn')}暗处可以藏身。折返能改变鸟的方向，躲开锁定。</p>
+          <p>${icon('star')}三灯尽灭，拔钉反击白狐。无伤通关可摘星。</p>`
+             : `<p>${icon('pin')}你是小黑影。钉住自己，白鸟继续飞。拔钉，沿金线弹回鸟影。</p>
    <p>${icon('hit')}线穿过猎手会变青，拔钉反击。击败所有猎手即可通关。</p>
    <p>${icon('turn')}折返改变白鸟的飞行方向。${about}</p>
    <p>${icon('star')}无伤通关可摘星。轨迹可预览白鸟飞行一秒的路线。</p>`
-         : `<p>${Math.floor(s.time)} 秒　·　小影剩余 ${s.life} 点</p>`
+         : `<p>${Math.floor(s.time)} 秒　·　${summary}</p>`
    }
    <div>${
      result
@@ -196,7 +288,7 @@ export function mountBorrow(
     sync();
     if (finished() && !settled) {
       settled = true;
-      if (arena.mode === 'win') recordWin(level.id, seconds(arena), arena.life === 3 ? 'spark' : undefined);
+      if (arena.mode === 'win') recordWin(level.id, seconds(arena), starred() ? 'spark' : undefined);
       timer = window.setTimeout(
         () => {
           if (!dialog.open) pause('result');
@@ -231,7 +323,8 @@ export function mountBorrow(
       if (arena.mode === 'play') pause('pause');
       return;
     }
-    if (key === 'turn' || key === 'pin') {
+    if (key === 'turn' || key === 'pin' || key === 'special') {
+      if (key === 'special' && (!extra || extra.disabled)) return;
       if (arena.mode === 'ready') {
         previous = performance.now();
         sound.play('tap');

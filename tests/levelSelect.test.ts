@@ -25,16 +25,16 @@ describe('主线选关', () => {
     expect(ids(advanced)).toEqual(['theater16', 'theater17', 'theater18', 'theater19', 'theater20']);
     expect(advanced.match(/class="mini-theater"/g)).toHaveLength(5);
     expect(advanced.match(/class="stage-star collected"/g)).toHaveLength(1);
-    expect(root.innerHTML).toContain('主线 3 / 22');
+    expect(root.innerHTML).toContain('主线 3 / 24');
     expect(root.innerHTML).toContain('★ 2 / 10');
     expect(advanced).toContain('✓ 已通关 · 最少 2 个影子');
   });
 
-  it('借影记录最快秒数和无伤星星，旧版拍数不计入新关卡，退出后定位到原卡片', () => {
+  it('借影记录最快秒数、无伤或零封星星，旧拍数不计入新关卡，退出后定位到原卡片', () => {
     const focus = vi.fn();
     const root = {
       innerHTML: '',
-      querySelector: (selector: string) => selector === '[data-level-id="hunt22"]'
+      querySelector: (selector: string) => selector === '[data-level-id="hunt24"]'
         ? { scrollIntoView: vi.fn(), focus } : null,
       querySelectorAll: () => [],
     } as unknown as HTMLElement;
@@ -43,17 +43,20 @@ describe('主线选关', () => {
       borrow21: { completed: true, bestTurns: 7, routeBests: { spark: 10 } },
       borrow22: { completed: true, bestTurns: 14, routeBests: { spark: 14 } },
       hunt21: { completed: true, bestTurns: 12, routeBests: { spark: 15 } },
-    }, 'hunt22');
+      hunt23: { completed: true, bestTurns: 27, routeBests: { spark: 34 } },
+    }, 'hunt24');
     expect(focus).toHaveBeenCalledOnce();
-    expect(root.innerHTML).toContain('主线 1 / 22');
+    expect(root.innerHTML).toContain('主线 2 / 24');
     expect(root.innerHTML).toContain('★ 0 / 10');
     const [, borrowed] = root.innerHTML.split('id="borrow-levels"');
-    expect(ids(borrowed)).toEqual(['hunt21', 'hunt22']);
-    expect(borrowed).toContain('★ 1 / 2');
+    expect(ids(borrowed)).toEqual(['hunt21', 'hunt22', 'hunt23', 'hunt24']);
+    expect(borrowed).toContain('★ 2 / 4');
     expect(borrowed).toContain('✓ 已通关 · 最快 12 秒');
     expect(borrowed).toContain('已无伤通关');
     expect(borrowed).toContain('无伤通关可摘星');
-    expect(borrowed.match(/class="mini-borrow"/g)).toHaveLength(2);
+    expect(borrowed).toContain('已零封紫狼');
+    expect(borrowed).toContain('✓ 已通关 · 最快 27 秒');
+    expect(borrowed.match(/class="mini-borrow"/g)).toHaveLength(4);
   });
 
   it('主菜单提供独立的第三章入口', () => {
@@ -66,7 +69,7 @@ describe('主线选关', () => {
     showMainMenu(root, levels, { hunt22: { completed: true, bestTurns: 10 } }, {
       onStart: vi.fn(), onStartTheater: vi.fn(), onStartBorrow, onMiniGames: vi.fn(), onSelectLevel: vi.fn(),
     });
-    expect(root.innerHTML).toContain('主线 1 / 22');
+    expect(root.innerHTML).toContain('主线 1 / 24');
     expect(root.innerHTML).toContain('第三章</small>借影');
     expect(addEventListener).toHaveBeenCalledWith('click', onStartBorrow);
   });

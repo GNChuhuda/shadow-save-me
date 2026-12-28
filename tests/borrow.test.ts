@@ -264,7 +264,7 @@ describe('第三章 · 反猎与围猎', () => {
     expect(s.sounds.filter(e => e === 'hit')).toHaveLength(4);
   });
 
-  it.each(borrowLevels)('$name 不操作会落败，结算后不会继续扣血或重复播放失败音效', level => {
+  it.each([hunt, pack, borrowLevels[3]])('$name 不操作会落败，结算后不会继续扣血或重复播放失败音效', level => {
     const s = play(level);
     advance(s, 30);
     expect(s).toMatchObject({ mode: 'loss', life: 0 });

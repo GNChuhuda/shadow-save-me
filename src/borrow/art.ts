@@ -97,15 +97,15 @@ export function lightZone(c: C, a: Arena, s: Duel, t: number) {
   c.restore();
 }
 
-export function telegraph(c: C, a: Arena, h: Hunter, t: number) {
+export function telegraph(c: C, a: Arena, h: Hunter, t: number, feint = false, trick = false) {
   if (!h.hp || !(h.phase === 'aim' || h.phase === 'dash')) return;
-  const wolf = h.kind === 'wolf',
+  const wolf = h.kind === 'wolf' || feint,
     ink = wolf ? '#d990ff' : '#ff7057',
     bright = wolf ? '#f6d9ff' : '#ffe4ac';
   const end = map(a, h.lock),
     p = map(a, h.p);
   const z = a.z,
-    k = h.phase === 'aim' ? 1 - clamp(h.timer / aimTime) : 1;
+    k = h.phase === 'aim' ? 1 - clamp(h.timer / (feint ? 1.07 : aimTime)) : 1;
   c.save();
   line(c, p, end, '#211e498a', 16 * z);
   line(c, p, end, ink + '83', 13 * z);
@@ -113,8 +113,9 @@ export function telegraph(c: C, a: Arena, h: Hunter, t: number) {
   c.lineDashOffset = -t * 24;
   line(c, p, end, bright, 2 * z);
   c.setLineDash([]);
-  const x = reach * a.rx,
-    y = reach * a.ry;
+  const x = (trick ? 0.38 : reach) * a.rx,
+    y = (trick ? 0.38 : reach) * a.ry;
+  if (feint) c.setLineDash([6 * z, 7 * z]);
   // Attack range is circular on the roof, exactly like the impact test.
   oval(c, end, x, y, ink + '46', ink, 2 * z);
   const r = z * (18 + 10 * (1 - k));

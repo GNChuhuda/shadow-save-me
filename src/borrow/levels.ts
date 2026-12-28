@@ -3,7 +3,7 @@ export type Kind = 'fox' | 'wolf';
 
 export interface BorrowLevel {
   readonly id: string;
-  readonly number: 21 | 22;
+  readonly number: 21 | 22 | 23 | 24;
   readonly name: string;
   readonly description: string;
   readonly speed: number;
@@ -31,5 +31,21 @@ export const borrowLevels: readonly BorrowLevel[] = [
       { kind: 'wolf', hp: 2, delay: 3.85, at: [0.48, -0.33] },
     ],
     light: { start: 1.91, speed: 0.32, width: 0.44 },
+  },
+  {
+    id: 'hunt23',
+    number: 23,
+    name: '夺影',
+    description: '借金乌回弹取火，送回左侧灯台。抢在紫狼前点亮三盏灯。',
+    speed: 1.06,
+    pack: [{ kind: 'wolf', hp: 3, at: [0.39, -0.14], delay: 1 }],
+  },
+  {
+    id: 'hunt24',
+    number: 24,
+    name: '诈影',
+    description: '虚影重演你的足迹。诱白狐撞碎三盏镇影灯，识破佯攻再反击。',
+    speed: 0.85,
+    pack: [{ kind: 'fox', hp: 1, at: [0.19, -0.08], delay: 2.1 }],
   },
 ];

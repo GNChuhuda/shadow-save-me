@@ -1,4 +1,25 @@
 import type { BorrowLevel, Point, Kind } from './levels';
+import {
+  actContest,
+  contestAvatar,
+  contestHint,
+  contestTargets,
+  createContest,
+  impactContest,
+  landContest,
+  stepContest,
+  type Contest,
+} from './contest';
+import {
+  createTrick,
+  trickHint,
+  stepTrick,
+  echo,
+  observeTrick,
+  trickTargets,
+  springMemory,
+  type Trick,
+} from './deception';
 
 export type Phase = 'stalk' | 'aim' | 'dash' | 'rest' | 'stun';
 export interface Hunter {
@@ -11,9 +32,9 @@ export interface Hunter {
   lock: Point;
   last: number;
 }
-export type Command = 'pin' | 'turn';
+export type Command = 'pin' | 'turn' | 'special';
 export type Effect =
-  'turn' | 'pin' | 'aim' | 'shine' | 'hit' | 'hurt' | 'steal' | 'spring' | 'miss' | 'win' | 'loss';
+  'turn' | 'pin' | 'aim' | 'shine' | 'hit' | 'hurt' | 'steal' | 'spring' | 'miss' | 'win' | 'loss' | 'break';
 export interface Flight {
   from: Point;
   to: Point;
@@ -22,6 +43,8 @@ export interface Flight {
   light: boolean;
 }
 export interface Duel {
+  contest?: Contest;
+  trick?: Trick;
   level: BorrowLevel;
   mode: 'ready' | 'play' | 'win' | 'loss';
   life: number;
@@ -54,10 +77,10 @@ export const mix = (a: Point, b: Point, k: number): Point => [
   a[0] + k * (b[0] - a[0]),
   a[1] + k * (b[1] - a[1]),
 ];
-const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1];
-const sub = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
-const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-export const avatar = (s: Duel) => circle(s.pin ?? s.angle);
+export const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1];
+export const sub = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
+export const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export const avatar = (s: Duel) => (s.contest ? contestAvatar(s, s.contest) : circle(s.pin ?? s.angle));
 export const shield = (h: Hunter) => h.hp === 1 && h.phase !== 'rest';
 export const lamp = (s: Duel) =>
   s.level.light ? (s.level.light.start + s.clock * s.level.light.speed) % tau : 0;
@@ -68,12 +91,14 @@ export const seconds = (s: Duel) => Math.max(1, Math.ceil(s.time));
 export function createDuel(level: BorrowLevel): Duel {
   return {
     level,
+    contest: level.number === 23 ? createContest() : undefined,
+    trick: level.number === 24 ? createTrick() : undefined,
     mode: 'ready',
     time: 0,
     clock: 0,
     life: 3,
     angle: 3.82,
-    pin: 2.42,
+    pin: level.number === 24 ? null : 2.42,
     dir: 1,
     light: false,
     invincible: 0,
@@ -100,6 +125,8 @@ export function createDuel(level: BorrowLevel): Duel {
 // the same ellipse keeps the preview exact on portrait and landscape screens.
 export function targets(s: Duel): Hunter[] {
   if (s.pin === null || s.flight) return [];
+  if (s.contest) return contestTargets(s, s.contest);
+  if (s.trick) return trickTargets(s, s.trick);
   const a = avatar(s),
     v = sub(circle(s.angle), a),
     n = dot(v, v);
@@ -110,11 +137,11 @@ export function targets(s: Duel): Hunter[] {
   });
 }
 
-function effect(s: Duel, e: Effect, p?: Point) {
+export function effect(s: Duel, e: Effect, p?: Point) {
   if (p) s.bursts.push({ effect: e, at: p, t: 0 });
   s.sounds.push(e);
 }
-function say(s: Duel, message: string, duration: number) {
+export function say(s: Duel, message: string, duration: number) {
   s.notice = message;
   s.remaining = duration;
 }
@@ -134,6 +161,12 @@ export function act(s: Duel, key: Command) {
     if (s.flight.t > 0.12) s.queued = key;
     return;
   }
+  if (s.contest) return actContest(s, s.contest, key);
+  if (key === 'special') {
+    if (s.trick) echo(s, s.trick);
+    return;
+  }
+  if (s.trick) observeTrick(s, s.trick, key);
   if (key === 'turn') {
     s.dir = -s.dir;
     effect(s, 'turn', circle(s.angle));
@@ -157,20 +190,25 @@ export function act(s: Duel, key: Command) {
 function fly(s: Duel, f: Flight, dt: number) {
   const before = f.t;
   f.t += dt;
+  if (s.trick) springMemory(s.trick, f, dt);
   // Resolve the frozen preview on impact, never against a later hunter position.
   if (before < flyTime * 0.51 && f.t >= flyTime * 0.51) {
-    for (const h of f.targets) {
-      h.hp--;
-      h.last = s.dir;
-      h.phase = 'stun';
-      h.timer = 0.96;
-      effect(s, 'hit', h.p);
+    if (s.contest) impactContest(s, s.contest, f);
+    else {
+      for (const h of f.targets) {
+        h.hp--;
+        h.last = s.dir;
+        h.phase = 'stun';
+        h.timer = 0.96;
+        effect(s, 'hit', h.p);
+      }
+      if (f.targets.length) say(s, f.targets.length > 1 ? '一线双击！' : '反击命中', 0.87);
     }
-    if (f.targets.length) say(s, f.targets.length > 1 ? '一线双击！' : '反击命中', 0.87);
   }
   if (f.t < flyTime) return;
   s.flight = null;
-  if (!s.foes.some((h) => h.hp)) {
+  if (s.contest) landContest(s, s.contest, f);
+  else if (!s.foes.some((h) => h.hp)) {
     s.mode = 'win';
     effect(s, 'win');
     return;
@@ -254,6 +292,8 @@ function step(s: Duel, dt: number) {
     return;
   }
   s.remaining -= dt;
+  if (s.contest) return stepContest(s, s.contest, dt);
+  if (s.trick) return stepTrick(s, s.trick, dt);
   const speed = targets(s).length ? 0.42 : 1;
   const tick = dt * speed;
   s.clock += tick;
@@ -271,6 +311,8 @@ export function advance(s: Duel, seconds: number) {
 }
 
 export function hint(s: Duel): string {
+  if (s.contest) return contestHint(s, s.contest);
+  if (s.trick) return trickHint(s, s.trick);
   if (s.mode === 'ready')
     return s.level.light ? '赤狐追你 · 紫狼抢鸟影 · 青灯可破盾' : '小影已钉住 · 等金线变青，拔钉反击';
   if (s.mode !== 'play') return s.mode === 'win' ? '反猎成功' : '小影被捕';

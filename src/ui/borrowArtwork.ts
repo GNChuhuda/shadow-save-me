@@ -34,6 +34,42 @@ const wolf = `<ellipse rx="25" ry="6" fill="#241c42"/>
   <path d="M-9-21L0-17L-5-16ZM13-22L6-17L11-16ZM0-11H8L4-7Z" fill="#33215a"/>
   <path d="M3-25L6-21L3-17L0-21Z" fill="#7efaff"/>`;
 
+function swallow(x: number, y: number, gold: boolean): string {
+  return `<g transform="translate(${x} ${y}) scale(${gold ? '-1 1' : '1 1'})">
+    <path d="M-26-3L-8-4Q-18-16-21-18Q-7-17 3-6Q6-10 13-7L21-4L12-2Q8 3-2 4L-19 15L-14 3L-26 6L-19 0Z"
+      fill="${gold ? '#ffb33d' : '#fff7e8'}" stroke="#39305b" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M-12 4L4-4L-17-15L-10-6L0-4Z" fill="${gold ? '#ef683c' : '#99bcd3'}"/>
+    <path d="M-14 9L8-2L12-2L-4 5Z" fill="#fff9d7"/>
+    <circle cx="10" cy="-5" r="1.5" fill="#352745"/>
+  </g>`;
+}
+
+function ward(x: number, y: number): string {
+  return `<g transform="translate(${x} ${y})">
+    <ellipse rx="22" ry="6" fill="#ff875d" opacity=".5"/>
+    <circle cy="-17" r="31" fill="url(#ward-glow)"/>
+    <path d="M-4-6H4L5-2H10V1H-10V-2H-5Z" fill="#251b43" stroke="#eeac74"/>
+    <rect x="-7" y="-24" width="14" height="16" rx="3" fill="#ff6248" stroke="#ffdc85" stroke-width="1.5"/>
+    <path d="M-8-9H8L6-6H-6ZM-11-24L0-31L11-24L8-22H-8Z" fill="#411d4a" stroke="#ffaf5d"/>
+    <path d="M-3-22V-10M3-22V-10" stroke="#ffd073" stroke-width="2"/>
+    <path d="M0-21L3-16L0-11L-3-16Z" fill="#fffadc"/>
+    <circle cy="-32" r="2" fill="#ffcf7e"/>
+  </g>`;
+}
+
+const whiteFox = `<g transform="translate(113 88)">
+  <ellipse cy="2" rx="23" ry="6" fill="#271f46"/>
+  <path d="M5-4Q20-7 17-22Q13-37 32-37Q26-34 29-24Q32-11 18-5Q29-16 39-11Q36-1 5-1Z"
+    fill="#d6daff" stroke="#fff9f0" stroke-width="1.8"/>
+  <path d="M18-26Q17-36 32-37L25-31L28-27L23-28L22-23Z" fill="#9d78ce"/>
+  <path d="M-12 0L-9-16H9L15 0H8L2-6L-5 0Z" fill="#a599e8" stroke="#fff"/>
+  <path d="M-17-16L-22-39L-8-29H5L19-39L14-16L19-12L-3-3L-21-12Z" fill="#faf7ff" stroke="#d6eaff" stroke-width="2"/>
+  <path d="M-18-34L-10-28L-16-24ZM15-34L7-28L12-24ZM-4-26L0-21L-4-16L-8-21Z" fill="#c076ae"/>
+  <path d="M-16-21L-5-17L-12-15ZM10-21L-1-17L6-15ZM-7-10H0L-3-7Z" fill="#472558"/>
+  <path d="M-14-19L-9-17M8-19L3-17" stroke="#ff604a" stroke-width="2"/>
+  <path d="M-15-12L-5-9L-11-8ZM12-12L1-9L8-8Z" fill="#e48089"/>
+</g>`;
+
 function arena(night: boolean): string {
   const id = night ? 'chase' : 'hunt';
   const sky = night ? ['#151c54', '#564b94', '#b58ec1'] : ['#bc5878', '#ff9372', '#ffdc93'];
@@ -100,6 +136,66 @@ export const borrowArtwork = {
     <circle cx="49" cy="98" r="17" stroke="#ff9a8c" stroke-width="2.2"/>
     <g transform="translate(97 72)">${fox}</g>
     <g transform="translate(161 93) scale(-1 1)">${wolf}</g>
+    ${shadow}`,
+  },
+  23: {
+    theme: '争夺灯火', accent: '#ffdb89',
+    scene: `<defs>
+      <linearGradient id="contest-sky" x2="0" y2="1">
+        <stop stop-color="#2d6394"/><stop offset=".45" stop-color="#65babb"/><stop offset=".8" stop-color="#ffddb6"/>
+      </linearGradient>
+      <radialGradient id="contest-fire"><stop stop-color="#ffeb77"/><stop offset="1" stop-color="#ff8f39" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="210" height="118" fill="url(#contest-sky)"/>
+    <circle cx="103" cy="28" r="25" fill="#ffeeb8" opacity=".37"/>
+    <circle cx="103" cy="28" r="18" fill="#fff3bd"/>
+    <path d="M0 65L30 39L48 51L63 32L86 56L141 37L159 56L184 34L210 58V81H0Z" fill="#4b7194"/>
+    <path d="M0 45Q8 36 21 44Q27 52 53 52Q87 52 88 62H0ZM210 50Q193 38 176 51Q158 46 139 60H210Z" fill="#dff9e9"/>
+    <path d="M0 52Q10 47 42 59H91L119 65Q125 57 149 57Q158 52 178 59Q197 53 210 55V77H0Z" fill="#ffe8c2"/>
+    <ellipse cx="104" cy="98" rx="133" ry="39" fill="#334d6f" stroke="#fff4ab" stroke-width="2"/>
+    <ellipse cx="104" cy="93" rx="99" ry="24" fill="#4e6d8c" stroke="#8dbabf" stroke-width="2"/>
+    <ellipse cx="104" cy="93" rx="83" ry="18" stroke="#fff6ae" stroke-dasharray="3 5"/>
+    <path d="M46 95Q60 76 83 67L160 27M154 100Q150 65 122 60L47 30" stroke="#faeac8" stroke-width="1.8" stroke-dasharray="4 4"/>
+    ${swallow(44, 25, false)}${swallow(165, 24, true)}
+    <ellipse cx="105" cy="89" rx="34" ry="7" fill="#221d43" opacity=".72"/>
+    <path d="M80 88L98 75H111L130 88Z" fill="#2b3053" stroke="#fbcb82" stroke-width="2"/>
+    <path d="M87 69H123L114 78H97Z" fill="#4a3354" stroke="#ffcc7b" stroke-width="2"/>
+    <circle cx="105" cy="58" r="36" fill="url(#contest-fire)"/>
+    <path d="M104 69Q88 68 93 49L98 55Q105 44 102 34Q114 42 112 54L117 49Q124 65 104 69Z" fill="#ff6928" stroke="#fff7bc" stroke-width="2"/>
+    <path d="M104 68Q98 66 100 59L104 61L107 51Q115 66 104 68Z" fill="#fff490"/>
+    <path d="M49 98L104 65" stroke="#fff6a7" stroke-width="2.2"/>
+    <g transform="translate(164 95) scale(-1 1)">${wolf}</g>
+    ${shadow}`,
+  },
+  24: {
+    theme: '虚影诱敌', accent: '#bca4ff',
+    scene: `<defs>
+      <radialGradient id="ward-glow"><stop stop-color="#ffcb74"/><stop offset=".4" stop-color="#ff6933" stop-opacity=".7"/><stop offset="1" stop-color="#ff5829" stop-opacity="0"/></radialGradient>
+      <linearGradient id="ward-sky" x2="0" y2="1">
+        <stop stop-color="#191a54"/><stop offset=".5" stop-color="#684975"/><stop offset="1" stop-color="#9c4873"/>
+      </linearGradient>
+    </defs>
+    <rect width="210" height="118" fill="url(#ward-sky)"/>
+    <circle cx="67" cy="24" r="26" fill="#a889ee" opacity=".22"/>
+    <path d="M74 8A17 17 0 1 0 81 35A16 16 0 0 1 74 8Z" fill="#f1dbeb"/>
+    <path d="M0 47L27 24L48 41L67 36L82 45L116 22L152 47L190 17L210 41V65H0Z" fill="#40315e"/>
+    <g fill="#291f4d">
+      <g transform="translate(15 23) scale(.74)">${skyline}</g>
+      <g transform="translate(192 24) scale(.73)">${skyline}</g>
+    </g>
+    <ellipse cx="105" cy="95" rx="123" ry="51" fill="#29234b" stroke="#af8dac" stroke-width="2"/>
+    <ellipse cx="105" cy="87" rx="94" ry="30" fill="#3b2f60" stroke="#806389" stroke-width="6"/>
+    <path d="M24 73L85 94L54 51ZM110 44L84 83L143 80ZM182 86L120 109H192Z" fill="#e07767" opacity=".25"/>
+    ${ward(28, 66)}${ward(109, 41)}${ward(185, 96)}
+    <path d="M49 98Q136 126 160 56" stroke="#88f7ec" stroke-width="2" stroke-dasharray="3 5"/>
+    <path d="M112 81L160 56" stroke="#ff728b" stroke-width="2.6"/>
+    <ellipse cx="160" cy="56" rx="19" ry="9" fill="#ff7668" fill-opacity=".19" stroke="#ff756b" stroke-width="1.7"/>
+    <g transform="translate(160 55)">
+      <path d="M-12 0Q-8-7-11-12L-12-22L-4-18H4L11-22V-11L14 0Q9-3 4 1H-5Z" fill="#44bfbf" fill-opacity=".66" stroke="#8afff4" stroke-width="2"/>
+      <path d="M-2-12V-8M5-12V-8" stroke="#e4ffff" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M-17-13H-26M-13-7H-29M-17-1H-22" stroke="#8afff4" stroke-width="1.8"/>
+    </g>
+    ${whiteFox}
     ${shadow}`,
   },
 };

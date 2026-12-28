@@ -26,6 +26,24 @@
   background:
     radial-gradient(ellipse at 65% 10%, #52439888, transparent 70%), linear-gradient(#191f44, #0c1329);
 }
+.br-23 {
+  --sun: #ffda86;
+  --tint: #ffd47625;
+  --line: #fdbd623a;
+  --shade: #251f3b;
+  --shade2: #3c3154;
+  background:
+    radial-gradient(ellipse at 48% 10%, #923f515c, transparent 72%), linear-gradient(#352c4a, #12172e);
+}
+.br-24 {
+  --sun: #ffb68f;
+  --tint: #ffb39324;
+  --line: #ff9a802d;
+  --shade: #2b1939;
+  --shade2: #3d254b;
+  background:
+    radial-gradient(ellipse at 65% 10%, #89324990, transparent 72%), linear-gradient(#231841, #101327);
+}
 .br-shell {
   width: min(100%, 1392px, calc(166.666svh - 322px));
   min-width: 0;
@@ -163,6 +181,37 @@
 }
 .br-wolf i {
   color: #d5afff;
+}
+.br-24 .br-fox i {
+  color: #ffcb68;
+}
+.br-23 .br-frame i {
+  border-radius: 50% 50% 50% 10%;
+  transform: rotate(135deg);
+}
+.br-23 .br-dial i {
+  color: #97ffdd;
+}
+.br-23 [data-b='pause'],
+.br-24 [data-b='pause'] {
+  color: var(--sun);
+}
+.br .br-bar .br-risk {
+  background: #ffad93;
+  color: #3a1826;
+}
+.br .br-bar .br-take {
+  background: #ffe26b;
+  color: #352126;
+  box-shadow: 0 0 22px #ffc44655;
+}
+.br .br-bar .br-lure {
+  background: #83f6e2;
+  color: #14253d;
+  box-shadow: 0 0 15px #7affe343;
+}
+.br-hint.br-danger {
+  color: #ffab97;
 }
 .br-frame i.empty {
   background: transparent;
@@ -411,6 +460,31 @@
   }
   .br-dialog button {
     padding: 7px 8px;
+  }
+}
+@media (max-width: 480px) {
+  :is(.br-23, .br-24) header [data-b='menu'] {
+    display: none;
+  }
+  :is(.br-23, .br-24) header button {
+    min-width: 36px;
+    padding: 5px;
+  }
+  :is(.br-23, .br-24) .br-bar button {
+    font-size: 14px;
+    gap: 4px;
+  }
+  :is(.br-23, .br-24) .br-bar button svg {
+    width: 17px;
+  }
+}
+@media (max-width: 355px) {
+  :is(.br-23, .br-24) .br-bar button {
+    font-size: 13px;
+    padding: 3px;
+  }
+  :is(.br-23, .br-24) .br-bar button[data-b='special'] svg {
+    display: none;
   }
 }
 @media (orientation: landscape) and (max-height: 560px) {

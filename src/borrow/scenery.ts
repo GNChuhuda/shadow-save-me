@@ -6,7 +6,7 @@ export interface Arena {
   rx: number;
   ry: number;
   z: number;
-  level: 21 | 22;
+  level: 21 | 22 | 23 | 24;
 }
 
 type C = CanvasRenderingContext2D;
@@ -60,8 +60,9 @@ function glow(c: C, color: string, x: number, y: number, r: number) {
 
 function sky(c: C, a: Arena, roll: Roll) {
   const { w, h } = a;
-  const night = a.level === 22;
-  const colors = night
+  const dusk = a.level === 24;
+  const night = a.level === 22 || dusk;
+  const colors = dusk ? ['#151637', '#41326a', '#9e517e', '#ffb798'] : night
     ? ['#121d4e', '#323981', '#378bb2', '#91dfdf']
     : ['#874678', '#eb7787', '#ffb07a', '#ffe5a6'];
   fill(c, gradient(c, 0, h * .355, ...colors), 0, 0, w, .36 * h);
@@ -73,12 +74,16 @@ function sky(c: C, a: Arena, roll: Roll) {
       oval(c, '#faf6ce98', roll() * w, roll() * h * .263, .25 + .65 * roll());
     }
   }
-  glow(c, night ? '#5cdce990' : '#ffb75de6', x, y, r * 4.2);
+  glow(c, dusk ? '#ff746bcd' : night ? '#5cdce990' : '#ffb75de6', x, y, r * 4.2);
   oval(c, night ? '#9edbff1c' : '#ffbe6c41', x, y, r * 1.52);
   oval(c, night ? '#acfdff1e' : '#fff19533', x, y, r * 1.12);
-  const disc = night ? ['#ffffe4', '#d1efff', '#92eaff'] : ['#fffee4', '#fff3b7', '#ffcb70'];
+  const disc = dusk ? ['#ffeac8', '#ffa69d', '#ff6378'] : night ? ['#ffffe4', '#d1efff', '#92eaff'] : ['#fffee4', '#fff3b7', '#ffcb70'];
   oval(c, gradient(c, y - r, y + r, ...disc), x, y, r);
-  if (night) {
+  if (dusk) {
+    // A dark disc leaves a thin rose crescent above the shrine.
+    oval(c, '#382653', x + r * .19, y - r * .12, r * .89);
+    oval(c, '#ffbf9e92', x, y, r * 1.3, r * 1.3, .9);
+  } else if (night) {
     for (const [dx, dy, size] of [[.36, -.43, .2], [.07, -.63, .08], [.52, -.12, .055], [-.42, .35, .11]]) {
       oval(c, '#74acdb33', x + dx * r, y + dy * r, r * size);
     }
@@ -92,15 +97,15 @@ function sky(c: C, a: Arena, roll: Roll) {
   // Successive ridges leave the sky open behind the bird at the top of the ring.
   c.save();
   c.scale(w / 1000, h / 600);
-  path(c, night ? '#5472ab' : '#d97878',
+  path(c, dusk ? '#70436e' : night ? '#5472ab' : '#d97878',
     'M0 68L67 103L94 99L168 148L211 109L253 139L271 133L350 177L450 190L586 166L682 101L704 110L742 86L825 129L945 72L1000 91V215H0Z');
-  path(c, night ? '#70b6cb' : '#ffb17c',
+  path(c, dusk ? '#c67989' : night ? '#70b6cb' : '#ffb17c',
     'M0 68L43 111L67 103ZM211 109L230 145L253 139ZM682 101L656 139L586 166ZM742 86L729 116L704 110ZM945 72L898 124L825 129Z');
-  path(c, night ? '#384b87' : '#a95671',
+  path(c, dusk ? '#50376b' : night ? '#384b87' : '#a95671',
     'M0 100L65 105L124 145L181 135L241 153L286 151L395 192L603 180L728 138L768 147L798 129L853 154L964 100L1000 112V215H0Z');
-  path(c, night ? '#323b71' : '#7b4362',
+  path(c, dusk ? '#35285e' : night ? '#323b71' : '#7b4362',
     'M0 125L73 158L112 150L133 166L197 170L302 194L415 214L733 206L755 175L833 179L886 154L910 165L991 117L1000 115V215H0Z');
-  fill(c, gradient(c, 118, 215, '#fccdac00', night ? '#89fff2a6' : '#ffbb8999'), 0, 118, 1000, 97);
+  fill(c, gradient(c, 118, 215, '#fccdac00', dusk ? '#fc7f76a6' : night ? '#89fff2a6' : '#ffbb8999'), 0, 118, 1000, 97);
   c.restore();
 }
 
@@ -138,7 +143,7 @@ function pagoda(c: C, x: number, y: number, size: number, tiers: number, night: 
 
 function village(c: C, a: Arena, roll: Roll) {
   const { w, h } = a;
-  const night = a.level === 22;
+  const night = a.level === 22 || a.level === 24;
   const k = Math.min(h / 400, w / 484);
   const shore = .355 * h;
   for (let row = 0; row < 2; row++) {
@@ -161,7 +166,7 @@ function village(c: C, a: Arena, roll: Roll) {
   pagoda(c, .897 * w, shore, k * .69, night ? 3 : 4, night);
   pagoda(c, (night ? .796 : .186) * w, shore, k * .41, 4, night);
   fill(c, night ? '#0b193c' : '#562d48', 0, shore - k, w, k * 2);
-  const water = night ? ['#38759a', '#313d76', '#181b44'] : ['#ffac87', '#9f5476', '#442648'];
+  const water = a.level === 24 ? ['#935481', '#3b3161', '#211535'] : night ? ['#38759a', '#313d76', '#181b44'] : ['#ffac87', '#9f5476', '#442648'];
   fill(c, gradient(c, shore, h, ...water), 0, shore, w, h - shore);
   for (let i = 0; i < 420; i++) {
     const d = roll() ** 1.7;
@@ -170,6 +175,68 @@ function village(c: C, a: Arena, roll: Roll) {
     const warm = Math.abs(Math.min(x, w - x) / w - .097) < .02 + d * .035;
     const ink = warm ? '#ffb3629e' : (i % 2 ? '#ede0ff50' : '#4c2d624a');
     oval(c, ink, x, shore + (h - shore) * d, (3 + 13 * roll()) * k, (.45 + .4 * d) * k);
+  }
+}
+
+// The temples are painted once. Passing mist reuses the same small silhouettes.
+let billow: Path2D | undefined;
+function cloud(c: C, x: number, y: number, w: number, h: number, ink: string) {
+  billow ??= new Path2D('M-125 2Q-112-1-78-4Q-75-12-62-11Q-49-28-32-15Q-21-16-12-9Q-10-18 9-16Q28-32 46-14Q67-15 69-6Q109-2 125 2Q49 7 11 5Q-26 12-125 2Z');
+  c.save();
+  c.translate(x, y);
+  c.scale(w / 250, h / 32);
+  c.fillStyle = ink;
+  c.fill(billow);
+  c.restore();
+}
+
+function cloudTemple(c: C, a: Arena, roll: Roll) {
+  const { w, h } = a;
+  const k = Math.min(h / 600, w / 770);
+  fill(c, gradient(c, 0, h, '#204f85', '#7fc7cd', '#fee9c3', '#d58b71', '#453860'), 0, 0, w, h);
+  const x = w * .513, y = h * .143, r = Math.min(h * .086, w * .087);
+  glow(c, '#ffe394f2', x, y, r * 4.2);
+  for (const factor of [1.12, 1.42, 1.51]) oval(c, '#fff9bd9e', x, y, factor * r, factor * r, .9);
+  oval(c, gradient(c, y - r, y + r, '#fff8c3', '#ffda6d', '#ffab54'), x, y, r);
+  c.save();
+  c.translate(x, y);
+  for (let i = 0; i < 24; i++) {
+    c.rotate(tau / 24);
+    fill(c, '#fffad18c', r * 1.18, -.5, r * (i % 3 ? .07 : .18), 1);
+  }
+  c.restore();
+  for (let i = 0; i < 23; i++) {
+    const d = .02 + roll() * .19;
+    oval(c, '#fff4c273', w * roll(), h * d, w * (.01 + roll() * .085), h * (.0007 + roll() * .0015));
+  }
+  c.save();
+  c.scale(w / 1000, h / 600);
+  path(c, '#5288a0', 'M0 128L58 96L81 107L148 92L171 105L224 82L354 140L488 170L678 136L743 102L805 121L905 71L953 89L988 72L1000 85V221H0Z');
+  path(c, '#99c6c1', 'M148 92L135 108L91 115ZM224 82L234 109L288 110ZM743 102L714 145L655 152ZM905 71L870 126L787 141Z');
+  path(c, '#436890', 'M0 101L58 110L133 151L195 133L284 158L338 180L739 163L798 150L867 148L922 119L1000 113V218H0Z');
+  fill(c, gradient(c, 84, 220, '#fff7b900', '#c7e5dd93', '#ffd58b'), 0, 84, 1000, 136);
+  c.restore();
+  for (const [side, height] of [[.10, .33], [.29, .29], [.70, .322], [.91, .316]]) {
+    cloud(c, w * side, h * height, w * .41, h * .083, '#fff5cbdd');
+  }
+  for (const side of [-1, 1]) {
+    const tx = x + side * w * .34;
+    const ty = h * (side === -1 ? .329 : .30);
+    c.save();
+    c.translate(tx, ty);
+    c.scale(k * side, k);
+    path(c, '#2d415f', 'M-66-5L-49 27L-32 32L-25 68L-10 46L15 98L27 32L49 26L58 10L72-9Z');
+    path(c, '#637e84', 'M-66-5L-49 27L-32 32L-28 9L-10 46L-6 2L36 12L58 10L72-9Z');
+    path(c, '#ffbd67', 'M-72-12L73-15L68-7L-64-6Z');
+    pagoda(c, 38, -10, .51, 3, true);
+    pagoda(c, -39, -10, .62, 2, true);
+    pagoda(c, 0, -11, side === -1 ? .95 : .79, 4, true);
+    c.restore();
+    glow(c, '#ffd4707d', tx, ty - 12 * k, 59 * k);
+    for (let i = 0; i < 10; i++) {
+      cloud(c, w * (.5 + side * (.33 + roll() * .22)), h * (.349 + i * .068), w * (.2 + .42 * roll()),
+        h * (.055 + .06 * roll()), i < 3 ? '#fff0cacf' : i < 6 ? '#ffcd9fac' : '#70476998');
+    }
   }
 }
 
@@ -185,9 +252,9 @@ function edge(c: C, a: Arena, depth: number) {
 
 function roof(c: C, a: Arena, roll: Roll) {
   const { x, y, w, rx, ry, z } = a;
-  const night = a.level === 22;
-  const bright = night ? '#9ce0ea' : '#ffbe82';
-  const trim = night ? '#52679b' : '#a76378';
+  const night = a.level === 22 || a.level === 24;
+  const bright = a.level === 23 ? '#ffe9a4' : a.level === 24 ? '#ffae9e' : night ? '#9ce0ea' : '#ffbe82';
+  const trim = a.level === 23 ? '#ae7d51' : night ? '#52679b' : '#a76378';
   const rim = Math.min(13 * z, a.h * .038);
   // Stacked fascia, tiled top and inset circular flight path.
   for (const [offset, ink] of [[1, '#161630'], [.78, trim], [.68, '#332747'], [.35, trim], [.28, '#211d40']] as const) {
@@ -201,7 +268,9 @@ function roof(c: C, a: Arena, roll: Roll) {
   c.stroke();
   c.save();
   c.clip();
-  const colors = night ? ['#51689d', '#323d72', '#252556'] : ['#ae7793', '#784e76', '#463459'];
+  const colors = a.level === 23 ? ['#598b99', '#3c617d', '#302d58'] :
+    a.level === 24 ? ['#55456e', '#392d56', '#26214b'] :
+      night ? ['#51689d', '#323d72', '#252556'] : ['#ae7793', '#784e76', '#463459'];
   fill(c, gradient(c, y - ry, y + ry, ...colors), 0, 0, w, a.h);
   const dx = rx / 6;
   const dy = ry / 6;
@@ -251,7 +320,7 @@ function roof(c: C, a: Arena, roll: Roll) {
 
 function foreground(c: C, a: Arena) {
   const { w, h } = a;
-  const night = a.level === 22;
+  const night = a.level === 22 || a.level === 24;
   const ink = night ? '#111334' : '#2e1b38';
   const edge = night ? '#45457a' : '#8e4a66';
   for (const side of [1, -1]) {
@@ -273,10 +342,13 @@ export function paintScenery(c: C, a: Arena) {
   const roll = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   c.save();
   c.lineJoin = c.lineCap = 'round';
-  sky(c, a, roll);
-  village(c, a, roll);
+  if (a.level === 23) cloudTemple(c, a, roll);
+  else {
+    sky(c, a, roll);
+    village(c, a, roll);
+  }
   roof(c, a, roll);
-  foreground(c, a);
+  if (a.level !== 23) foreground(c, a);
   c.restore();
 }
 
@@ -294,9 +366,32 @@ function skyLantern(c: C, x: number, y: number, scale: number, phase: number) {
 
 export function paintLight(c: C, a: Arena, t: number) {
   const { h, w, x, y, rx, ry, z } = a;
-  const night = a.level === 22;
+  const night = a.level === 22 || a.level === 24;
   c.save();
-  for (let i = 0; i < 40; i++) {
+  if (a.level === 23 || a.level === 24) {
+    c.save();
+    edge(c, a, 0);
+    c.rect(0, 0, w, h);
+    c.clip('evenodd');
+    // The cloud lanes wrap outside the visible sky and never obscure the track.
+    for (let i = 0; i < 6; i++) {
+      const u = (i * .394 + t * (.008 + .0015 * i)) % 1;
+      cloud(c, w * (u * 1.48 - .24), h * (.084 + i * .029), w * (.21 + i * .038),
+        h * (.019 + i * .004), night ? '#fa828843' : '#ffefb99b');
+    }
+    if (a.level === 23) {
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 5; i++) {
+          const n = 1.8 * i + .29 * t + 2 * side;
+          const x = w * (.5 + side * (.478 + .06 * sin(n)));
+          const y = h * (.33 + i * .16 + .013 * cos(n));
+          cloud(c, x, y, w * (i === 0 ? .48 : .33), h * .061, i < 3 ? '#ffefc68f' : '#ffcca465');
+        }
+      }
+    }
+    c.restore();
+  }
+  for (let i = 0; a.level !== 23 && i < 40; i++) {
     const d = (i * 17 % 41) / 41;
     const right = i % 2 === 1;
     const phase = t * 1.6 + i * 2.86;
@@ -307,7 +402,7 @@ export function paintLight(c: C, a: Arena, t: number) {
     oval(c, night ? '#b6f6ff' : '#ffde97', px, py, (3 + i % 9) * z, .8 * z);
   }
   c.globalAlpha = 1;
-  if (night) {
+  if (a.level === 22) {
     for (let j = 0; j < 9; j++) {
       const phase = t * .7 + j * 2.46;
       const py = (j * .381 - t * .016) % 1;

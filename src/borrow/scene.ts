@@ -13,6 +13,10 @@ import {
 } from './engine';
 import { paintLight, paintScenery, type Arena } from './scenery';
 import { anchor, bird, hunter, sprite } from './props';
+import { contestCollects, contestSpeed } from './contest';
+import { fieldFire, carriedFire } from './firelight';
+import { wardLighting, wardDebris, whiteFox } from './shrine';
+import { echoLife, ghostPosition, inDark, wardAt, type Trick } from './deception';
 import {
   bursts,
   cast,
@@ -35,7 +39,9 @@ function drawHunter(c: C, a: Arena, s: Duel, h: Hunter, hot: boolean, t: number)
     z = a.z;
   const wolf = h.kind === 'wolf',
     tone = wolf ? '#dfb0ff' : '#ff9c82';
-  const shielded = shield(h) && !s.light && !s.flight?.light;
+  const shielded = s.trick
+    ? s.trick.lamps.some((l) => l.broken === null)
+    : shield(h) && !s.light && !s.flight?.light;
   c.save();
   if (h.phase === 'dash') {
     for (let i = 1; i < 7; i++) {
@@ -50,11 +56,16 @@ function drawHunter(c: C, a: Arena, s: Duel, h: Hunter, hot: boolean, t: number)
   c.setLineDash([]);
   c.translate(...p);
   const face =
-    (h.phase === 'dash' || h.phase === 'aim' ? h.lock[0] : (wolf ? circle(s.angle) : avatar(s))[0]) < h.p[0]
+    (s.contest
+      ? s.contest.goal[0]
+      : h.phase === 'dash' || h.phase === 'aim'
+        ? h.lock[0]
+        : (wolf ? circle(s.angle) : avatar(s))[0]) < h.p[0]
       ? -1
       : 1;
   c.scale(z * face, z);
-  hunter(c, h.kind, t, h.phase, shielded);
+  if (s.trick) whiteFox(c, t, s.trick.feint ? 'feint' : h.phase, shielded);
+  else hunter(c, h.kind, t, h.phase, shielded);
   if (hot) {
     const y = -50 - 3 * Math.sin(t * 7);
     line(c, [-6, y], [0, y + 6], '#153245', 6);
@@ -64,17 +75,29 @@ function drawHunter(c: C, a: Arena, s: Duel, h: Hunter, hot: boolean, t: number)
   }
   c.restore();
 }
-function swallow(c: C, a: Arena, s: Duel, t: number, trail: boolean) {
+function swallow(c: C, a: Arena, s: Duel, t: number, trail: boolean, alternate = false) {
+  const race = s.contest;
+  const angle = alternate && race ? race.other : s.angle;
+  const dir = alternate && race ? race.otherDir : s.dir;
+  const sunbird = race && (race.selected === 'gold') !== alternate;
   const z = a.z,
-    p = track(a, s.angle);
+    p = track(a, angle);
   // Raise the bird off the play plane. Keep its shadow on the combat ring.
   const air: Point = [
-    p[0] + 7 * z * Math.sin(s.angle),
-    p[1] - Math.min(49 * z, a.h * 0.127) + Math.sin(t * 4) * z * 2,
+    p[0] + 7 * z * Math.sin(angle),
+    p[1] - Math.min((sunbird ? 76 : 49) * z, a.h * (sunbird ? 0.188 : 0.127)) + Math.sin(t * 4) * z * 2,
   ];
-  const far = s.angle + s.dir * s.level.speed;
+  const far = angle + dir * (race ? contestSpeed(s, race) : s.level.speed);
   c.save();
-  if (trail) {
+  if (alternate) {
+    c.globalAlpha = 0.84;
+    if (s.pin !== null) {
+      c.setLineDash([4 * z, 7 * z]);
+      line(c, map(a, avatar(s)), p, sunbird ? '#ffe299cc' : '#d7faffaa', 2.1 * z);
+      c.setLineDash([]);
+    }
+  }
+  if (trail && !alternate) {
     c.beginPath();
     c.ellipse(a.x, a.y, a.rx, a.ry, 0, s.angle, far, s.dir < 0);
     c.strokeStyle = '#ffe49aaf';
@@ -84,7 +107,7 @@ function swallow(c: C, a: Arena, s: Duel, t: number, trail: boolean) {
     c.setLineDash([]);
     oval(c, track(a, far), 6 * z, 4 * z, '#ffebb5', '#3d3057', 2 * z);
   }
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; !alternate && i < 2; i++) {
     const n = s.angle + s.dir * (0.28 + i * 0.135);
     c.save();
     c.translate(...track(a, n));
@@ -99,10 +122,17 @@ function swallow(c: C, a: Arena, s: Duel, t: number, trail: boolean) {
   c.setLineDash([2 * z, 4 * z]);
   line(c, air, p, '#ffebbcaa', 1.8 * z);
   c.setLineDash([]);
-  oval(c, p, 23 * z, 9 * z, '#18162e', s.light ? mint : gold, 2.1 * z);
+  const edge = race ? (sunbird ? '#ffbd39' : '#f2fbff') : s.light ? mint : gold;
+  if (alternate) c.setLineDash([4 * z, 5 * z]);
+  oval(c, p, 23 * z, 9 * z, '#18162e', edge, 2.1 * z);
+  c.setLineDash([]);
   c.translate(...air);
-  c.scale(z * (Math.sin(s.angle) * s.dir > 0 ? -1 : 1), z);
-  bird(c, t);
+  c.scale(z * (Math.sin(angle) * dir > 0 ? -1 : 1), z);
+  if (sunbird) {
+    glow(c, [0, 0], 34, '#ffbe46cd');
+    c.scale(1.15, 1.15);
+  }
+  bird(c, t, !!sunbird);
   c.restore();
 }
 
@@ -110,7 +140,18 @@ function thread(c: C, a: Arena, s: Duel, t: number, hot: boolean) {
   const p = map(a, avatar(s)),
     end = track(a, s.angle),
     z = a.z;
-  const light = hot ? mint : s.light ? '#9bdfff' : gold;
+  const light =
+    s.contest && hot && s.contest.carrying
+      ? '#ff705a'
+      : s.contest && contestCollects(s, s.contest)
+        ? '#ffe04b'
+        : hot
+          ? mint
+          : s.light
+            ? '#9bdfff'
+            : s.contest?.selected === 'white'
+              ? '#e0ecff'
+              : gold;
   glow(c, p, 35 * z, light + '79');
   oval(c, p, 22 * z, 10 * z, '#261834', light, 2 * z);
   line(c, p, end, '#231834be', 7 * z);
@@ -177,7 +218,77 @@ function rebound(c: C, a: Arena, s: Duel, t: number, reduced: boolean) {
   c.restore();
 }
 
-export function createCanvas(canvas: HTMLCanvasElement, level: 21 | 22) {
+function illusion(c: C, a: Arena, s: Duel, r: Trick, t: number, trail: boolean) {
+  const g = r.ghost,
+    z = a.z;
+  c.save();
+  const path = g ? g.route : r.memory;
+  if (trail || g) {
+    c.setLineDash([3 * z, 6 * z]);
+    c.lineDashOffset = -10 * t;
+    c.beginPath();
+    for (const v of path) c.lineTo(...map(a, v.p));
+    c.lineWidth = 2 * z;
+    c.strokeStyle = g ? '#8bfff6ba' : '#b7e7f67a';
+    c.stroke();
+    c.setLineDash([]);
+  }
+  if (!g) {
+    if (inDark(r, avatar(s))) oval(c, map(a, avatar(s)), 23 * z, 9 * z, '#1a103e7e', '#a4aff9', 1.8 * z);
+    if (!r.cooldown)
+      for (const l of r.lamps) {
+        if (l.broken !== null || !path.some((v) => wardAt(r, v.p) === r.lamps.indexOf(l))) continue;
+        spark(c, track(a, l.angle, 0.84), z * (9 + 2 * Math.sin(t * 6)), mint);
+      }
+  } else {
+    // The spectre plays the stored curve, including the straight paths of past slingshots.
+    const origin = map(a, g.p),
+      actor = map(a, avatar(s));
+    const overlap = 1 - clamp(Math.hypot(actor[0] - origin[0], actor[1] - origin[1]) / (z * 43));
+    // Keep the ring at the exact sampled position. Float the double's body
+    // clear of the player when the recorded pose is stationary.
+    const offset = overlap * (origin[0] < a.x ? 1 : -1) * 25;
+    for (let i = 4; i >= 0; i--) {
+      const p = map(a, ghostPosition(g, g.age - i * 0.095));
+      c.save();
+      c.translate(...p);
+      c.scale(z, z);
+      c.globalAlpha = i ? 0.22 - i * 0.034 : 0.9;
+      if (!i) {
+        glow(c, [0, -12], 40, '#38f6ebdb');
+        oval(c, [0, 1], 22, 8, '#68fff858', '#aafff4', 1.7);
+        if (overlap > 0) line(c, [0, 0], [offset, -overlap * 24], '#94ffecab', 2);
+      }
+      c.translate(offset, -overlap * 24);
+      c.fillStyle = i ? '#67ecea' : '#a5fff5';
+      c.strokeStyle = '#2083ab';
+      c.lineWidth = 1.6;
+      const shadow = new Path2D(
+        'M-15 0 Q-9-9-14-17 L-14-29 -5-23 Q0-26 6-23 L14-29 13-16 Q12-7 16 1 L8-2 0 3 -7-1Z'
+      );
+      c.fill(shadow);
+      c.stroke(shadow);
+      for (const d of [-4, 4]) oval(c, [d, -13], 1.6, 3.2, '#254479');
+      if (!i) {
+        spark(c, [0, -37 + 2 * Math.cos(4 * t)], 6, '#ccfffd');
+        c.beginPath();
+        c.arc(
+          0,
+          -37 + 2 * Math.cos(4 * t),
+          9,
+          -Math.PI / 2,
+          Math.PI * 2 * (1 - g.age / echoLife) - Math.PI / 2
+        );
+        c.strokeStyle = mint;
+        c.stroke();
+      }
+      c.restore();
+    }
+  }
+  c.restore();
+}
+
+export function createCanvas(canvas: HTMLCanvasElement, level: Arena['level']) {
   const c = canvas.getContext('2d', { alpha: false })!;
   const back = document.createElement('canvas'),
     b = back.getContext('2d', { alpha: false })!;
@@ -213,16 +324,24 @@ export function createCanvas(canvas: HTMLCanvasElement, level: 21 | 22) {
       const ready = targets(s);
       c.drawImage(back, 0, 0, a.w, a.h);
       paintLight(c, a, t);
+      if (s.trick) wardLighting(c, a, s.trick.lamps, t, reduced);
       lightZone(c, a, s, t);
       for (const h of s.foes) if (h.hp) cast(c, a, s, map(a, h.p), 46, t);
       if (!s.flight) cast(c, a, s, map(a, avatar(s)), 30, t);
-      for (const h of s.foes) telegraph(c, a, h, t);
+      if (s.contest) {
+        fieldFire(c, a, s, s.contest, t);
+        swallow(c, a, s, t, trail, true);
+      }
+      for (const h of s.foes) telegraph(c, a, h, t, s.trick?.feint, !!s.trick);
       swallow(c, a, s, t, trail);
       if (s.pin !== null) thread(c, a, s, t, ready.length > 0);
+      if (s.trick) illusion(c, a, s, s.trick, t, trail);
       for (const h of s.foes.filter((h) => h.hp > 0).sort((l, r) => l.p[1] - r.p[1]))
         drawHunter(c, a, s, h, ready.includes(h), t);
       rebound(c, a, s, t, reduced);
+      if (s.contest) carriedFire(c, a, s, s.contest, t);
       bursts(c, a, s, reduced);
+      if (s.trick) wardDebris(c, a, s.trick.lamps, t, reduced);
     },
   };
 }

@@ -49,7 +49,7 @@ function glint(c: C, x: number, y: number, s: number) {
 }
 
 /** Bird is centred on the shoulder. Its two wings fold at different points in the stroke. */
-export function bird(c: C, t: number): void {
+export function bird(c: C, t: number, sun=false): void {
   const beat = 7.4 * t;
   c.save();
   c.lineJoin = 'round';
@@ -61,18 +61,19 @@ export function bird(c: C, t: number): void {
   c.restore();
   c.save();
   c.scale(1, 0.68 + 0.32 * Math.cos(beat - 0.32));
-  paint(c, 'M6 1Q4-12-19-18L-12-10L-16-11L-6 1Z', '#e1d7f4', '#514475', 1.5);
-  paint(c, 'M6 1Q4-12-19-18L-12-12L-3-7Z', '#fffbe9');
+  paint(c, 'M6 1Q4-12-19-18L-12-10L-16-11L-6 1Z', sun?'#d95924':'#e1d7f4', '#514475', 1.5);
+  paint(c, 'M6 1Q4-12-19-18L-12-12L-3-7Z', sun?'#ffc332':'#fffbe9');
   c.restore();
-  paint(c, 'M-15 0L-2-4L5-4Q11-11 17-3L22-2L15 1Q7 10-15 0Z', '#fffcdf', '#453964', 1.8);
+  paint(c, 'M-15 0L-2-4L5-4Q11-11 17-3L22-2L15 1Q7 10-15 0Z', sun?'#ffad25':'#fffcdf', '#453964', 1.8);
+  if(sun)paint(c,'M10-6L0-16L2-10L-7-14L2-4Z','#ffba2c','#7c3741',1.1);
   paint(c, 'M5-4Q11-11 17-3L6-1L0-2Z', '#463d71');
   paint(c, 'M16-4L23-2L15 0Z', '#ffb95e');
   oval(c, 12, -4, 1.2, 1.2, ivory);
   paint(c, 'M7-1L15 0L9 3Z', '#f17d56');
   c.scale(1, 0.61 + 0.39 * Math.cos(beat));
   paint(c, 'M-7 0L-19 12L-13 11L-18 18Q3 12 7 0', '#eee8ff', '#62537e', 1.5);
-  paint(c, 'M-5 4L-18 18Q3 12 7 0L4 2Q0 8-7 10Z', '#ffedb9');
-  paint(c, 'M-8 4L-15 10L-6 7L-10 12L1 5Z', '#b8a9d1');
+  paint(c, 'M-5 4L-18 18Q3 12 7 0L4 2Q0 8-7 10Z', sun?'#ffcb37':'#ffedb9');
+  paint(c, 'M-8 4L-15 10L-6 7L-10 12L1 5Z', sun?'#e06a1b':'#b8a9d1');
   c.restore();
 }
 
