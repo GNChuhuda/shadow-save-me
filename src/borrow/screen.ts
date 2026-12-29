@@ -6,6 +6,7 @@ import type { BorrowLevel } from './levels';
 import { createCanvas } from './scene';
 import { contestCollects } from './contest';
 import { canLure } from './deception';
+import { windup } from './relay';
 
 const icons = {
   special: 'M3 7H21L16 2M21 17H3L8 22',
@@ -59,7 +60,7 @@ const clips: Record<Effect, Parameters<Sound['play']>[0]> = {
 };
 const marks = (life: number) => '<i></i>'.repeat(life);
 function markup(l: BorrowLevel) {
-  const race = l.number === 23,
+  const race = l.number === 23 || !!l.relay,
     trick = l.number === 24;
   return `<main class="br br-${l.number}">
  <div class="br-shell">
@@ -72,7 +73,8 @@ function markup(l: BorrowLevel) {
  <section class="br-frame">
  <canvas aria-label="${l.description}"></canvas>
  <div class="br-dial"><b>${race ? '左台' : '小影'}</b><span>${marks(3)}</span></div>
- <div class="br-foes">${l.pack.map((h) => `<div class="br-${h.kind}"><b>${trick ? '镇影灯' : race ? '狼台' : h.kind === 'fox' ? '赤狐' : '紫狼'}</b><span>${marks(trick ? 3 : h.hp)}</span></div>`).join('')}</div>
+ <div class="br-foes">${l.pack.filter(h => !l.relay || h.kind === 'wolf').map((h) => `<div class="br-${h.kind}"><b>${trick ? '镇影灯' : race ? '狼台' : h.kind === 'fox' ? '赤狐' : '紫狼'}</b><span>${marks(trick ? 3 : h.hp)}</span></div>`).join('')}</div>
+ ${l.relay ? '<div class="br-pass-meter" hidden><span>接火</span><i></i></div>' : ''}
  </section>
  <div class="br-status">
  <div class="br-clock">${icon('star')}<span>0 秒</span></div>
@@ -118,17 +120,32 @@ export function mountBorrow(
     dt = 0,
     settled = false;
   const finished = () => arena.mode === 'win' || arena.mode === 'loss';
-  const starred = () => (arena.contest ? arena.contest.wolf === 0 : arena.life === 3);
+  const bar = find('.br-bar');
+  const meter = level.relay ? find('.br-pass-meter') : null;
+  const starred = () => arena.relay
+    ? arena.relay.wolf === 0 && !arena.relay.mistakes
+    : arena.contest ? arena.contest.wolf === 0 : arena.life === 3;
   const extra = level.number > 22 ? btn('special') : null;
   if (extra && arena.trick) extra.querySelector('path')!.setAttribute('d', icons.ghost);
   function sync() {
     const s = arena,
       playing = s.mode === 'play',
       hit = targets(s).length > 0;
+    const race = s.contest ?? s.relay;
+    const pass = s.relay?.pass;
+    const resetting = !!s.relay?.reset;
+    if (meter) {
+      meter.hidden = !pass || !!pass.result;
+      bar.classList.toggle('br-passing', !meter.hidden);
+      if (pass) {
+        const fraction = Math.max(0, 1 - Math.max(0, pass.age - windup) / pass.duration);
+        meter.querySelector('i')!.style.transform = 'scaleX(' + fraction.toFixed(3) + ')';
+      }
+    }
     const toss = s.contest?.selected === 'white' && s.contest.stolen;
     const risky = hit && s.contest?.carrying,
       pickup = s.contest && contestCollects(s, s.contest);
-    const label =
+    const normal =
       s.mode === 'ready'
         ? '开始交锋'
         : finished()
@@ -144,6 +161,7 @@ export function mountBorrow(
                     ? '击飞灯火'
                     : '拔钉反击'
                   : '拔钉';
+    const label = resetting ? '下一盏' : pass ? '接力中' : hit && s.relay ? '拔钉传火' : normal;
     if (needle.getAttribute('aria-label') !== label) {
       needle.querySelector('span')!.textContent = label;
       needle.setAttribute('aria-label', label);
@@ -157,8 +175,8 @@ export function mountBorrow(
       const r = s.trick;
       const wait = r && Math.ceil(r.cooldown * 10) / 10;
       const spent = r?.lamps.every((l) => l.broken !== null);
-      const name = s.contest
-        ? s.contest.selected === 'white'
+      const name = race
+        ? pass ? '金乌' : race.selected === 'white'
           ? '换金乌'
           : '换白燕'
         : spent
@@ -171,17 +189,18 @@ export function mountBorrow(
         extra.setAttribute('aria-label', wait ? '虚影冷却中' : name);
         extra.title = name + ' · Q';
       }
-      extra.disabled = !playing || !!wait || !!spent;
+      extra.disabled = !playing || !!wait || !!spent || !!pass || resetting;
       extra.classList.toggle('br-lure', !!r && !extra.disabled && canLure(s, r));
     }
-    btn('turn').disabled = btn('pause').disabled = !playing;
-    needle.disabled = finished();
+    btn('pause').disabled = !playing;
+    btn('turn').disabled = !playing || resetting || !!pass?.result;
+    needle.disabled = finished() || !!pass || resetting;
     btn('reset').disabled = s.mode === 'ready';
     for (const [i, el] of life.entries()) {
-      const n = s.contest
+      const n = race
         ? i
-          ? s.contest.wolf
-          : s.contest.player
+          ? race.wolf
+          : race.player
         : i && s.trick
           ? s.trick.lamps.filter((l) => l.broken === null).length
           : i
@@ -189,7 +208,7 @@ export function mountBorrow(
             : s.life;
       if (el.dataset.n === String(n)) continue;
       el.dataset.n = String(n);
-      el.setAttribute('aria-label', s.contest ? '已送达' + n + '盏' : '剩余' + n + '点');
+      el.setAttribute('aria-label', race ? '已送达' + n + '盏' : '剩余' + n + '点');
       [...el.children].forEach((mark, index) => mark.classList.toggle('empty', index >= n));
     }
     const msg = hint(s);
@@ -217,8 +236,9 @@ export function mountBorrow(
       won = s.mode === 'win',
       result = kind === 'result',
       help = kind === 'help';
+    const race = s.contest ?? s.relay;
     const title = result
-      ? s.contest
+      ? race
         ? won
           ? '灯火归台'
           : '紫狼抢先点灯'
@@ -232,17 +252,21 @@ export function mountBorrow(
       : help
         ? level.name + '玩法'
         : '已暂停';
-    const summary = s.contest
-      ? '小影 ' + s.contest.player + '　·　紫狼 ' + s.contest.wolf
+    const summary = race
+      ? '小影 ' + race.player + '　·　紫狼 ' + race.wolf
       : '小影剩余 ' + s.life + ' 点';
-    const score = s.contest
+    const score = s.relay
+      ? starred() ? '★ 完美接力' : '☆ 零失误且零封可摘星'
+      : s.contest
       ? starred()
         ? '★ 零封紫狼'
         : '☆ 零封可摘星'
       : starred()
         ? '★ 无伤通关'
         : '☆ 无伤通关可摘星';
-    const retry = s.contest
+    const retry = s.relay
+      ? s.foes[1] ? '看红爪落在哪里，再决定是否折返' : '金线扫过空中的火才算接住'
+      : s.contest
       ? '用金乌取火，送回左台'
       : s.trick
         ? '让虚影引它撞灯，留意佯攻'
@@ -258,9 +282,15 @@ export function mountBorrow(
    <h2 id="br-title">${title}</h2>
    ${
      result
-       ? `<p>${seconds(s)} 秒　·　${won ? score : retry}</p>${s.contest ? '<p>' + summary + '</p>' : ''}`
+       ? `<p>${seconds(s)} 秒　·　${won ? score : retry}</p>${race ? '<p>' + summary + '</p>' : ''}`
        : help
-         ? s.contest
+         ? s.relay
+           ? `<p>${icon('hit')}白燕的线扫过紫狼时，拔钉击飞灵火。金圈预告接火点。</p>
+           <p>${icon('turn')}自动换金乌。让金线扫过空中的火，可折返改变接火点。落地归狼。</p>
+           ${s.foes[1] ? '<p>' + icon('ghost') + '白狐扑向红爪，出手后不再改道。连续折返两次，它会预判折返。</p>' : ''}
+           <p>${icon('special')}传火前可以换鸟调方向。接住后飞回左台，先送三盏获胜。</p>
+           <p>${icon('star')}不落地、不被抢且零封对手可摘星。</p>`
+           : s.contest
            ? `<p>${icon('special')}换鸟会钉住小影。实线指向选中的鸟，虚线指向另一只。</p>
           <p>${icon('pin')}让金乌的实线扫过灯火，拔钉取火。跟鸟飞回左台，先送三盏获胜。</p>
           <p>${icon('turn')}白燕飞得更快。折返只改变所选鸟的方向。</p>

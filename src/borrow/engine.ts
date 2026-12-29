@@ -1,5 +1,8 @@
 import type { BorrowLevel, Point, Kind } from './levels';
 import {
+  actRelay, createRelay, landRelay, relayHint, relayTargets, stepRelay, type Relay,
+} from './relay';
+import {
   actContest,
   contestAvatar,
   contestHint,
@@ -44,6 +47,7 @@ export interface Flight {
   light: boolean;
 }
 export interface Duel {
+  relay?: Relay;
   contest?: Contest;
   trick?: Trick;
   level: BorrowLevel;
@@ -92,14 +96,15 @@ export const seconds = (s: Duel) => Math.max(1, Math.ceil(s.time));
 export function createDuel(level: BorrowLevel): Duel {
   return {
     level,
+    relay: level.relay ? createRelay(level.relay) : undefined,
     contest: level.number === 23 ? createContest() : undefined,
     trick: level.number === 24 ? createTrick() : undefined,
     mode: 'ready',
     time: 0,
     clock: 0,
     life: 3,
-    angle: 3.82,
-    pin: level.number === 24 ? null : 2.42,
+    angle: level.relay ? -1.45 : 3.82,
+    pin: level.number === 24 ? null : level.relay ? Math.PI : 2.42,
     dir: 1,
     light: false,
     invincible: 0,
@@ -126,6 +131,7 @@ export function createDuel(level: BorrowLevel): Duel {
 // the same ellipse keeps the preview exact on portrait and landscape screens.
 export function targets(s: Duel): Hunter[] {
   if (s.pin === null || s.flight) return [];
+  if (s.relay) return relayTargets(s, s.relay);
   if (s.contest) return contestTargets(s, s.contest);
   if (s.trick) return trickTargets(s, s.trick);
   const a = avatar(s),
@@ -158,6 +164,7 @@ export function act(s: Duel, key: Command) {
     return;
   }
   if (s.mode !== 'play') return;
+  if (s.relay) return actRelay(s, s.relay, key);
   if (s.flight) {
     if (s.flight.t > 0.12) s.queued = key;
     return;
@@ -194,7 +201,13 @@ function fly(s: Duel, f: Flight, dt: number) {
   if (s.trick) springMemory(s.trick, f, dt);
   // Resolve the frozen preview on impact, never against a later hunter position.
   if (before < flyTime * 0.51 && f.t >= flyTime * 0.51) {
-    if (s.contest) impactContest(s, s.contest, f);
+    if (s.relay) {
+      if (f.targets.length) {
+        const wolf = f.targets[0];
+        wolf.phase = 'stun';
+        effect(s, 'hit', wolf.p);
+      }
+    } else if (s.contest) impactContest(s, s.contest, f);
     else {
       for (const h of f.targets) {
         h.hp--;
@@ -208,7 +221,8 @@ function fly(s: Duel, f: Flight, dt: number) {
   }
   if (f.t < flyTime) return;
   s.flight = null;
-  if (s.contest) landContest(s, s.contest, f);
+  if (s.relay) landRelay(s, s.relay);
+  else if (s.contest) landContest(s, s.contest, f);
   else if (!s.foes.some((h) => h.hp)) {
     s.mode = 'win';
     effect(s, 'win');
@@ -294,6 +308,7 @@ function step(s: Duel, dt: number) {
     return;
   }
   s.remaining -= dt;
+  if (s.relay) return stepRelay(s, s.relay, dt);
   if (s.contest) return stepContest(s, s.contest, dt);
   if (s.trick) return stepTrick(s, s.trick, dt);
   const speed = targets(s).length ? 0.42 : 1;
@@ -313,6 +328,7 @@ export function advance(s: Duel, seconds: number) {
 }
 
 export function hint(s: Duel): string {
+  if (s.relay) return relayHint(s, s.relay);
   if (s.contest) return contestHint(s, s.contest);
   if (s.trick) return trickHint(s, s.trick);
   if (s.mode === 'ready')

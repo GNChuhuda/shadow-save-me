@@ -44,6 +44,22 @@
   background:
     radial-gradient(ellipse at 65% 10%, #89324990, transparent 72%), linear-gradient(#231841, #101327);
 }
+.br-25 {
+  --sun: #ffdc86;
+  --shade: #24213a;
+  --shade2: #3c3453;
+  background:
+    radial-gradient(ellipse at 28% 20%, #e68c4b54, transparent 62%), linear-gradient(#39334f, #111b32);
+}
+.br-26 {
+  --sun: #98f3e6;
+  --tint: #87feed1f;
+  --line: #a8c4ff43;
+  --shade: #201d40;
+  --shade2: #333057;
+  background:
+    radial-gradient(ellipse at 68% 0, #418f9957, transparent 66%), linear-gradient(#35255e, #101530);
+}
 .br-shell {
   width: min(100%, 1392px, calc(166.666svh - 322px));
   min-width: 0;
@@ -138,7 +154,8 @@
   touch-action: none;
 }
 .br-dial,
-.br-foes {
+.br-foes,
+.br-pass-meter {
   position: absolute;
   top: 14px;
   border-radius: 20px;
@@ -166,7 +183,7 @@
 .br-dial span {
   gap: 6px;
 }
-.br-frame i {
+:is(.br-dial, .br-foes) i {
   display: block;
   width: 10px;
   height: 10px;
@@ -185,25 +202,57 @@
 .br-24 .br-fox i {
   color: #ffcb68;
 }
-.br-23 .br-frame i {
+:is(.br-23, .br-25, .br-26) :is(.br-dial, .br-foes) i {
   border-radius: 50% 50% 50% 10%;
   transform: rotate(135deg);
 }
-.br-23 .br-dial i {
+:is(.br-23, .br-25, .br-26) .br-dial i {
   color: #97ffdd;
 }
-.br-23 [data-b='pause'],
-.br-24 [data-b='pause'] {
+:is(.br-23, .br-24, .br-25, .br-26) [data-b='pause'] {
   color: var(--sun);
+}
+.br-pass-meter {
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(208px, 100% - 240px);
+  color: #ffdf8a;
+  pointer-events: none;
+}
+.br-pass-meter:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+}
+.br-pass-meter::before,
+.br-pass-meter i {
+  grid-area: 1 / 2;
+  height: 5px;
+  border-radius: 5px;
+  background: #ffe5aa3d;
+}
+.br-pass-meter::before {
+  content: '';
+}
+.br-pass-meter i {
+  transform-origin: left;
+  background: linear-gradient(90deg, #ff9e4a, #ffe98b);
 }
 .br .br-bar .br-risk {
   background: #ffad93;
   color: #3a1826;
 }
-.br .br-bar .br-take {
+.br .br-bar .br-take,
+.br .br-passing [data-b='turn'] {
   background: #ffe26b;
   color: #352126;
   box-shadow: 0 0 22px #ffc44655;
+}
+.br .br-passing button:disabled {
+  background: var(--shade2);
+  color: #eee5f5;
+  box-shadow: none;
 }
 .br .br-bar .br-lure {
   background: #83f6e2;
@@ -380,7 +429,8 @@
     border-radius: 16px;
   }
   .br-dial,
-  .br-foes {
+  .br-foes,
+  .br-pass-meter {
     top: 9px;
     min-height: 30px;
     padding: 4px 9px;
@@ -391,6 +441,9 @@
   }
   .br-foes {
     right: 9px;
+  }
+  .br-pass-meter {
+    width: min(180px, 100% - 212px);
   }
   .br-status {
     display: grid;
@@ -416,7 +469,7 @@
   .br-clock {
     font-size: 12px;
   }
-  .br-frame i {
+  :is(.br-dial, .br-foes) i {
     height: 8px;
     width: 8px;
   }
@@ -452,7 +505,8 @@
     font-size: 15px;
   }
   .br-foes,
-  .br-dial {
+  .br-dial,
+  .br-pass-meter {
     padding-inline: 6px;
   }
   .br-bar button {
@@ -463,27 +517,27 @@
   }
 }
 @media (max-width: 480px) {
-  :is(.br-23, .br-24) header [data-b='menu'] {
+  :is(.br-23, .br-24, .br-25, .br-26) header [data-b='menu'] {
     display: none;
   }
-  :is(.br-23, .br-24) header button {
+  :is(.br-23, .br-24, .br-25, .br-26) header button {
     min-width: 36px;
     padding: 5px;
   }
-  :is(.br-23, .br-24) .br-bar button {
+  :is(.br-23, .br-24, .br-25, .br-26) .br-bar button {
     font-size: 14px;
     gap: 4px;
   }
-  :is(.br-23, .br-24) .br-bar button svg {
+  :is(.br-23, .br-24, .br-25, .br-26) .br-bar button svg {
     width: 17px;
   }
 }
 @media (max-width: 355px) {
-  :is(.br-23, .br-24) .br-bar button {
+  :is(.br-23, .br-24, .br-25, .br-26) .br-bar button {
     font-size: 13px;
     padding: 3px;
   }
-  :is(.br-23, .br-24) .br-bar button[data-b='special'] svg {
+  :is(.br-23, .br-24, .br-25, .br-26) .br-bar button[data-b='special'] svg {
     display: none;
   }
 }
@@ -516,7 +570,8 @@
     border-radius: 14px;
   }
   .br-dial,
-  .br-foes {
+  .br-foes,
+  .br-pass-meter {
     top: 5px;
     padding: 2px 7px;
     font-size: 11px;
@@ -558,11 +613,14 @@
     padding: 3px 10px;
     border-radius: 15px;
   }
+  .br-shell:has(.br-pass-meter:not([hidden])) .br-clock {
+    visibility: hidden;
+  }
   .br-clock svg {
     width: 13px;
     height: 13px;
   }
-  .br-frame i {
+  :is(.br-dial, .br-foes) i {
     width: 7px;
     height: 7px;
   }
@@ -596,6 +654,9 @@
     gap: 6px;
     font-size: 14px;
     padding: 0 6px;
+  }
+  :is(.br-25, .br-26) .br-bar button {
+    min-height: 44px;
   }
   .br-dialog {
     padding: 12px 18px;

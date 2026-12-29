@@ -1,3 +1,5 @@
+import type { BorrowLevel } from './levels';
+
 export interface Arena {
   w: number;
   h: number;
@@ -6,7 +8,7 @@ export interface Arena {
   rx: number;
   ry: number;
   z: number;
-  level: 21 | 22 | 23 | 24;
+  level: BorrowLevel['number'];
 }
 
 type C = CanvasRenderingContext2D;
@@ -337,11 +339,143 @@ function foreground(c: C, a: Arena) {
   }
 }
 
+// The relay stages sit above a bank of clouds. The bridge is projected with
+// the landscape, but the sun, moon and flanking gates keep their proportions.
+function cloudBridge(c: C, a: Arena, roll: Roll) {
+  const { w, h, x } = a;
+  const moon = a.level === 26;
+  const k = Math.min(h / 600, w / 805);
+  const sky = moon
+    ? ['#0d1940', '#23568b', '#34a4b4', '#8ef0ce']
+    : ['#5f385e', '#c65b62', '#ff9c54', '#ffe5a0'];
+  fill(c, gradient(c, 0, .31 * h, ...sky), 0, 0, w, h);
+  const haze = moon ? ['#8ef0ce', '#285c91', '#171940'] : ['#ffe5a0', '#df7474', '#4d244e'];
+  fill(c, gradient(c, .31 * h, h, ...haze), 0, .31 * h, w, h);
+  const r = Math.min(h * .086, w * .089);
+  const y = h * .148;
+  const sheen = moon ? '#aafdf3' : '#fff2a3';
+  for (let i = 0; i < (moon ? 120 : 36); i++) {
+    oval(c, sheen + '94', roll() * w, roll() * h * .225, k * (.4 + 1.1 * roll()));
+  }
+  glow(c, moon ? '#7cfaffc0' : '#ffab38ee', x, y, 3.6 * r);
+  oval(c, sheen + '8a', x, y, 1.23 * r, 1.23 * r, .94);
+  oval(c, sheen + '36', x, y, 1.58 * r, 1.58 * r, .94);
+  const disc = moon ? ['#fffbe4', '#b6ffeb', '#78dff5'] : ['#fffce6', '#fff8ac', '#ffad3e'];
+  oval(c, gradient(c, y - r, y + r, ...disc), x, y, r);
+  if (moon) {
+    for (const [dx, dy, d] of [[-.61, -.19, .24], [-.44, -.51, .093], [.45, .42, .19], [.68, .1, .084]]) {
+      oval(c, '#75b5ca38', x + dx * r, y + dy * r, d * r);
+    }
+  } else {
+    // Long, sunlit wisps slice through the setting disc.
+    for (let i = 0; i < 11; i++) {
+      oval(c, '#ff9d5569', x + (roll() - .5) * 3 * r, y + r * (.08 + .095 * i), r * (1 + roll()), k);
+    }
+  }
+  c.save();
+  c.scale(w / 1000, h / 600);
+  path(c, moon ? '#3b7a9a' : '#e27b59',
+    'M0 77Q36 94 95 122L143 101L231 151L255 126L296 150L314 142L384 169L541 195L735 123L743 138L823 96L878 128L981 75L1000 80V230H0Z');
+  path(c, moon ? '#24507f' : '#a64e60',
+    'M0 92L47 122L117 173L179 142L251 186L412 207L703 205L766 168L793 174L880 120L936 147L1000 91V230H0Z');
+  fill(c, gradient(c, 127, 213, haze[0] + '00', haze[0]), 0, 127, 1000, 109);
+  c.restore();
+  for (const side of [-1, 1]) {
+    const ink = moon ? '#16234e' : '#562440';
+    const wood = moon ? '#376494' : '#9a3f4b';
+    c.save();
+    c.translate(x + side * w * .358, h * .283);
+    c.scale(-side * k, k);
+    // Narrow, backlit arches support a high gallery on either side.
+    for (let i = -3; i <= 5; i++) {
+      c.save();
+      c.translate(62 * i, 0);
+      path(c, ink, 'M-32-5H32V120H24V46Q23 13 0 12Q-23 13-24 46V120H-32Z');
+      path(c, wood, 'M-24 120V46Q-22 12 0 12Q-13 14-17 46V120Z');
+      path(c, ink, 'M-32-13H32V-10H-32ZM-32-11H-28V-3H-32ZM-2-11H2V-3H-2Z');
+      fill(c, sheen, -32, -14, 64, 1);
+      oval(c, sheen, 0, 3, 2);
+      c.restore();
+    }
+    fill(c, gradient(c, 34, 115, haze[0] + '00', haze[0]), -218, 34, 560, 88);
+    for (const dx of [-28, 28]) {
+      fill(c, ink, dx - 4, -73, 8, 71);
+      fill(c, wood, dx - 2, -65, 3, 54);
+      fill(c, sheen, dx - 5, -24, 10, 2);
+      fill(c, ink, dx - 7, -16, 14, 14);
+    }
+    path(c, ink, 'M-41-48H41V-43H-41ZM-47-67Q0-53 47-67L40-56Q0-45-40-56Z');
+    path(c, sheen, 'M-47-67Q0-53 47-67', 1.6);
+    path(c, wood, 'M-36-57Q0-47 36-57L31-52Q0-43-31-52Z');
+    if (!moon) {
+      path(c, ink, 'M-53-64Q-34-63-19-83H19Q34-63 53-64L43-58H-43Z');
+      path(c, wood, 'M-45-63Q-20-65-16-81H16L29-63Z');
+      path(c, sheen, 'M-53-64Q-34-63-19-83H19Q34-63 53-64', 1.6);
+    }
+    for (const dx of [-40, 40]) {
+      fill(c, ink, dx - .65, -55, 1.3, 17);
+      fill(c, ink, dx - 3, -38, 6, 14);
+      glow(c, moon ? '#77f7ff96' : '#ff9c3791', dx, -31, 16);
+      oval(c, sheen, dx, -31, 4, 6);
+    }
+    fill(c, ink, -8, -53, 16, 21);
+    path(c, sheen, 'M0-47L4-42L0-37L-4-42Z');
+    c.restore();
+    for (let i = 0; i < 16; i++) {
+      cloud(c, x + side * w * (.36 + .23 * roll()), h * (.334 + i * .047),
+        w * (.26 + .4 * roll()), h * (.053 + .063 * roll()), haze[i < 5 ? 0 : i < 10 ? 1 : 2] + 'ba');
+    }
+  }
+}
+
+// Polished inlaid stone instead of roof tiles. Use the actual track
+// ellipse for the rim so the luminous grooves sit under both birds.
+function relayDais(c: C, a: Arena) {
+  const { x, y, rx, ry, z } = a;
+  const moon = a.level === 26;
+  const vein = moon ? '#92f8ed' : '#ffdb8b';
+  const rim = moon ? '#287088' : '#a75b52';
+  const depth = Math.min(15 * z, ry * .1);
+  for (const [d, color] of [[1, '#16142c'], [.8, rim], [.73, '#191534'], [.29, rim]] as const) {
+    oval(c, color, x, y + d * depth, 1.151 * rx, 1.151 * ry);
+  }
+  c.save();
+  c.translate(x, y);
+  c.scale(rx / 200, ry / 200);
+  const glaze = moon ? ['#215170', '#222f5d', '#1c2046'] : ['#754164', '#463058', '#252143'];
+  oval(c, gradient(c, -200, 213, ...glaze), 0, 0, 230);
+  oval(c, '#11172dcc', 0, 0, 213, 213, 32);
+  oval(c, vein, 0, 0, 230, 230, 1.7);
+  oval(c, vein + 'b6', 0, 0, 201, 201, 1.5);
+  oval(c, vein + '47', 0, 0, 191, 191, 1.2);
+  for (let i = 0; i < 24; i++) {
+    path(c, vein + '22', 'M0-207L17-217L0-226L-17-217Z');
+    path(c, vein + 'a9', moon ? 'M-26-211Q-8-211-5-224L0-218L5-224Q8-211 26-211' : 'M-26-211L0-224L26-211', 1.35);
+    path(c, vein, moon ? 'M-6-216L0-213L6-216L0-208Z' : 'M0-221L4-216L0-212L-4-216Z');
+    c.rotate(tau / 24);
+  }
+  // Opposing feather and tail silhouettes chased into the stone.
+  for (let i = 0; i < 8; i++) {
+    const curl = moon ? 'M0-33Q-12-82 58-133Q4-98 0-33Z' : 'M0-33Q-11-88 45-128L38-92L32-107Q8-81 0-33Z';
+    path(c, vein + '0b', curl);
+    path(c, vein + '16', curl, 1);
+    c.rotate(tau / 8);
+  }
+  for (const d of [28, 153, 158]) oval(c, vein + '1b', 0, 0, d, d, 1);
+  c.restore();
+}
+
 export function paintScenery(c: C, a: Arena) {
   let seed = a.level;
   const roll = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   c.save();
   c.lineJoin = c.lineCap = 'round';
+  if (a.level === 25 || a.level === 26) {
+    cloudBridge(c, a, roll);
+    relayDais(c, a);
+    c.restore();
+    return;
+  }
   if (a.level === 23) cloudTemple(c, a, roll);
   else {
     sky(c, a, roll);
@@ -364,7 +498,81 @@ function skyLantern(c: C, x: number, y: number, scale: number, phase: number) {
   c.restore();
 }
 
+let foxLight: Path2D | undefined;
+function relayLight(c: C, a: Arena, t: number) {
+  const { w, h, x, y, rx, ry, z } = a;
+  const moon = a.level === 26;
+  c.save();
+  // Let the hanging lights drift behind the platform, away from the gold thread.
+  c.beginPath();
+  c.ellipse(x, y, 1.16 * rx, 1.16 * ry, 0, 0, tau);
+  c.rect(0, 0, w, h);
+  c.clip('evenodd');
+  if (moon) {
+    // Two ribbons of aurora. The lower hem is brightest, with a soft
+    // falloff towards the sky. Vertices are shared by fill and highlight.
+    for (let i = 0; i < 2; i++) {
+      const ink = i ? '#9d93ff' : '#52f1d4';
+      const ribbon = new Path2D();
+      for (let j = 0; j <= 72; j++) {
+        const u = j / 72;
+        const wave = .044 * sin(9 * u + i * 2.3 + t * .28) + .014 * sin(22 * u - t * .21);
+        ribbon.lineTo(w * u, h * (.11 + wave - i * .055));
+      }
+      c.strokeStyle = ink + '5d';
+      c.lineWidth = z;
+      c.stroke(ribbon);
+      ribbon.lineTo(w, 0);
+      ribbon.lineTo(0, 0);
+      c.fillStyle = gradient(c, 0, h * .15, ink + '00', ink + '34', ink + '72');
+      c.fill(ribbon);
+    }
+  }
+  for (let i = 0; i < 7; i++) {
+    const drift = (i * .418 + t * (.007 + i * .001)) % 1;
+    cloud(c, (drift * 1.58 - .29) * w, (.178 + i * .031) * h,
+      w * (.24 + i * .046), h * (.017 + i * .004), moon ? '#9eefff43' : '#ffe5ae6f');
+  }
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 8; j++) {
+      const phase = .87 * t + j * 4.1 + side;
+      const u = (j * .387 + t * .022 + side * .081 + 1) % 1;
+      const px = x + side * w * (.19 + .3 * ((j * 3) % 8) / 7) + z * 9 * sin(phase);
+      const py = h * (.42 - .45 * u);
+      const size = (.48 + .19 * (j % 4)) * z;
+      c.globalAlpha = Math.min(1, u * 8, (1 - u) * 9);
+      if (moon) {
+        foxLight ??= new Path2D('M0 4Q-7 1-3-5Q0-7-1-15Q4-10 3-3L5-6Q7 2 0 4Z');
+        c.save();
+        c.translate(px, py);
+        c.rotate(.28 * sin(phase * 2));
+        c.scale(size, size);
+        glow(c, '#58eeffcc', 0, 0, 20);
+        c.fillStyle = '#5ff1fc';
+        c.fill(foxLight);
+        oval(c, '#efffff', 0, 0, 2.4, 3.5);
+        c.restore();
+      } else skyLantern(c, px, py, size, phase);
+    }
+  }
+  c.restore();
+  c.save();
+  c.translate(x, y);
+  c.scale(rx, ry);
+  c.beginPath();
+  c.arc(0, 0, 1.15, 0, tau);
+  c.clip();
+  // Small shifts in the reflected sky follow the overhead light, keeping
+  // the playing surface dark enough for the pass and interception markers.
+  c.translate(.26 * sin(.24 * t), -.98);
+  c.rotate(.13 * sin(.34 * t));
+  c.scale(.47, 1.64);
+  glow(c, moon ? '#5eefff42' : '#ffa44756', 0, 0, 1);
+  c.restore();
+}
+
 export function paintLight(c: C, a: Arena, t: number) {
+  if (a.level === 25 || a.level === 26) return relayLight(c, a, t);
   const { h, w, x, y, rx, ry, z } = a;
   const night = a.level === 22 || a.level === 24;
   c.save();

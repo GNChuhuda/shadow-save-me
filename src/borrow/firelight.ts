@@ -9,6 +9,7 @@ import {
   tossLanding,
   tossTime,
   type Contest,
+  type Flock,
 } from './contest';
 import { avatar, clamp, ease, flyTime, mix, type Duel } from './engine';
 import type { Point } from './levels';
@@ -18,7 +19,7 @@ const violet = '#d9a7ff';
 const arcHeight = 45;
 let ember: Path2D, core: Path2D, roof: Path2D;
 
-function flame(c: C, p: Point, size: number, t: number) {
+export function flame(c: C, p: Point, size: number, t: number) {
   ember ??= new Path2D('M0 2Q-15 1-10-16L-6-10Q0-16-2-27Q8-21 6-11L11-16Q14 1 0 2Z');
   core ??= new Path2D('M0 1Q-8-1-6-9L-3-6Q1-9 2-16Q10-4 0 1Z');
   c.save();
@@ -46,7 +47,7 @@ function flame(c: C, p: Point, size: number, t: number) {
 
 // Three little glass lanterns count deliveries. The inlaid ring marks the
 // actual hand-off range, including on the foreshortened side of the roof.
-function altar(c: C, a: Arena, r: Contest, ours: boolean, t: number) {
+export function altar(c: C, a: Arena, r: Flock, ours: boolean, t: number) {
   roof ??= new Path2D('M-24-29Q-12-28 0-37Q12-28 24-29L19-24H-19Z');
   const p = map(a, ours ? home : den);
   const ink = ours ? mint : violet;
@@ -183,7 +184,7 @@ function brazier(a: Arena, p: Point, t: number): Point {
   return [p[0] + side * 24 * z, p[1] - (10 + Math.sin(t * 4) * 1.7) * z];
 }
 
-function cargo(c: C, a: Arena, p: Point, color: string, t: number) {
+export function cargo(c: C, a: Arena, p: Point, color: string, t: number) {
   const z = a.z;
   const end = brazier(a, p, t);
   line(c, [(p[0] + end[0]) / 2, p[1] - 6 * z], end, color, 2.5 * z);
@@ -210,7 +211,10 @@ export function carriedFire(c: C, a: Arena, s: Duel, r: Contest, t: number, redu
     }
     flame(c, arc(reduced ? 1 : u), z, t);
   }
-  if (!r.carrying) return;
+  if (r.carrying) playerCargo(c, a, s, t);
+}
+
+export function playerCargo(c: C, a: Arena, s: Duel, t: number) {
   const f = s.flight;
   const u = f ? clamp(f.t / flyTime) : 0;
   const p = f ? mix(f.from, f.to, ease(u)) : avatar(s);

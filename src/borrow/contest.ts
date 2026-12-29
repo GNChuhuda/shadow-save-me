@@ -38,7 +38,7 @@ export interface Fire {
   wait: number;
   launchedFrom?: Point;
 }
-export interface Contest {
+export interface Flock {
   selected: 'white' | 'gold';
   other: number;
   otherDir: number;
@@ -46,12 +46,14 @@ export interface Contest {
   wolf: number;
   carrying: boolean;
   stolen: boolean;
+  goal: Point;
+}
+export interface Contest extends Flock {
   fires: Fire[];
   next: number;
   taking?: Fire;
   landing?: Point;
   intent: 'seek' | 'steal' | 'deliver' | 'dodge' | 'stun';
-  goal: Point;
   rethink: number;
   wary: number;
 }
@@ -74,8 +76,20 @@ export function createContest(): Contest {
   };
 }
 
-export function contestSpeed(s: Duel, r: Contest) {
+export function contestSpeed(s: Duel, r: Flock) {
   return r.selected === 'gold' ? goldSpeed : s.level.speed;
+}
+
+export function advanceBirds(s: Duel, r: Flock, tick: number) {
+  s.clock += tick;
+  s.angle = (s.angle + s.dir * contestSpeed(s, r) * tick) % tau;
+  r.other = (r.other + r.otherDir * (r.selected === 'gold' ? s.level.speed : goldSpeed) * tick) % tau;
+}
+
+export function swapBirds(s: Duel, r: Flock) {
+  [s.angle, r.other] = [r.other, s.angle];
+  [s.dir, r.otherDir] = [r.otherDir, s.dir];
+  r.selected = r.selected === 'gold' ? 'white' : 'gold';
 }
 
 export function contestAvatar(s: Duel, _r: Contest) {
@@ -83,7 +97,7 @@ export function contestAvatar(s: Duel, _r: Contest) {
 }
 
 // Distance to the finite rebound, including a grab at either end of the line.
-function project(a: Point, b: Point, p: Point): { t: number; distance: number } {
+export function project(a: Point, b: Point, p: Point): { t: number; distance: number } {
   const v = sub(b, a);
   const n = dot(v, v);
   if (n < 0.06) return { t: 0, distance: Infinity };
@@ -171,9 +185,7 @@ export function actContest(s: Duel, r: Contest, key: Command) {
     if (key === 'pin') return;
   }
   if (key === 'special') {
-    [s.angle, r.other] = [r.other, s.angle];
-    [s.dir, r.otherDir] = [r.otherDir, s.dir];
-    r.selected = r.selected === 'gold' ? 'white' : 'gold';
+    swapBirds(s, r);
     effect(s, 'turn', circle(s.angle));
     return;
   }
@@ -340,9 +352,7 @@ export function stepToss(s: Duel, r: Contest, dt: number) {
 
 export function stepContest(s: Duel, r: Contest, dt: number) {
   const tick = dt * (contestCollects(s, r) ? 0.44 : contestTargets(s, r).length ? 0.68 : 1);
-  s.clock += tick;
-  s.angle = (s.angle + s.dir * contestSpeed(s, r) * tick) % tau;
-  r.other = (r.other + r.otherDir * (r.selected === 'gold' ? s.level.speed : goldSpeed) * tick) % tau;
+  advanceBirds(s, r, tick);
   for (const fire of r.fires) {
     if (!fire.launchedFrom) fire.wait = Math.max(0, fire.wait - tick);
   }

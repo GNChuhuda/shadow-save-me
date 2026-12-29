@@ -57,7 +57,7 @@ function ward(x: number, y: number): string {
   </g>`;
 }
 
-const whiteFox = `<g transform="translate(113 88)">
+const whiteFox = `
   <ellipse cy="2" rx="23" ry="6" fill="#271f46"/>
   <path d="M5-4Q20-7 17-22Q13-37 32-37Q26-34 29-24Q32-11 18-5Q29-16 39-11Q36-1 5-1Z"
     fill="#d6daff" stroke="#fff9f0" stroke-width="1.8"/>
@@ -67,8 +67,46 @@ const whiteFox = `<g transform="translate(113 88)">
   <path d="M-18-34L-10-28L-16-24ZM15-34L7-28L12-24ZM-4-26L0-21L-4-16L-8-21Z" fill="#c076ae"/>
   <path d="M-16-21L-5-17L-12-15ZM10-21L-1-17L6-15ZM-7-10H0L-3-7Z" fill="#472558"/>
   <path d="M-14-19L-9-17M8-19L3-17" stroke="#ff604a" stroke-width="2"/>
-  <path d="M-15-12L-5-9L-11-8ZM12-12L1-9L8-8Z" fill="#e48089"/>
-</g>`;
+  <path d="M-15-12L-5-9L-11-8ZM12-12L1-9L8-8Z" fill="#e48089"/>`;
+
+function relaySky(intercept: boolean): string {
+  const id = intercept ? 'intercept' : 'relay';
+  const [sky, haze, ridge, roof] = intercept
+    ? ['#23194f', '#bd6296', '#593671', '#312350']
+    : ['#21617e', '#ffbd73', '#4a6984', '#214563'];
+  return `<defs>
+    <linearGradient id="${id}-sky" x2="0" y2="1">
+      <stop stop-color="${sky}"/><stop offset="1" stop-color="${haze}"/>
+    </linearGradient>
+    <radialGradient id="${id}-fire"><stop stop-color="#ffde75"/><stop offset="1" stop-color="#ff8039" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="210" height="118" fill="${roof}"/>
+  <rect width="210" height="80" fill="url(#${id}-sky)"/>
+  <circle cx="59" cy="47" r="30" fill="#ffdfa3" opacity=".15"/>
+  <circle cx="59" cy="47" r="21" fill="${intercept ? '#e6d5ff' : '#ffecab'}"/>
+  <path d="M0 47L22 39L44 57L67 40L88 53L119 32L151 54L184 35L210 51V80H0Z" fill="${ridge}"/>
+  <path d="M0 60L33 51L64 65L92 50L138 61L176 48L210 60V80H0Z" fill="${roof}"/>
+  <g fill="${roof}">
+    <g transform="translate(12 30) scale(.73)">${skyline}</g>
+    <g transform="translate(194 34) scale(.63)">${skyline}</g>
+  </g>
+  <ellipse cx="105" cy="102" rx="116" ry="35" fill="${ridge}" stroke="${haze}" stroke-width="2"/>
+  <ellipse cx="105" cy="99" rx="94" ry="25" fill="${roof}" stroke="${haze}" stroke-width="1.6"/>
+  <path d="M49 98L167 27" stroke="#ffb141" stroke-width="5"/>
+  <path d="M49 98L167 27" stroke="#fff8af" stroke-width="2"/>
+  <path d="M49 98L43 21" stroke="#abf8fc" stroke-width="2" stroke-dasharray="4 3"/>
+  ${swallow(43, 21, false)}${swallow(167, 27, true)}`;
+}
+
+function passFire(id: 'relay' | 'intercept', x: number, y: number): string {
+  return `<path d="M58 65Q83 -5 ${x} ${y}" stroke="#ff9048" stroke-width="4" stroke-linecap="round"/>
+  <path d="M58 65Q83 -5 ${x} ${y}" stroke="#ffefa1" stroke-width="2" stroke-dasharray="4 4"/>
+  <g transform="translate(${x} ${y})">
+    <circle r="29" fill="url(#${id}-fire)"/>
+    <path d="M10 6Q4 13 -7 7Q-13 3 -15 -8L-8 -5L-13 -19Q0 -16 4 -6L7 -11Q15 -4 10 6Z" fill="#fc682e" stroke="#ffefaa" stroke-width="2"/>
+    <path d="M6 5Q-1 9 -5 -2L0 0L-2 -7Q8 -1 6 5Z" fill="#fff7b3"/>
+  </g>`;
+}
 
 function arena(night: boolean): string {
   const id = night ? 'chase' : 'hunt';
@@ -195,7 +233,28 @@ export const borrowArtwork = {
       <path d="M-2-12V-8M5-12V-8" stroke="#e4ffff" stroke-width="2.5" stroke-linecap="round"/>
       <path d="M-17-13H-26M-13-7H-29M-17-1H-22" stroke="#8afff4" stroke-width="1.8"/>
     </g>
-    ${whiteFox}
+    <g transform="translate(113 88)">${whiteFox}</g>
+    ${shadow}`,
+  },
+  25: {
+    theme: '空中接力', accent: '#ffcb73',
+    scene: `${relaySky(false)}
+    <path d="M125 56Q157 52 169 35M127 63Q149 64 161 54" stroke="#ffe293" stroke-width="2" stroke-linecap="round"/>
+    <path d="M82 15V23M78 19H86M134 20V28M130 24H138M134 67V75M130 71H138" stroke="#fffed7" stroke-width="2"/>
+    <g transform="translate(161 99) scale(-1 1)">${wolf}</g>
+    ${passFire('relay', 118, 54)}
+    ${shadow}`,
+  },
+  26: {
+    theme: '骗过白狐', accent: '#ffa5bd',
+    scene: `${relaySky(true)}
+    <path d="M72 10V16M69 13H75M128 9V17M124 13H132M183 53V59M180 56H186" stroke="#f4e8ff" stroke-width="1.5"/>
+    <g transform="translate(171 99) scale(-.84 .84)">${wolf}</g>
+    <path d="M101 85L123 54" stroke="#ff617d" stroke-width="3" stroke-dasharray="4 3"/>
+    <ellipse cx="123" cy="54" rx="20" ry="15" fill="#5b2146" stroke="#ff8491" stroke-width="2.4"/>
+    <path d="M120 47L114 59M127 46L120 61M133 48L127 60" stroke="#ff8391" stroke-width="3" stroke-linecap="round"/>
+    <g transform="translate(104 106) scale(.94)">${whiteFox}</g>
+    ${passFire('intercept', 96, 32)}
     ${shadow}`,
   },
 };
