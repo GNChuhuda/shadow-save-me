@@ -21,6 +21,8 @@ export const den: Point = [1, 0];
 export const fireRadius = 0.19;
 export const altarRadius = 0.24;
 export const denRadius = 0.14;
+export const tossTime = 0.48;
+const dropRadius = 0.74;
 const goldSpeed = 0.69;
 // Five flames total. Two start on the altar; each of the first three scores
 // lights a new one. At 2–2 the last flame is the only route to victory.
@@ -34,6 +36,7 @@ const ways: readonly Point[] = [
 export interface Fire {
   p: Point;
   wait: number;
+  launchedFrom?: Point;
 }
 export interface Contest {
   selected: 'white' | 'gold';
@@ -46,6 +49,7 @@ export interface Contest {
   fires: Fire[];
   next: number;
   taking?: Fire;
+  landing?: Point;
   intent: 'seek' | 'steal' | 'deliver' | 'dodge' | 'stun';
   goal: Point;
   rethink: number;
@@ -114,6 +118,47 @@ export function contestTargets(s: Duel, _r: Contest): Hunter[] {
   return project(circle(s.pin), circle(s.angle), h.p).distance <= radius ? [h] : [];
 }
 
+function insideField(p: Point): Point {
+  const size = Math.hypot(...p);
+  return size > dropRadius ? mix([0, 0], p, dropRadius / size) : p;
+}
+
+export function tossLanding(s: Duel, r: Contest): Point | undefined {
+  if (s.flight) return r.landing;
+  if (r.selected !== 'white' || !r.stolen || s.pin === null || !contestTargets(s, r).length) return;
+  const start = circle(s.pin);
+  const [dx, dy] = sub(circle(s.angle), start);
+  const angle = Math.atan2(dy, dx);
+  const wolf = s.foes[0].p;
+  const occupied = r.carrying ? insideField(start) : r.fires[0]?.p;
+  const separation = fireRadius * 2;
+  // Follow the strike, bouncing back along the same line at the rim.
+  for (const offset of [0, Math.PI]) {
+    const [x, y] = circle(angle + offset);
+    let p = insideField([wolf[0] + x * 0.8, wolf[1] + y * 0.8]);
+    if (dist(p, wolf) < 0.6) continue;
+    if (occupied) {
+      const gap = dist(p, occupied);
+      if (gap < separation) {
+        // Ease apart nearby rings as the aim moves past another flame.
+        if (gap < 0.001) continue;
+        p = insideField(mix(occupied, p, (separation + 0.01) / gap));
+        if (dist(p, wolf) < 0.6 || dist(p, wolf) > 0.9 || dist(p, occupied) < separation) continue;
+      }
+    }
+    return p;
+  }
+  // Both inward diagonals fit inside the field even from the rim. The
+  // only other flame cannot cover both, so use the clearer side.
+  const inward = Math.atan2(-wolf[1], -wolf[0]);
+  const diagonal = (offset: number): Point => {
+    const [x, y] = circle(inward + offset);
+    return [wolf[0] + x * dropRadius, wolf[1] + y * dropRadius];
+  };
+  const left = diagonal(Math.PI / 4);
+  return occupied && dist(left, occupied) < separation ? diagonal(-Math.PI / 4) : left;
+}
+
 export function actContest(s: Duel, r: Contest, key: Command) {
   if (key === 'turn') {
     s.dir *= -1;
@@ -134,6 +179,7 @@ export function actContest(s: Duel, r: Contest, key: Command) {
   }
   // The chosen bird, any pickup, and the target are locked on the same frame.
   r.taking = collectible(s, r);
+  r.landing = tossLanding(s, r);
   s.flight = {
     from: circle(s.pin),
     to: circle(s.angle),
@@ -147,8 +193,7 @@ export function actContest(s: Duel, r: Contest, key: Command) {
 
 function drop(r: Contest, p: Point) {
   // Keep dropped lights off the rim so another rebound can collect them.
-  const size = Math.hypot(...p);
-  r.fires.push({ p: size > 0.74 ? mix([0, 0], p, 0.74 / size) : p, wait: 0.26 });
+  r.fires.push({ p: insideField(p), wait: 0.26 });
 }
 
 export function impactContest(s: Duel, r: Contest, f: Flight) {
@@ -157,9 +202,13 @@ export function impactContest(s: Duel, r: Contest, f: Flight) {
     if (r.carrying) {
       drop(r, f.from);
       say(s, '出手丢火 · 可再次取回', 1.2);
-    } else if (r.stolen) say(s, '紫狼掉火 · 快用金乌接住', 1.2);
+    } else if (r.landing) say(s, '灯火已击飞 · 金乌可取回', 1.2);
+    else if (r.stolen) say(s, '紫狼掉火 · 快用金乌接住', 1.2);
     else say(s, '紫狼眩晕', 0.8);
-    if (r.stolen) drop(r, h.p);
+    if (r.landing) {
+      r.fires.push({ p: r.landing, wait: tossTime, launchedFrom: h.p });
+      r.landing = undefined;
+    } else if (r.stolen) drop(r, h.p);
     r.carrying = r.stolen = false;
     h.phase = 'stun';
     h.timer = 2.8;
@@ -277,12 +326,26 @@ function wolfStep(s: Duel, r: Contest, dt: number) {
   chooseGoal(s, r, h);
 }
 
+// A launched flame keeps moving during the rest of the bird's rebound.
+export function stepToss(s: Duel, r: Contest, dt: number) {
+  for (const fire of r.fires) {
+    if (!fire.launchedFrom) continue;
+    fire.wait = Math.max(0, fire.wait - dt);
+    if (!fire.wait) {
+      fire.launchedFrom = undefined;
+      effect(s, 'shine', fire.p);
+    }
+  }
+}
+
 export function stepContest(s: Duel, r: Contest, dt: number) {
   const tick = dt * (contestCollects(s, r) ? 0.44 : contestTargets(s, r).length ? 0.68 : 1);
   s.clock += tick;
   s.angle = (s.angle + s.dir * contestSpeed(s, r) * tick) % tau;
   r.other = (r.other + r.otherDir * (r.selected === 'gold' ? s.level.speed : goldSpeed) * tick) % tau;
-  for (const fire of r.fires) fire.wait = Math.max(0, fire.wait - tick);
+  for (const fire of r.fires) {
+    if (!fire.launchedFrom) fire.wait = Math.max(0, fire.wait - tick);
+  }
   deliver(s, r);
   if (s.mode === 'play') wolfStep(s, r, tick);
 }
@@ -295,6 +358,7 @@ export function contestHint(s: Duel, r: Contest): string {
   const attack = contestTargets(s, r).length > 0;
   if (r.carrying && attack) return '反击会丢火 · 等一等或换影';
   if (contestCollects(s, r)) return attack ? '一击取火 · 同时击晕紫狼' : '金线碰到灯火 · 拔钉取火';
+  if (attack && r.stolen && r.selected === 'white') return '白燕击飞灯火 · 金圈是落点';
   if (s.remaining > 0) return s.notice;
   if (r.carrying) {
     if (r.intent === 'steal') return '紫狼来抢火了 · 换影避开';
@@ -302,6 +366,7 @@ export function contestHint(s: Duel, r: Contest): string {
     return '带火飞到左台 · 可折返抄近路';
   }
   if (attack && r.stolen) return '截住紫狼 · 拔钉打落灯火';
+  if (r.stolen && r.selected === 'white') return '瞄准紫狼 · 白燕能击飞灯火';
   if (!r.fires.length && r.stolen) return '最后一盏 · 回弹拦截紫狼';
   if (r.selected === 'white') return '换金乌 · 用实线穿过灯火';
   if (s.pin === null) return '钉住小影 · 拉线取火';

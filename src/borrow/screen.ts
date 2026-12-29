@@ -125,6 +125,7 @@ export function mountBorrow(
     const s = arena,
       playing = s.mode === 'play',
       hit = targets(s).length > 0;
+    const toss = s.contest?.selected === 'white' && s.contest.stolen;
     const risky = hit && s.contest?.carrying,
       pickup = s.contest && contestCollects(s, s.contest);
     const label =
@@ -139,7 +140,9 @@ export function mountBorrow(
               : pickup
                 ? '拔钉取火'
                 : hit
-                  ? '拔钉反击'
+                  ? toss
+                    ? '击飞灯火'
+                    : '拔钉反击'
                   : '拔钉';
     if (needle.getAttribute('aria-label') !== label) {
       needle.querySelector('span')!.textContent = label;
@@ -260,8 +263,9 @@ export function mountBorrow(
          ? s.contest
            ? `<p>${icon('special')}换鸟会钉住小影。实线指向选中的鸟，虚线指向另一只。</p>
           <p>${icon('pin')}让金乌的实线扫过灯火，拔钉取火。跟鸟飞回左台，先送三盏获胜。</p>
-          <p>${icon('turn')}白燕更快，折返只改变所选鸟的方向。紫狼会追着你抢火。</p>
-          <p>${icon('hit')}反击能打落狼的火，自己的也会掉。零封紫狼可摘星。</p>`
+          <p>${icon('turn')}白燕飞得更快。折返只改变所选鸟的方向。</p>
+          <p>${icon('hit')}击中携火的紫狼，白燕把火弹到金圈，金乌让火就地掉落。反击也会掉自己的火。</p>
+          <p>${icon('star')}零封紫狼可摘星。</p>`
            : s.trick
              ? `<p>${icon('ghost')}飞过亮灯的金弧后放虚影。它会重走你刚才两秒的路线，引白狐撞灯。</p>
           <p>${icon('pin')}紫眼竖耳是佯攻，钉在灯下稳住。红眼冲锋时拔钉，让白狐撞灯。</p>

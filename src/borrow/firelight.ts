@@ -1,10 +1,21 @@
 import { glow, gold, line, map, mint, oval, spark, type C } from './art';
-import { altarRadius, collectible, den, denRadius, fireRadius, home, type Contest } from './contest';
+import {
+  altarRadius,
+  collectible,
+  den,
+  denRadius,
+  fireRadius,
+  home,
+  tossLanding,
+  tossTime,
+  type Contest,
+} from './contest';
 import { avatar, clamp, ease, flyTime, mix, type Duel } from './engine';
 import type { Point } from './levels';
 import type { Arena } from './scenery';
 
 const violet = '#d9a7ff';
+const arcHeight = 45;
 let ember: Path2D, core: Path2D, roof: Path2D;
 
 function flame(c: C, p: Point, size: number, t: number) {
@@ -97,7 +108,21 @@ function wolfTrail(c: C, a: Arena, s: Duel, r: Contest, t: number) {
   c.restore();
 }
 
-export function fieldFire(c: C, a: Arena, s: Duel, r: Contest, t: number) {
+function landingRing(c: C, a: Arena, p: Point, t: number) {
+  const z = a.z;
+  c.save();
+  glow(c, p, 30 * z, '#ffa12682');
+  oval(c, p, 16 * z, 7 * z, '#53233fca', '#fff0a5', 2.2 * z);
+  oval(c, p, 10 * z, 4 * z, '', gold, 1.5 * z);
+  const y = p[1] - (11 + 2 * Math.sin(7 * t)) * z;
+  for (const side of [-1, 1]) {
+    line(c, [p[0] + side * 6 * z, y - 6 * z], [p[0], y], '#452338', 5 * z);
+    line(c, [p[0] + side * 6 * z, y - 6 * z], [p[0], y], '#ffe675', 2.8 * z);
+  }
+  c.restore();
+}
+
+export function fieldFire(c: C, a: Arena, s: Duel, r: Contest, t: number, trail: boolean) {
   altar(c, a, r, true, t);
   altar(c, a, r, false, t);
   wolfTrail(c, a, s, r, t);
@@ -105,8 +130,30 @@ export function fieldFire(c: C, a: Arena, s: Duel, r: Contest, t: number) {
   const rx = fireRadius * a.rx;
   const ry = fireRadius * a.ry;
   const z = a.z;
+  const landing = tossLanding(s, r);
+  if (landing) {
+    const end = map(a, landing);
+    if (trail) {
+      const start = brazier(a, map(a, s.foes[0].p), t);
+      c.save();
+      c.setLineDash([2 * z, 6 * z]);
+      c.lineDashOffset = -t * 18 * z;
+      c.beginPath();
+      c.moveTo(...start);
+      c.quadraticCurveTo((start[0] + end[0]) / 2, (start[1] + end[1]) / 2 - 2 * arcHeight * z, ...end);
+      c.strokeStyle = '#ffdf7fde';
+      c.lineWidth = 2.4 * z;
+      c.stroke();
+      c.restore();
+    }
+    landingRing(c, a, end, t);
+  }
   r.fires.forEach((fire, i) => {
     const p = map(a, fire.p);
+    if (fire.launchedFrom) {
+      landingRing(c, a, p, t);
+      return;
+    }
     const pulse = t + i * 2.3;
     const hot = fire === selected;
     c.save();
@@ -129,18 +176,40 @@ export function fieldFire(c: C, a: Arena, s: Duel, r: Contest, t: number) {
   });
 }
 
-function cargo(c: C, a: Arena, p: Point, color: string, t: number) {
+function brazier(a: Arena, p: Point, t: number): Point {
   const z = a.z;
   // Offset the hanging brazier so the face and the carrier remain readable.
   const side = p[0] > a.w - 42 * z ? -1 : 1;
-  const end: Point = [p[0] + side * 24 * z, p[1] - (10 + Math.sin(t * 4) * 1.7) * z];
-  line(c, [p[0] + side * 12 * z, p[1] - 6 * z], end, color, 2.5 * z);
+  return [p[0] + side * 24 * z, p[1] - (10 + Math.sin(t * 4) * 1.7) * z];
+}
+
+function cargo(c: C, a: Arena, p: Point, color: string, t: number) {
+  const z = a.z;
+  const end = brazier(a, p, t);
+  line(c, [(p[0] + end[0]) / 2, p[1] - 6 * z], end, color, 2.5 * z);
   oval(c, end, 10 * z, 4 * z, '#362246', color, z * 1.8);
   flame(c, [end[0], end[1] - 2 * z], z * 0.85, t);
 }
 
-export function carriedFire(c: C, a: Arena, s: Duel, r: Contest, t: number) {
+export function carriedFire(c: C, a: Arena, s: Duel, r: Contest, t: number, reduced: boolean) {
   if (r.stolen) cargo(c, a, map(a, s.foes[0].p), violet, t);
+  for (const fire of r.fires) {
+    if (!fire.launchedFrom) continue;
+    const start = brazier(a, map(a, fire.launchedFrom), t);
+    const end = map(a, fire.p);
+    const z = a.z;
+    const u = 1 - fire.wait / tossTime;
+    const arc = (v: number): Point => {
+      const [x, y] = mix(start, end, v);
+      return [x, y - z * (3 + 4 * arcHeight * v * (1 - v))];
+    };
+    if (!reduced) {
+      for (let i = 1; i <= 7 && i * 0.035 < u; i++) {
+        spark(c, arc(u - i * 0.035), (9 - i) * z, i < 4 ? '#fff9c7' : '#ffaf45');
+      }
+    }
+    flame(c, arc(reduced ? 1 : u), z, t);
+  }
   if (!r.carrying) return;
   const f = s.flight;
   const u = f ? clamp(f.t / flyTime) : 0;

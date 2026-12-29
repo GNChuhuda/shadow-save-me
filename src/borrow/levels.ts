@@ -36,7 +36,7 @@ export const borrowLevels: readonly BorrowLevel[] = [
     id: 'hunt23',
     number: 23,
     name: '夺影',
-    description: '借金乌回弹取火，送回左侧灯台。抢在紫狼前点亮三盏灯。',
+    description: '白燕击飞紫狼的火，金乌回弹取火。先送三盏到左台获胜。',
     speed: 1.06,
     pack: [{ kind: 'wolf', hp: 3, at: [0.39, -0.14], delay: 1 }],
   },

@@ -4,12 +4,13 @@ import {
   advance,
   avatar,
   createDuel,
+  dist,
   hint,
   targets,
   type Command,
   type Duel,
 } from '../src/borrow/engine';
-import { collectible, contestCollects, contestSpeed } from '../src/borrow/contest';
+import { collectible, contestCollects, contestSpeed, fireRadius, tossLanding } from '../src/borrow/contest';
 import { borrowLevels } from '../src/borrow/levels';
 
 const stage = borrowLevels.find((level) => level.number === 23)!;
@@ -88,7 +89,68 @@ describe('第 23 关 · 夺影', () => {
     expect(r).toMatchObject({ stolen: false, wolf: 1, intent: 'dodge' });
   });
 
-  it('双方持火时出击会同时掉火，眩晕不扣生命，掉落的灯火可再次取回', () => {
+  it('白燕击飞狼火，提前换鸟也不改落点。灯火落地后可用金乌取回得分', () => {
+    const s = start(),
+      r = s.contest!;
+    act(s, 'turn');
+    at(s, 4);
+    const wolf = s.foes[0].p;
+    const landing = tossLanding(s, r)!;
+    expect(hint(s)).toContain('击飞');
+    expect(dist(landing, wolf)).toBeGreaterThanOrEqual(0.6);
+    act(s, 'pin');
+    at(s, 4.14, 'special');
+    expect(tossLanding(s, r)).toEqual(landing);
+    at(s, 4.48);
+    const fire = r.fires.find((f) => f.launchedFrom)!;
+    expect(fire).toMatchObject({ launchedFrom: wolf, p: landing });
+    expect(r).toMatchObject({ selected: 'gold', stolen: false });
+    expect(collectible(s, r)).toBeUndefined();
+    at(s, 4.8);
+    expect(fire.wait).toBe(0);
+    expect(fire.launchedFrom).toBeUndefined();
+    expect(collectible(s, r)).toBe(fire);
+    act(s, 'pin');
+    at(s, 5.9);
+    expect(r.fires).not.toContain(fire);
+    expect(r).toMatchObject({ player: 1, wolf: 0 });
+  });
+
+  it('金乌拦截仍在紫狼身边掉火，不触发击飞', () => {
+    const s = start(),
+      r = s.contest!;
+    act(s, 'special');
+    at(s, 2, 'turn');
+    at(s, 5.3);
+    expect(r.stolen).toBe(true);
+    expect(targets(s)).toHaveLength(1);
+    expect(tossLanding(s, r)).toBeUndefined();
+    const wolf = s.foes[0].p;
+    act(s, 'pin');
+    at(s, 5.7);
+    expect(r.stolen).toBe(false);
+    expect(r.fires[1].p).toEqual(wolf);
+    expect(r.fires[1].launchedFrom).toBeUndefined();
+  });
+
+  it('紫狼靠近场边时白燕仍能把火弹远，落点避开另一盏灯', () => {
+    const s = start(),
+      r = s.contest!;
+    s.pin = Math.PI;
+    s.angle = 0;
+    s.foes[0].p = [0.85, 0];
+    r.stolen = true;
+    r.fires = [{ p: [0.05, 0], wait: 0 }];
+    const landing = tossLanding(s, r)!;
+    expect(Math.hypot(...landing)).toBeLessThanOrEqual(0.740001);
+    expect(dist(landing, s.foes[0].p)).toBeGreaterThanOrEqual(0.6);
+    expect(dist(landing, r.fires[0].p)).toBeGreaterThanOrEqual(2 * fireRadius);
+    act(s, 'pin');
+    at(s, 0.75);
+    expect(r.fires[1].p).toEqual(landing);
+  });
+
+  it('双方持火时白燕击飞狼火，紫狼醒来可抢走近处的我方灯火，金乌能取回远处的狼火', () => {
     const s = start(),
       r = s.contest!;
     at(s, 0.4, 'special');
@@ -99,17 +161,46 @@ describe('第 23 关 · 夺影', () => {
     expect(r).toMatchObject({ carrying: true, stolen: true, fires: [] });
     expect(hint(s)).toContain('丢火');
     expect(targets(s)).toEqual(s.foes);
+    const landing = tossLanding(s, r);
     act(s, 'pin');
     at(s, 6.4, 'special');
     expect(r.fires).toHaveLength(2);
+    expect(r.fires[0].launchedFrom).toBeUndefined();
+    expect(r.fires[1].launchedFrom).toEqual(s.foes[0].p);
+    expect(r.fires[1].p).toEqual(landing);
     expect(r).toMatchObject({ carrying: false, stolen: false });
     expect(s.foes[0]).toMatchObject({ hp: 3, phase: 'stun' });
-    const dropped = r.fires[0];
+    const [dropped, launched] = r.fires;
     at(s, 6.52, 'turn');
     at(s, 10.5);
-    expect(collectible(s, r)).toBe(dropped);
+    expect(r.stolen).toBe(true);
+    expect(r.fires).not.toContain(dropped);
+    expect(collectible(s, r)).toBe(launched);
     act(s, 'pin');
     at(s, 11.2);
+    expect(r.carrying).toBe(true);
+    expect(r.fires).not.toContain(launched);
+  });
+
+  it('提前反击可避开紫狼，自己的火仍能在原掉落点取回', () => {
+    const s = start(),
+      r = s.contest!;
+    at(s, 0.4, 'special');
+    at(s, 1.05, 'pin');
+    at(s, 1.65, 'turn');
+    at(s, 2.7, 'special');
+    at(s, 4.9);
+    expect(r).toMatchObject({ carrying: true, stolen: true });
+    const origin = avatar(s);
+    act(s, 'pin');
+    at(s, 5.3, 'special');
+    const dropped = r.fires[0];
+    expect(dist(dropped.p, origin)).toBeCloseTo(0.26);
+    act(s, 'turn');
+    at(s, 9.8);
+    expect(collectible(s, r)).toBe(dropped);
+    act(s, 'pin');
+    at(s, 10.5);
     expect(r.carrying).toBe(true);
     expect(r.fires).not.toContain(dropped);
   });

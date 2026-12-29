@@ -329,7 +329,7 @@ export function createCanvas(canvas: HTMLCanvasElement, level: Arena['level']) {
       for (const h of s.foes) if (h.hp) cast(c, a, s, map(a, h.p), 46, t);
       if (!s.flight) cast(c, a, s, map(a, avatar(s)), 30, t);
       if (s.contest) {
-        fieldFire(c, a, s, s.contest, t);
+        fieldFire(c, a, s, s.contest, t, trail);
         swallow(c, a, s, t, trail, true);
       }
       for (const h of s.foes) telegraph(c, a, h, t, s.trick?.feint, !!s.trick);
@@ -339,7 +339,7 @@ export function createCanvas(canvas: HTMLCanvasElement, level: Arena['level']) {
       for (const h of s.foes.filter((h) => h.hp > 0).sort((l, r) => l.p[1] - r.p[1]))
         drawHunter(c, a, s, h, ready.includes(h), t);
       rebound(c, a, s, t, reduced);
-      if (s.contest) carriedFire(c, a, s, s.contest, t);
+      if (s.contest) carriedFire(c, a, s, s.contest, t, reduced);
       bursts(c, a, s, reduced);
       if (s.trick) wardDebris(c, a, s.trick.lamps, t, reduced);
     },

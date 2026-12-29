@@ -8,6 +8,7 @@ import {
   impactContest,
   landContest,
   stepContest,
+  stepToss,
   type Contest,
 } from './contest';
 import {
@@ -287,6 +288,7 @@ function step(s: Duel, dt: number) {
   if (s.bursts[0]?.t > 0.76) s.bursts = s.bursts.filter((b) => b.t <= 0.76);
   if (s.mode !== 'play') return;
   s.time += dt;
+  if (s.contest) stepToss(s, s.contest, dt);
   if (s.flight) {
     fly(s, s.flight, dt);
     return;
