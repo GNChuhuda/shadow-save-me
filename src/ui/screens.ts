@@ -1,11 +1,13 @@
 import { isPulseTile } from '../core/rules';
 import { borrowLevels, type BorrowLevel } from '../borrow/levels';
 import type { LevelDefinition } from '../levels/schema';
+import { marketLevels, type MarketLevel } from '../market/levels';
 import { orbitLevels } from '../orbit/levels';
 import { getTheme } from '../scene/themes';
 import { theaterLevels, type TheaterLevel } from '../theater/levels';
 import { concertArtwork } from './concertArtwork';
 import { borrowArtwork, borrowEmblem } from './borrowArtwork';
+import { marketArtwork, marketEmblem } from './marketArtwork';
 import { getMechanisms, mechanismKey } from './mechanisms';
 import { routeBadges } from './routes';
 import type { LevelProgress } from './settings';
@@ -14,6 +16,7 @@ export interface MenuCallbacks {
   readonly onStart: () => void;
   readonly onStartTheater: () => void;
   readonly onStartBorrow: () => void;
+  readonly onStartMarket: () => void;
   readonly onMiniGames: () => void;
   readonly onSelectLevel: () => void;
 }
@@ -298,7 +301,7 @@ export function showMainMenu(
     <main class="app screen-shell menu home">
       <div class="topline">
         <span class="eyebrow">${emblem} 时间回声</span>
-        ${progressSummary([...levels, ...theaterLevels, ...borrowLevels], progress)}
+        ${progressSummary([...levels, ...theaterLevels, ...borrowLevels, ...marketLevels], progress)}
       </div>
       <div class="stage" aria-hidden="true">
         <div class="orbit"></div>
@@ -308,7 +311,7 @@ export function showMainMenu(
       <section class="menu-card" aria-labelledby="game-title">
         <p class="menu-kicker">THREE STEPS BEHIND ME</p>
         <h1 id="game-title">三步后的<span>我</span></h1>
-        <p class="menu-lead">从迷宫到剧场，影子一直跟着你。<br>这一次，轮到你做影子了。</p>
+        <p class="menu-lead">穿过迷宫与剧场，借影反击。<br>今夜，和影子一起出牌。</p>
         <div class="menu-actions">
           <button class="chapter-entry" id="start-game" title="从第一关开始游戏">
             ${mazeEmblem}<span><small>第一章</small>回声迷宫</span>
@@ -318,6 +321,9 @@ export function showMainMenu(
           </button>
           <button class="chapter-entry borrow-entry" id="start-borrow">
             ${borrowEmblem}<span><small>第三章</small>借影</span>
+          </button>
+          <button class="chapter-entry market-entry" id="start-market">
+            ${marketEmblem}<span><small>第四章</small>影市</span>
           </button>
           <button id="select-level">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 0h7v7H0zm9 0h7v7H9zM0 9h7v7H0zm9 0h7v7H9z"/></svg>关卡选择
@@ -332,6 +338,7 @@ export function showMainMenu(
   root.querySelector('#start-game')?.addEventListener('click', callbacks.onStart);
   root.querySelector('#start-theater')?.addEventListener('click', callbacks.onStartTheater);
   root.querySelector('#start-borrow')?.addEventListener('click', callbacks.onStartBorrow);
+  root.querySelector('#start-market')?.addEventListener('click', callbacks.onStartMarket);
   root.querySelector('#mini-games')?.addEventListener('click', callbacks.onMiniGames);
   root.querySelector('#select-level')?.addEventListener('click', callbacks.onSelectLevel);
 }
@@ -352,32 +359,38 @@ function starTotal(
   return `<span class="star-total" role="img" aria-label="收集星星 ${count} / ${stages.length}">★ ${count} / ${stages.length}</span>`;
 }
 
+function huntStar(level: BorrowLevel, collected: boolean): string {
+  switch (level.number) {
+    case 23: return collected ? '已零封紫狼' : '零封紫狼可摘星';
+    case 27: return collected ? '已一网双擒' : '末波一网双擒可摘星';
+    case 28: return collected ? '已守住三灯' : '三灯全亮可摘星';
+    case 29: return collected ? '已一斩双破' : '末波一斩击败狐狼可摘星';
+    case 30: return collected ? '已无伤击败无相' : '从头连续无伤击败无相可摘星';
+    default:
+      if (level.relay) return collected ? '已完美接力' : '接力无失误且零封对手可摘星';
+      return collected ? '已无伤通关' : '无伤通关可摘星';
+  }
+}
+
 function stageCards(
-  stages: readonly (TheaterLevel | BorrowLevel)[],
+  stages: readonly (TheaterLevel | BorrowLevel | MarketLevel)[],
   progress: Readonly<Record<string, LevelProgress>>,
 ): string {
   return stages.map((level) => {
     const theater = 'slots' in level;
+    const market = 'opponent' in level;
     const motion = theater ? level.motion : undefined;
-    const art = !theater ? borrowArtwork[level.number] : motion === 'concert' ? concertArtwork[level.number] : undefined;
+    const art = theater
+      ? (motion === 'concert' ? concertArtwork[level.number] : undefined)
+      : market ? marketArtwork[level.number] : borrowArtwork[level.number];
     const theme = art?.theme ?? (motion ? theaterThemes[motion] : '录制影子');
     const color = art ? ` style="--accent:${art.accent}"` : '';
     const collected = progress[level.id]?.routeBests?.spark !== undefined;
     const starLabel = theater
       ? (collected ? '已收集星星' : '尚未收集星星')
-      : level.number === 29
-        ? (collected ? '已一斩双破' : '末波一斩击败狐狼可摘星')
-      : level.number === 30
-        ? (collected ? '已无伤击败无相' : '从头连续无伤击败无相可摘星')
-      : level.number === 23
-        ? (collected ? '已零封紫狼' : '零封紫狼可摘星')
-        : level.number === 27
-          ? (collected ? '已一网双擒' : '末波一网双擒可摘星')
-          : level.number === 28
-            ? (collected ? '已守住三灯' : '三灯全亮可摘星')
-            : level.relay
-              ? (collected ? '已完美接力' : '接力无失误且零封对手可摘星')
-              : (collected ? '已无伤通关' : '无伤通关可摘星');
+      : market ? (collected ? '已摘星' : level.star + '可摘星') : huntStar(level, collected);
+    const preview = theater ? theaterPreview(level) :
+      `<svg class="${market ? 'mini-market' : 'mini-borrow'}" viewBox="0 0 210 118" fill="none" aria-hidden="true">${market ? marketArtwork[level.number].scene : borrowArtwork[level.number].scene}</svg>`;
     return `<button class="level-card feature-option" data-level-id="${level.id}" data-motion="${motion ?? ''}"${color}>
       <span class="level-heading">
         <span class="level-number">${level.number}</span>
@@ -385,13 +398,12 @@ function stageCards(
         <span class="stage-star${collected ? ' collected' : ''}" role="img" aria-label="${starLabel}" title="${starLabel}">${collected ? '★' : '☆'}</span>
         <span class="level-arrow" aria-hidden="true">↗</span>
       </span>
-      ${theater ? theaterPreview(level) :
-        `<svg class="mini-borrow" viewBox="0 0 210 118" fill="none" aria-hidden="true">${borrowArtwork[level.number].scene}</svg>`}
+      ${preview}
       <span class="level-copy">
-        <span class="level-theme">${theme}</span>
+        <span class="level-theme">${market ? level.opponent + ' · ' : ''}${theme}</span>
         <small>${level.description}</small>
       </span>
-      ${renderProgress(progress[level.id], theater ? '个影子' : '秒')}
+      ${renderProgress(progress[level.id], theater ? '个影子' : market ? '轮' : '秒')}
     </button>`;
   }).join('');
 }
@@ -409,7 +421,7 @@ export function showLevelSelect(
     <main class="app screen-shell menu selection">
       <div class="topline">
         <button class="quiet-button" id="back-menu">← 主菜单</button>
-        ${progressSummary([...levels, ...theaterLevels, ...borrowLevels], progress)}
+        ${progressSummary([...levels, ...theaterLevels, ...borrowLevels, ...marketLevels], progress)}
       </div>
       <section class="select-panel" aria-labelledby="select-title">
         <div class="select-title-row">
@@ -418,6 +430,7 @@ export function showLevelSelect(
             <button id="to-theater" class="quiet-button" aria-controls="theater-levels">第二章<span> · 时间剧场</span> ↓</button>
             ${advanced.length ? `<button id="to-advanced" class="quiet-button" aria-controls="theater-advanced">进阶 ${advanced[0].number}–${advanced.at(-1)!.number} ↓</button>` : ''}
             <button id="to-borrow" class="quiet-button" aria-controls="borrow-levels">第三章<span> · 借影</span> ↓</button>
+            <button id="to-market" class="quiet-button" aria-controls="market-levels">第四章<span> · 影市</span> ↓</button>
           </nav>
         </div>
         <p class="desc"><strong>第一章 · 回声迷宫</strong>　每条路线单独记录最佳步数。</p>
@@ -456,6 +469,10 @@ export function showLevelSelect(
           <h2 id="borrow-title">${borrowEmblem} 第三章 · 借影 ${starTotal(borrowLevels, progress)}</h2>
           <div class="feature-list">${stageCards(borrowLevels, progress)}</div>
         </section>
+        <section id="market-levels" aria-labelledby="market-title">
+          <h2 id="market-title">${marketEmblem} 第四章 · 影市 ${starTotal(marketLevels, progress)}</h2>
+          <div class="feature-list">${stageCards(marketLevels, progress)}</div>
+        </section>
       </section>
     </main>
   `;
@@ -469,6 +486,7 @@ export function showLevelSelect(
   root.querySelector('#to-theater')?.addEventListener('click', () => focusSection('#theater-levels'));
   root.querySelector('#to-advanced')?.addEventListener('click', () => focusSection('#theater-advanced'));
   root.querySelector('#to-borrow')?.addEventListener('click', () => focusSection('#borrow-levels'));
+  root.querySelector('#to-market')?.addEventListener('click', () => focusSection('#market-levels'));
   if (focusId) {
     const selected = root.querySelector<HTMLButtonElement>(`[data-level-id="${focusId}"]`);
     if (!selected) return focusSection('#theater-levels');

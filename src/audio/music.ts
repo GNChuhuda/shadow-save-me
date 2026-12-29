@@ -19,7 +19,7 @@ const tracks = [
   new URL('./music/15-match-point.mp3', import.meta.url).href,
 ];
 
-// The bonus puzzles share level numbers with the first pair in chapter two.
+// The first pair in the night market shares the bonus game's instrumental loop.
 const orbitTrack = new URL('./music/06-starlit-chord.mp3', import.meta.url).href;
 
 // The masters are matched to about -22 LUFS. Leave room for steps and gates.
@@ -48,9 +48,9 @@ export class Music {
   }
 
   selectLevel(level: number | 'orbit' | null): void {
-    const track = typeof level === 'number'
-      ? tracks[Math.floor((level - 1) / 2)] ?? null
-      : level === 'orbit' ? orbitTrack : null;
+    const track = level === 'orbit' || level === 31 || level === 32
+      ? orbitTrack
+      : level === null ? null : tracks[Math.floor((level - 1) / 2)] ?? null;
     if (this.selected !== track) {
       this.selected = track;
       this.pending?.abort();

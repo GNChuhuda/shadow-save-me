@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { borrowLevels } from '../src/borrow/levels';
 import { levels } from '../src/levels';
+import { marketLevels } from '../src/market/levels';
 import { theaterLevels } from '../src/theater/levels';
 import { showLevelSelect, showMainMenu } from '../src/ui/screens';
 
@@ -20,12 +21,12 @@ describe('主线选关', () => {
       theater20: { completed: true, bestTurns: 2, routeBests: { spark: 2 } },
     });
 
-    expect(ids(root.innerHTML)).toEqual([...levels, ...theaterLevels, ...borrowLevels].map(level => level.id));
+    expect(ids(root.innerHTML)).toEqual([...levels, ...theaterLevels, ...borrowLevels, ...marketLevels].map(level => level.id));
     const [, advanced] = root.innerHTML.split('id="borrow-levels"')[0].split('id="theater-advanced"');
     expect(ids(advanced)).toEqual(['theater16', 'theater17', 'theater18', 'theater19', 'theater20']);
     expect(advanced.match(/class="mini-theater"/g)).toHaveLength(5);
     expect(advanced.match(/class="stage-star collected"/g)).toHaveLength(1);
-    expect(root.innerHTML).toContain('主线 3 / 30');
+    expect(root.innerHTML).toContain('主线 3 / 32');
     expect(root.innerHTML).toContain('★ 2 / 10');
     expect(advanced).toContain('✓ 已通关 · 最少 2 个影子');
   });
@@ -48,9 +49,9 @@ describe('主线选关', () => {
       hunt26: { completed: true, bestTurns: 42 },
     }, 'hunt26');
     expect(focus).toHaveBeenCalledOnce();
-    expect(root.innerHTML).toContain('主线 4 / 30');
+    expect(root.innerHTML).toContain('主线 4 / 32');
     expect(root.innerHTML).toContain('★ 0 / 10');
-    const [, borrowed] = root.innerHTML.split('id="borrow-levels"');
+    const [, borrowed] = root.innerHTML.split('id="market-levels"')[0].split('id="borrow-levels"');
     expect(ids(borrowed)).toEqual(['hunt21', 'hunt22', 'hunt23', 'hunt24', 'hunt25', 'hunt26', 'hunt27', 'hunt28', 'hunt29', 'hunt30']);
     expect(borrowed).toContain('★ 3 / 10');
     expect(borrowed).toContain('末波一斩击败狐狼可摘星');
@@ -70,18 +71,59 @@ describe('主线选关', () => {
     expect(borrowed.match(/class="mini-borrow"/g)).toHaveLength(10);
   });
 
-  it('主菜单提供独立的第三章入口', () => {
+  it('影市快捷入口聚焦首关，返回选关时定位原关，轮数与星星单独计入', () => {
+    const first = { focus: vi.fn() };
+    const second = { focus: vi.fn(), scrollIntoView: vi.fn() };
+    const market = { scrollIntoView: vi.fn(), querySelector: () => first };
+    const jump = vi.fn();
+    const root = {
+      innerHTML: '',
+      querySelector: (selector: string) => {
+        if (selector === '#to-market') return { addEventListener: jump };
+        if (selector === '#market-levels') return market;
+        if (selector === '[data-level-id="market32"]') return second;
+        return null;
+      },
+      querySelectorAll: () => [],
+    } as unknown as HTMLElement;
+    showLevelSelect(root, levels, { onBack: vi.fn(), onSelect: vi.fn() }, {
+      hunt30: { completed: true, bestTurns: 100, routeBests: { spark: 111 } },
+      market31: { completed: true, bestTurns: 3, routeBests: { spark: 3 } },
+      market32: { completed: true, bestTurns: 4 },
+    }, 'market32');
+    expect(second.focus).toHaveBeenCalledOnce();
+    expect(jump).toHaveBeenCalledWith('click', expect.any(Function));
+    jump.mock.calls[0][1]();
+    expect(market.scrollIntoView).toHaveBeenCalled();
+    expect(first.focus).toHaveBeenCalledOnce();
+    expect(root.innerHTML).toContain('主线 3 / 32');
+    const [, section] = root.innerHTML.split('id="market-levels"');
+    expect(ids(section)).toEqual(['market31', 'market32']);
+    expect(section).toContain('第四章 · 影市');
+    expect(section).toContain('★ 1 / 2');
+    expect(section.match(/class="mini-market"/g)).toHaveLength(2);
+    expect(section.match(/class="stage-star collected"/g)).toHaveLength(1);
+    expect(section).toContain('✓ 已通关 · 最少 3 轮');
+    expect(section).toContain('✓ 已通关 · 最少 4 轮');
+    expect(section).toContain(marketLevels[1].star + '可摘星');
+  });
+
+  it('主菜单提供独立的第三章和第四章入口', () => {
     const addEventListener = vi.fn();
     const root = {
       innerHTML: '',
-      querySelector: (selector: string) => selector === '#start-borrow' ? { addEventListener } : null,
+      querySelector: (selector: string) => ['#start-borrow', '#start-market'].includes(selector)
+        ? { addEventListener } : null,
     } as unknown as HTMLElement;
     const onStartBorrow = vi.fn();
+    const onStartMarket = vi.fn();
     showMainMenu(root, levels, { hunt22: { completed: true, bestTurns: 10 } }, {
-      onStart: vi.fn(), onStartTheater: vi.fn(), onStartBorrow, onMiniGames: vi.fn(), onSelectLevel: vi.fn(),
+      onStart: vi.fn(), onStartTheater: vi.fn(), onStartBorrow, onStartMarket, onMiniGames: vi.fn(), onSelectLevel: vi.fn(),
     });
-    expect(root.innerHTML).toContain('主线 1 / 30');
+    expect(root.innerHTML).toContain('主线 1 / 32');
     expect(root.innerHTML).toContain('第三章</small>借影');
     expect(addEventListener).toHaveBeenCalledWith('click', onStartBorrow);
+    expect(root.innerHTML).toContain('第四章</small>影市');
+    expect(addEventListener).toHaveBeenCalledWith('click', onStartMarket);
   });
 });

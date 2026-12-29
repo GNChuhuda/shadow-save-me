@@ -8,6 +8,8 @@ import { bridgeAxis, getTurn } from './core/rules';
 import { findShortestSolution } from './core/solver';
 import type { Direction, GameState } from './core/types';
 import { getLevel, levels } from './levels';
+import { marketLevels } from './market/levels';
+import { mountMarket } from './market/screen';
 import { orbitLevels } from './orbit/levels';
 import { mountOrbit } from './orbit/screen';
 import { theaterLevels } from './theater/levels';
@@ -45,7 +47,7 @@ function getAppRoot(): HTMLElement {
 
 const root = getAppRoot();
 protectGameButtons(root);
-const campaign = [...levels, ...theaterLevels, ...borrowLevels];
+const campaign = [...levels, ...theaterLevels, ...borrowLevels, ...marketLevels];
 
 /** How long the exit is shown on its own before the win card appears. */
 const WIN_CARD_DELAY_MS = 1600;
@@ -73,6 +75,7 @@ function openMenu(): void {
     onStart: () => startLevel(levels[0].id),
     onStartTheater: () => startLevel(theaterLevels[0].id),
     onStartBorrow: () => startLevel(borrowLevels[0].id),
+    onStartMarket: () => startLevel(marketLevels[0].id),
     onMiniGames: openMiniGames,
     onSelectLevel: () => openLevelSelect(),
   });
@@ -115,6 +118,12 @@ function chapterActions(level: { id: string; number: number }) {
 }
 
 function startLevel(levelId: string): void {
+  const market = marketLevels.find(candidate => candidate.id === levelId);
+  if (market) {
+    leaveLevel(market.number);
+    removeGameControls = mountMarket(root, market, sound, chapterActions(market));
+    return;
+  }
   const borrowed = borrowLevels.find(candidate => candidate.id === levelId);
   if (borrowed) {
     leaveLevel(borrowed.number);

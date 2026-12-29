@@ -88,6 +88,17 @@ describe('关卡配乐', () => {
     expect(fetchTrack.mock.calls[1][0]).toContain('/music/15-match-point.mp3');
   });
 
+  it('第四章两场牌局共用星光之弦，下一关不会重启乐曲', async () => {
+    const { music, context, fetchTrack, createBufferSource } = fixture();
+    music.attach(context);
+    music.selectLevel(31);
+    await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledOnce());
+    music.selectLevel(32);
+    expect(fetchTrack).toHaveBeenCalledOnce();
+    expect(fetchTrack.mock.calls[0][0]).toContain('/music/06-starlit-chord.mp3');
+    expect(createBufferSource.mock.results[0].value.stop).not.toHaveBeenCalled();
+  });
+
   it('星盘番外保留原曲，与同编号的时间剧场分开播放', async () => {
     const { music, context, fetchTrack, createBufferSource } = fixture();
     music.attach(context);

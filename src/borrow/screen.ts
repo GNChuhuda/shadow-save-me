@@ -182,7 +182,7 @@ function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean,
     (result
       ? '<button data-b="levels">选关</button>' +
         (won || retry ? '<button data-b="reset">从头挑战</button>' : primary('reset', '再来一次')) +
-        (won ? (f.phase ? primary('menu', '返回主菜单') : primary('next', '挑战无相')) : retry)
+        (won ? primary('next', f.phase ? '进入第四章' : '挑战无相') : retry)
       : (help
           ? f.phase === 0
             ? '<button data-b="guide">看演示 · 31 秒</button>'

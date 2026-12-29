@@ -6,7 +6,9 @@
 
 游戏用 Vite 和 TypeScript 构建。第一章由 Three.js 渲染迷宫，无法运行 3D 时会自动退回平面棋盘。时间剧场和借影使用 Canvas 2D，星盘使用 SVG 和 Canvas。
 
-主线 30 关和「小游戏」内的星盘番外分别计算进度。星盘沿用原来的存档，时间剧场和借影分别记录通关和摘星。第一关的行为基准仍是 `three_steps_behind_me_level1_v2.html`。
+第四章「影市」中，引灯人与影子共用五张双面牌。你打出一面，影子在下一轮自动打出另一面。先跟执扇客争灯，再设法引绯衣判官提前用掉判印。
+
+主线 32 关和「小游戏」内的星盘番外分别计算进度。星盘沿用原来的存档，时间剧场、借影和影市分别记录通关和摘星。第一关的行为基准仍是 `three_steps_behind_me_level1_v2.html`。
 
 ## 在线游玩
 
@@ -16,6 +18,7 @@
 - **进阶演出**　[16 踏潮](https://gnchuhuda.github.io/shadow-save-me/?level=16) · [17 折光](https://gnchuhuda.github.io/shadow-save-me/?level=17) · [18 织桥](https://gnchuhuda.github.io/shadow-save-me/?level=18) · [19 逆流](https://gnchuhuda.github.io/shadow-save-me/?level=19) · [20 合奏](https://gnchuhuda.github.io/shadow-save-me/?level=20)
 
 - **借影**　[21 反猎](https://gnchuhuda.github.io/shadow-save-me/?level=21) · [22 围猎](https://gnchuhuda.github.io/shadow-save-me/?level=22) · [23 夺影](https://gnchuhuda.github.io/shadow-save-me/?level=23) · [24 诈影](https://gnchuhuda.github.io/shadow-save-me/?level=24) · [25 传影](https://gnchuhuda.github.io/shadow-save-me/?level=25) · [26 截影](https://gnchuhuda.github.io/shadow-save-me/?level=26) · [27 织影](https://gnchuhuda.github.io/shadow-save-me/?level=27) · [28 弃影](https://gnchuhuda.github.io/shadow-save-me/?level=28) · [29 借刃](https://gnchuhuda.github.io/shadow-save-me/?level=29) · [30 蚀日](https://gnchuhuda.github.io/shadow-save-me/?level=30)
+- **影市**　[31 初契](https://gnchuhuda.github.io/shadow-save-me/?level=31) · [32 舍得](https://gnchuhuda.github.io/shadow-save-me/?level=32)
 
 每次向 `main` 分支推送通过测试的版本后，GitHub Actions 会自动测试、构建并更新在线游戏。
 
@@ -50,7 +53,7 @@ src/
 ├─ audio/
 │  ├─ sound.ts             # 管理 Web Audio、脚步采样与机关提示音
 │  ├─ music.ts             # 根据关卡选择配乐，控制加载、循环和淡入淡出
-│  ├─ music/               # 主线每两关一首，共十五首，星盘番外另有一首
+│  ├─ music/               # 前三章共十五首，影市与星盘番外共用一首
 │  ├─ storm-strike.wav     # 第十五关的雷击碎桥声
 │  └─ spoon-steps.wav      # 三段等长的勺子敲击采样，每段 120 毫秒
 ├─ theater/                # 第二章 · 时间剧场
@@ -76,6 +79,10 @@ src/
 │  ├─ backdrop.ts          # 钟楼城市和风车夜景
 │  ├─ scaffold.ts          # 平台和建筑
 │  └─ theater.css          # 桌面和触屏布局
+├─ market/                 # 第四章 · 影市
+│  ├─ levels.ts / engine.ts # 双面牌、留影、判印、胜负和提示
+│  ├─ art.ts / scenery.ts / portraits.ts # 手牌、夜市、桌面与角色
+│  └─ screen.ts / motion.ts / market.css # 交互、出牌动画和响应式布局
 ├─ borrow/                 # 第三章 · 借影
 │  ├─ levels.ts            # 白鸟速度、猎手配置与青灯范围
 │  ├─ engine.ts            # 猎手预判、影钉、回弹命中和借光破盾
@@ -160,6 +167,7 @@ tests/
 ├─ levelSelect.test.ts     # 关卡排列、旧存档与摘星统计
 ├─ controls.test.ts        # 手机长按按钮防误触
 ├─ music.test.ts           # 按关卡切换配乐、循环与静音
+├─ market.test.ts          # 影市穷举、判印预览与最短回合
 ├─ borrow.test.ts          # 实时交锋、回弹命中与破盾判定
 ├─ borrowWarnings.test.ts  # 第 21–28 关预警、闪避与损失结算
 ├─ contest.test.ts         # 争夺、掉火、零封与险胜
@@ -295,6 +303,15 @@ tests/
 - **第 30 关《蚀日》**　诱无相的爪子落在影斩上。破甲后空中传火，点亮三盏灯。青灯封狼，金灯封狐，赤灯阻止吞火。最后，分身会在圆心对面重演你三秒前的动作。用它的黑墙收网，换白燕斩断核心。失败可从当前阶段重试，从头连续无伤通关可摘星。
   - 在「玩法」里切换三个阶段，查看各自的扣血条件。红色叹号标出危险目标，右上角显示倒数，受伤后生命旁显示原因。暂停与结算可查看本次挑战的扣血时间、阶段和来源。
 
+## 第四章 · 影市
+
+点牌的上半或下半预览本轮点数与下轮留影，按「出牌」确认。每张牌只能用一次。你的点数加上上轮留影，超过对手出价就赢下整轮灯火，平手归对手。先到目标的玩家获胜。牌谱保留每轮的出牌、留影贡献、加价和灯火归属。
+
+- **31 初契**　每轮一盏，先得三盏。三轮连胜摘星。
+- **32 舍得**　第三、第五轮各有三盏。第一次影牌达到三点时，判官加价三点。先得五盏，拿到七盏摘星。
+
+数字键 1–5 选牌，↑ ↓ 选面，空格出牌，Z 悔牌，I 提示，P 牌谱，R 重来，H 玩法。提示只预选下一手，不会自动出牌。通关记录保留最少轮数，摘星单独保存。
+
 ## 小游戏 · 星轨与影弦
 
 每拍沿圆盘顺时针或逆时针走一格或两格，跨两格也只算一拍。第三拍起，影子出现在三拍前的位置。金色星光从中心射出，遇到你与影子之间的弦就会反射。瞄准绿色弧段，无需精确命中圆心标记。弦穿过光心、两人重合或光仅擦过端点时，光线直行。
@@ -306,7 +323,7 @@ tests/
 
 ## 玩家辅助
 
-三章和小游戏共用轨迹、音效和音乐偏好。时间剧场开启轨迹后会显示已录动作的路径。进阶关卡按实际播放顺序预告影子接下来的动作，包括倒放。关闭轨迹时仍保留起跳提示圈。星盘的轨迹开关控制最近三拍的足迹和下一拍的影子标记。下列为第一章的显示选项。浏览器会记住选择，切换时不消耗步数。
+四章和小游戏共用音效和音乐偏好。前三章和小游戏共用轨迹开关。时间剧场开启轨迹后会显示已录动作的路径。进阶关卡按实际播放顺序预告影子接下来的动作，包括倒放。关闭轨迹时仍保留起跳提示圈。星盘的轨迹开关控制最近三拍的足迹和下一拍的影子标记。下列为第一章的显示选项。浏览器会记住选择，切换时不消耗步数。
 
 - **轨迹**　默认关闭。开启后显示影子的脚印、连线和步号。关闭后，前五关保留下一步的提示光圈，后五关保留顶部的镜面、双影箭头和机关倒数等提示。
 - **字母**　默认开启。关闭后，棋盘上的门和按钮按颜色配对，按钮保留角色标记，共用开关保留金色下沿。顶部图例保留字母，方便查阅提示。
@@ -335,7 +352,7 @@ tests/
 | 25–26 | [《空中接力》](src/audio/music/13-sky-relay.mp3) | 小提琴与大提琴交接旋律，最后汇成合奏 |
 | 27–28 | [《追影不息》](src/audio/music/14-night-pursuit.mp3) | 低弦短促推进，鼓点在追逐中逐步加密 |
 | 29–30 | [《决胜一分》](src/audio/music/15-match-point.mp3) | 弦乐齐奏与摇滚鼓组推动决战，终战三个阶段连续播放 |
-| 星盘番外 | [《星光之弦》](src/audio/music/06-starlit-chord.mp3) | 钢琴和钟琴遥相呼应，中段加入弦乐 |
+| 31–32 与星盘番外 | [《星光之弦》](src/audio/music/06-starlit-chord.mp3) | 钢琴和钟琴遥相呼应，中段加入弦乐 |
 
 配乐由 Sound 为本项目生成，经过循环接点编辑与响度匹配。进入关卡时只加载当前曲目。同组直接进入下一关、重试和撤销会保留播放位置。回到菜单或选关页时音乐淡出，切到后台时暂停音频。
 
