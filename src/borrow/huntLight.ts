@@ -1,8 +1,9 @@
 import { glow, line, map, mint, oval, spark, type C } from './art';
 import { project } from './contest';
 import { circle, clamp, dist, mix, tau, type Duel } from './engine';
-import { baitPoint, body, delay, huntGuide, type Finale } from './finale';
+import { baitPoint, body, delay, eyeRemaining, huntGuide, type Finale } from './finale';
 import type { Point } from './levels';
+import { hunter } from './props';
 import type { Arena } from './scenery';
 
 const ink = '#191634',
@@ -103,14 +104,46 @@ function decoy(c: C, p: Point, z: number, t: number) {
 
 // Show the earliest armed blade in the pupil. Extra blades retain their own
 // three diminishing sparks on the floor, including after a net replaces a wall.
+// Keep the slash timer on its own line. The eye has a separate attack clock.
 function countdown(c: C, a: Arena, f: Finale) {
   const next = f.blades.find((b) => b.left > 0);
   if (!next) return;
-  const size = Math.min(a.h / 562, a.w / 436);
-  const eye = a.x + 14 * size * mix(next.a, next.b, 0.5)[0];
+  const z = Math.max(0.65, Math.min(a.h / 562, a.w / 436));
+  const start = map(a, next.a);
+  const end = map(a, next.b);
+  const angle = Math.atan2(end[1] - start[1], end[0] - start[0]);
+  const normal = circle(angle + Math.PI / 2);
+  // Use fixed landmarks so the badge stays still while enemies move.
+  const points = [start, end, ...f.lights.map((l) => map(a, l.p))];
+  let clearance = -Infinity;
+  let origin = start,
+    badge = start;
+  for (const k of [0.4, 0.23, 0.64]) {
+    const p = mix(start, end, k);
+    for (const side of [-1, 1]) {
+      const offset = side * 39 * z;
+      const q: Point = [p[0] + normal[0] * offset, p[1] + normal[1] * offset];
+      const gap = Math.min(
+        q[0],
+        a.w - q[0],
+        q[1] - a.h * 0.19,
+        a.h - q[1],
+        Math.abs(q[1] - (a.y + 0.1 * a.ry)),
+        ...points.map((r) => dist(r, q))
+      );
+      if (gap > clearance) {
+        clearance = gap;
+        origin = p;
+        badge = q;
+      }
+    }
+    if (clearance > 56 * z) break;
+  }
+  line(c, origin, badge, ink, 5 * z);
+  line(c, origin, badge, '#ff7461', 2.5 * z);
   c.save();
-  c.translate(eye, 0.15 * a.h);
-  c.scale(Math.max(0.65, size), Math.max(0.65, size));
+  c.translate(...badge);
+  c.scale(z, z);
   oval(c, [0, 0], 19, 19, '#3c0923', '#ff7461', 2.4);
   c.beginPath();
   c.arc(0, 0, 18, -tau / 4, tau * (clamp(next.left / delay) - 0.25));
@@ -125,19 +158,139 @@ function countdown(c: C, a: Arena, f: Finale) {
   c.restore();
 }
 
+function wolfGate(c: C, a: Arena, s: Duel, t: number) {
+  const wolf = s.foes[0];
+  const z = a.z;
+  const near = clamp(1 - dist(wolf.p, wolf.lock) / 0.45);
+  const tone = near > 0 ? warning : lilac;
+  c.save();
+  c.translate(...map(a, wolf.lock));
+  c.scale(z, z);
+  // The arch is just outside the runner's lock. No collision point moves.
+  oval(c, [8, 0], 18, 5, ink, tone, 1.7);
+  c.translate(17, -12);
+  if (near) glow(c, [0, 0], 28 + 7 * near + 2 * Math.sin(t * 7), '#ff1d4dbb');
+  c.beginPath();
+  c.moveTo(-9, 12);
+  c.lineTo(-9, -5);
+  c.arc(0, -5, 9, Math.PI, tau);
+  c.lineTo(9, 12);
+  c.closePath();
+  c.fillStyle = near ? '#750d36' : '#3a2065';
+  c.fill();
+  c.strokeStyle = ink;
+  c.lineWidth = 5;
+  c.stroke();
+  c.strokeStyle = tone;
+  c.lineWidth = 2;
+  c.stroke();
+  const x = 13 + (1 + Math.sin(t * 5)) * (1 + near);
+  c.beginPath();
+  c.moveTo(-4, 1);
+  c.lineTo(x, 1);
+  c.moveTo(x - 6, -5);
+  c.lineTo(x, 1);
+  c.lineTo(x - 6, 7);
+  c.strokeStyle = ink;
+  c.lineWidth = 6;
+  c.stroke();
+  c.strokeStyle = near ? '#fff0c7' : lilac;
+  c.lineWidth = 3;
+  c.stroke();
+  c.restore();
+}
+
+function eyeWarning(c: C, a: Arena, f: Finale, t: number) {
+  const left = eyeRemaining(f);
+  if (left > 3 || f.intro < 1) return;
+  const scale = Math.min(a.h / 562, a.w / 436);
+  const k = clamp(left / 3);
+  c.save();
+  c.translate(a.x, a.h * 0.15);
+  c.scale(scale * (1 + k * 0.26), scale * (1 + k * 0.26));
+  c.globalAlpha *= 0.85 - 0.4 * k + 0.15 * Math.sin(7 * t);
+  c.beginPath();
+  c.moveTo(-65, 0);
+  c.quadraticCurveTo(0, -61, 65, 0);
+  c.quadraticCurveTo(0, 61, -65, 0);
+  c.strokeStyle = '#ff113984';
+  c.lineWidth = 12;
+  c.stroke();
+  c.strokeStyle = '#ff765f';
+  c.lineWidth = 4;
+  c.stroke();
+  c.restore();
+}
+
+export function huntImpact(c: C, a: Arena, s: Duel, f: Finale, reduced: boolean) {
+  const hit = f.wounds.at(-1);
+  if (!hit || hit.wave !== f.wave) return;
+  const age = s.time - hit.at;
+  if (age < 0 || age >= 1.1) return;
+  const z = a.z,
+    p = map(a, hit.p);
+  const k = clamp(age / 0.48);
+  c.save();
+  if (k < 1) {
+    c.save();
+    c.globalAlpha *= 1 - k * k;
+    if (hit.kind === 'eye') {
+      const eye: Point = [a.x, 0.15 * a.h];
+      glow(c, eye, 29 * z, '#ff294bdd');
+      line(c, eye, p, '#ff284f96', 11 * z);
+      line(c, eye, p, '#ffe3b2', 2 * z);
+    } else if (hit.kind === 'wolf') {
+      c.translate(...p);
+      c.translate((reduced ? 14 : k * 38) * z, 0);
+      c.scale(z, z);
+      hunter(c, 'wolf', reduced ? 0 : age, 'dash', false);
+    } else {
+      glow(c, p, 38 * z, '#ff2b4de0');
+      for (const side of [-1, 1]) {
+        const x = (reduced ? 24 : 21 + k * 13) * z;
+        line(c, [p[0] - x, p[1] - x * side], [p[0] + x, p[1] + x * side], warning, 5 * z);
+      }
+    }
+    c.restore();
+  }
+  // Near the upper rim or a shattered lamp, leave the face and sparks clear.
+  const beside = p[1] < a.h * 0.39 || hit.kind === 'slash';
+  const dx = beside ? (p[0] < a.x ? 43 : -43) * z : 0;
+  const y = p[1] - (beside ? 11 : 46) * z - (reduced ? 0 : 22 * z * clamp(age / 0.8));
+  c.globalAlpha *= clamp((1.1 - age) / 0.35);
+  c.translate(p[0] + dx, y);
+  c.scale(z, z);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.font = 'bold 27px Arial,sans-serif';
+  c.strokeStyle = '#3c0923';
+  c.lineWidth = 6;
+  c.strokeText('−1', 0, 0);
+  c.fillStyle = '#ff8b76';
+  c.fillText('−1', 0, 0);
+  c.restore();
+}
+
 function danger(c: C, p: Point, z: number, t: number, side: number) {
   c.save();
   c.translate(...p);
   c.scale(z, z);
   const r = (side ? 22 : 29) + 1.4 * Math.sin(t * 6);
   oval(c, [0, 0], r, 9, '', ink, 5);
-  oval(c, [0, 0], r, 9, '', warning, 2.5);
+  const tone = side ? '#ffbd55' : warning;
+  oval(c, [0, 0], r, 9, '', tone, 2.5);
   // Put the alert beside a lamp so its roof and the intercept stay visible.
   if (side) {
     line(c, [side * 19, -7], [side * 27, -14], ink, 5);
-    line(c, [side * 19, -7], [side * 27, -14], warning, 2.3);
+    line(c, [side * 19, -7], [side * 27, -14], tone, 2.3);
     c.translate(side * 31, -19);
-  } else c.translate(0, -43);
+    oval(c, [0, 0], 10, 10, ink, tone, 2);
+    line(c, [-4, -4], [4, 4], tone, 2.5);
+    line(c, [4, -4], [-4, 4], tone, 2.5);
+    c.restore();
+    return;
+  }
+  c.translate(0, -43);
   c.beginPath();
   c.moveTo(0, -11);
   c.lineTo(11, 8);
@@ -163,6 +316,8 @@ export function huntField(c: C, a: Arena, s: Duel, f: Finale, t: number, trail: 
   if (wolf.hp && wolf.phase !== 'stun' && (f.wave === 1 || trail)) {
     lane(c, map(a, wolf.p), map(a, hit ?? wolf.lock), a.z, t, lilac);
   }
+  if (wolf.hp) wolfGate(c, a, s, t);
+  eyeWarning(c, a, f, t);
   if (fox.hp && fox.last && fox.phase === 'dash') {
     lane(c, map(a, fox.p), map(a, fox.lock), a.z, t, '#fff0d7');
   }
@@ -206,8 +361,8 @@ export function huntOverlay(c: C, a: Arena, s: Duel, f: Finale, t: number, trail
       danger(c, p, z, t, l.p[0] < 0 ? -1 : 1);
     } else if (start && project(start, end, l.p).distance <= 0.1) {
       oval(c, p, 22 * z, 9 * z, '', ink, 5 * z);
-      oval(c, p, 22 * z, 9 * z, '', warning, 2.5 * z);
+      oval(c, p, 22 * z, 9 * z, '', '#ffbd55', 2.5 * z);
     }
   }
-  if (guide.danger && !s.flight) danger(c, map(a, body(s)), z, t, 0);
+  if (guide.danger) danger(c, map(a, body(s)), z, t, 0);
 }

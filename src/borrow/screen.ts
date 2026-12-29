@@ -1,5 +1,6 @@
 import './borrow.css';
 import { bossMeter, chapterStats, updateBossMeter } from './finaleHud';
+import { huntHistory, huntHud, huntTip, mountHuntHud } from './huntHud';
 import {
   busy,
   cutPoint,
@@ -105,10 +106,12 @@ function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean)
           : '借刃破阵'
         : s.life
           ? '灯火尽灭'
-          : '小影被捕';
+          : f.phase
+            ? '小影被捕'
+            : '生命耗尽';
   const detail = [
     [
-      '白线横切狼的路线时织墙。墙只能拦狼，三秒后的红线才会斩敌。',
+      '白线横切狼的路线时织墙。墙只能拦狼，红线倒数三秒后才会斩下。',
       '随鸟飞离红线，至少保住一盏灯。遇到白狐时，织墙后等一拍再折返，用虚影引它上红线。',
       '狐狼同来时，织墙后先换金乌再折返。菱形罩住它们时收网，撤墙后影斩仍会落下。',
     ],
@@ -133,7 +136,7 @@ function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean)
     : '第 ' + f.wave + ' 波 · 余灯 ' + f.lights.filter((l) => l.out === null).length;
   const starGoal = f.phase ? '从头连续无伤通关' : '末波一斩双破';
   const tips = [
-    s.life ? '让白线避开最后一盏灯' : s.notice || '白线横切狼的路线，再织墙',
+    f.phase ? '' : huntTip(s, f),
     '红爪锁定后尽快织墙',
     '先点青灯可以保住其余灯',
     '折返诱核心，再借黑墙收网',
@@ -152,6 +155,9 @@ function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean)
     '</h2>' +
     (help
       ? detail.map((v, i) => '<p>' + icon((['pin', 'turn', 'hit'] as const)[i]) + v + '</p>').join('') +
+        (f.phase
+          ? ''
+          : '<p class="br-hunt-rules">紫狼冲出右门、红线斩中小影、巨眼倒数归零，各扣 1 点。每波首次倒数 9 秒，之后每次 4.6 秒。灯灭不扣血，全灭则失败。</p>') +
         '<p>' +
         icon('star') +
         starGoal +
@@ -164,13 +170,16 @@ function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean)
           '</p>' +
           (won ? (f.phase ? chapterStats() : '') : '<p>' + tips[f.phase] + '</p>')
         : '<p>' + summary + '　·　' + Math.floor(s.time) + ' 秒</p>') +
+    (!f.phase && !help ? huntHistory(f) : '') +
     '<div>' +
     (result
       ? '<button data-b="levels">选关</button>' +
         (won || retry ? '<button data-b="reset">从头挑战</button>' : primary('reset', '再来一次')) +
         (won ? (f.phase ? primary('menu', '返回主菜单') : primary('next', '挑战无相')) : retry)
       : (help
-          ? f.phase === 0 ? '<button data-b="guide">看演示 · 31 秒</button>' : ''
+          ? f.phase === 0
+            ? '<button data-b="guide">看演示 · 31 秒</button>'
+            : ''
           : '<button data-b="reset">从头重来</button>' +
             (f.phase > 1
               ? '<button data-b="checkpoint">本段重试</button>'
@@ -184,7 +193,7 @@ function markup(l: BorrowLevel) {
   const race = l.number === 23 || !!l.relay;
   const trick = l.number === 24;
   const special = race || trick || !!l.weave || l.number >= 29;
-  const left = l.weave ? '波次' : race ? '左台' : '小影';
+  const left = l.number === 29 ? '生命' : l.weave ? '波次' : race ? '左台' : '小影';
   const right =
     l.number >= 29
       ? '<div><b>波次</b><span>' + marks(3) + '</span></div>'
@@ -208,7 +217,7 @@ function markup(l: BorrowLevel) {
  <section class="br-frame">
  <canvas aria-label="${l.description}"></canvas>
  <div class="br-dial"><b>${left}</b><span>${marks(3)}</span></div>
- ${l.number === 30 ? bossMeter() : ''}
+ ${l.number === 30 ? bossMeter() : l.number === 29 ? huntHud() : ''}
  <div class="br-foes">${right}</div>
  ${l.relay ? '<div class="br-pass-meter" hidden><span>接火</span><i></i></div>' : ''}
  </section>
@@ -245,6 +254,7 @@ export function mountBorrow(
   const controller = new AbortController(),
     options = { signal: controller.signal };
   const life = [...shell.querySelectorAll<HTMLElement>('.br-dial span,.br-foes span')];
+  const updateHuntHud = level.number === 29 ? mountHuntHud(frame) : null;
   const needle = btn('pin'),
     needlePath = needle.querySelector('path')!;
   needlePath.setAttribute('d', icons.play);
@@ -288,6 +298,7 @@ export function mountBorrow(
     const canLight = !!(f && lighting && nearSeal(s, f) >= 0);
     if (f) {
       if (f.phase) updateBossMeter(root, f.phase, progressLeft(f));
+      else updateHuntHud?.(s, f);
       const right = find('.br-foes b'),
         label = ['波次', '影甲', '暗灯', '核心'][f.phase];
       if (right.textContent !== label) right.textContent = label;
@@ -657,10 +668,16 @@ export function mountBorrow(
         </section>`;
       const video = panel.querySelector('video')!;
       video.src = new URL('./level29-guide.mp4', import.meta.url).href;
-      video.addEventListener('error', () => {
-        if (video.isConnected) video.outerHTML = '<p>演示未加载，请检查网络。可返回玩法查看步骤。</p>';
-      }, { once: true });
-      void video.play().catch(() => { /* Native controls remain available. */ });
+      video.addEventListener(
+        'error',
+        () => {
+          if (video.isConnected) video.outerHTML = '<p>演示未加载，请检查网络。可返回玩法查看步骤。</p>';
+        },
+        { once: true }
+      );
+      void video.play().catch(() => {
+        /* Native controls remain available. */
+      });
       panel.querySelector('button')!.focus({ preventScroll: true });
       return;
     }

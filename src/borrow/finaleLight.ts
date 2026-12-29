@@ -138,9 +138,9 @@ export function finaleField(
   trail: boolean,
   reduced: boolean
 ) {
-  const left = f.phase === 0 ? 9 + f.round * 4.6 - f.elapsed : f.phase === 2 ? f.timer : Infinity;
-  if (left < 3 && !f.rest && !s.relay?.pass) arc(c, map(a, body(s)), 31 * a.z, left / 3, '#ff654a', a.z);
   if (f.phase === 2) {
+    if (f.timer < 3 && !f.rest && !s.relay?.pass)
+      arc(c, map(a, body(s)), 31 * a.z, f.timer / 3, '#ff654a', a.z);
     sealLight(c, a, s, t, reduced);
     return;
   }

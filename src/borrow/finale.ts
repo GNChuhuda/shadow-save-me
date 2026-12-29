@@ -22,7 +22,9 @@ export type Stage = 0 | 1 | 2 | 3;
 export type Chord = { a: Point; b: Point };
 export type Seam = Chord & { left: number };
 export type Blade = Seam & { black?: boolean };
+export type HuntDamage = { kind: 'wolf' | 'slash' | 'eye'; at: number; p: Point; wave: number };
 export const delay = 3;
+const slashRadius = 0.145;
 export const titles = ['借刃', '万影围猎', '吞火之夜', '三步后的我'];
 export const sockets = [Math.PI, -1.07, 1.07];
 export const opening = 1.25;
@@ -42,6 +44,7 @@ export interface Finale extends Birds {
   ending: number;
   rest: number;
   blades: Blade[];
+  wounds: HuntDamage[];
   wall?: Seam;
   net?: { p: Point; left: number };
   lure?: { p: Point; left: number };
@@ -76,6 +79,7 @@ export function initFinale(s: Duel): Finale {
     ending: 0,
     rest: 0,
     blades: [],
+    wounds: [],
     selected: 'white',
     other: -3.05,
     otherDir: 1,
@@ -204,11 +208,13 @@ export function body(s: Duel) {
     ? mix(s.flight.from, s.flight.to, ease(clamp(s.flight.t / flyTime)))
     : circle(s.pin ?? s.angle);
 }
-export function hurt(s: Duel, f: Finale, p: Point, msg: string) {
+export function hurt(s: Duel, f: Finale, p: Point, msg: string, cause?: HuntDamage['kind']) {
   if (s.mode !== 'play' || s.invincible > 0 || busy(f)) return;
   f.clean = false;
   s.invincible = 1.12;
   s.life--;
+  // A kill can replace the notice on this same frame. Keep confirmed hits across waves.
+  if (!f.phase && cause) f.wounds.push({ kind: cause, at: s.time, p, wave: f.wave });
   effect(s, 'hurt', p);
   say(s, msg, 1.08);
   if (!s.life) {
@@ -377,7 +383,7 @@ export function actFinale(s: Duel, f: Finale, key: Command) {
 function resolveBlade(s: Duel, f: Finale, b: Blade) {
   const hit = (p: Point, width: number) => project(b.a, b.b, p).distance <= width;
   effect(s, 'break', mix(b.a, b.b, 0.5));
-  if (hit(body(s), 0.145)) hurt(s, f, body(s), '影斩命中 · 离开红线');
+  if (hit(body(s), slashRadius)) hurt(s, f, body(s), '影斩命中 · 离开红线', 'slash');
   if (s.mode === 'loss') return;
   if (f.phase === 1) {
     if (f.attack === 'claw' && f.strike >= 0.96 && f.target && hit(f.target, 0.21)) {
@@ -420,6 +426,9 @@ function resolveBlade(s: Duel, f: Finale, b: Blade) {
   } else if (kills) say(s, '一击破甲 · 还剩一只', 0.8);
 }
 const toward = (a: Point, b: Point, v: number) => mix(a, b, clamp(v / Math.max(0.0001, dist(a, b))));
+export function eyeRemaining(f: Finale) {
+  return 9 + f.round * 4.6 - f.elapsed;
+}
 function hunt(s: Duel, f: Finale, dt: number) {
   const [wolf, fox] = s.foes;
   for (const h of s.foes) {
@@ -454,7 +463,7 @@ function hunt(s: Duel, f: Finale, dt: number) {
         }
       }
       if (dist(h.p, h.lock) < 0.025) {
-        hurt(s, f, h.p, '紫狼突围 · 提前织墙');
+        hurt(s, f, h.p, '紫狼突围 · 提前织墙', 'wolf');
         h.p = h.from;
         h.last = 0;
         h.phase = 'aim';
@@ -483,9 +492,9 @@ function hunt(s: Duel, f: Finale, dt: number) {
       }
     }
   }
-  if (f.elapsed > 9 + f.round * 4.6) {
+  if (eyeRemaining(f) < 0) {
     f.round++;
-    hurt(s, f, body(s), '巨眼侵蚀 · 尽快借刃');
+    hurt(s, f, body(s), '巨眼侵蚀 · 尽快借刃', 'eye');
   }
 }
 
@@ -790,7 +799,7 @@ export interface HuntGuide {
 /** Level 29 only. A white line can cross the route long before a wall would stop
  * the wolf in time for the slash. Use the actual remaining route after retries. */
 export function huntGuide(s: Duel, f: Finale): HuntGuide {
-  if (s.mode === 'loss') return { msg: s.life ? '灯火尽灭' : '小影被捕' };
+  if (s.mode === 'loss') return { msg: s.life ? '灯火尽灭' : '生命耗尽' };
   if (s.mode === 'win' || f.ending) return { msg: '巨眼已破' };
   if (s.mode === 'ready' || f.intro < 1) return { msg: '墙只拦狼 · 三秒后红线斩敌' };
   if (f.rest) return { msg: f.wave === 1 ? '影斩击败紫狼 · 下波引狐' : '末波 · 换金乌收网困敌' };
@@ -802,9 +811,15 @@ export function huntGuide(s: Duel, f: Finale): HuntGuide {
   const white = f.selected === 'white';
   const chord = wall ?? (white && s.pin !== null ? { a: circle(s.pin), b: circle(s.angle) } : null);
   const intercept = wolf.hp && !wolf.last && chord ? crossing(chord, wolf.p, wolf.lock)?.p : undefined;
-  const cue = (msg: string, action?: Command, danger = false): HuntGuide =>
-    ({ msg, action, intercept, danger });
+  const cue = (msg: string, action?: Command, danger = false): HuntGuide => ({
+    msg,
+    action,
+    intercept,
+    danger,
+  });
   if (!blade) {
+    if (wolf.hp && wolf.phase === 'dash' && dist(wolf.p, wolf.lock) < 0.45)
+      return cue('小心 · 紫狼冲出右门会扣血');
     if (s.flight) return cue('回弹后再钉住');
     if (s.remaining > 0.42) return cue(s.notice);
     if (!white) return cue('换白燕 · 重新织墙', 'special');
@@ -825,7 +840,12 @@ export function huntGuide(s: Duel, f: Finale): HuntGuide {
     return cue('现在织墙 · 拦住紫狼', 'pin');
   }
 
-  const danger = !s.flight && s.pin !== null && project(blade.a, blade.b, body(s)).distance <= 0.145;
+  const danger = f.blades.some(
+    (b) =>
+      b.left > 0 &&
+      (s.pin !== null || b.left <= 0.65) &&
+      project(b.a, b.b, body(s)).distance <= slashRadius
+  );
   if (danger) return cue('小影在红线上 · 尽快离开', undefined, true);
   if (s.queued) return cue('回弹后执行');
   if (!wall || f.net) return cue('撤墙仍会斩 · 远离红线');

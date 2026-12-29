@@ -13,6 +13,7 @@ import {
 } from './engine';
 import { changePhase, finaleField, finaleOverlay, finalStroke, skyBoss } from './finaleLight';
 import { finishing } from './finale';
+import { huntImpact } from './huntLight';
 import { finaleEnding } from './finaleEnding';
 import { paintLight, paintScenery, type Arena } from './scenery';
 import { anchor, bird, hunter, sprite } from './props';
@@ -399,7 +400,10 @@ export function createCanvas(canvas: HTMLCanvasElement, level: Arena['level']) {
       if (s.trick) wardDebris(c, a, s.trick.lamps, t, reduced);
       if (w?.defend) beaconAsh(c, a, w.lights, t, reduced);
       if (f) {
-        if (!f.phase) beaconAsh(c, a, f.lights, t, reduced);
+        if (!f.phase) {
+          beaconAsh(c, a, f.lights, t, reduced);
+          huntImpact(c, a, s, f, reduced);
+        }
         c.restore();
         changePhase(c, a, f, reduced);
         finalStroke(c, a, s, f, reduced);

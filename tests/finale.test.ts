@@ -12,6 +12,7 @@ import {
 import {
   body,
   cutPoint,
+  eyeRemaining,
   finishing,
   finaleStar,
   goldReady,
@@ -80,6 +81,58 @@ function checkpoint(n: 2 | 3) {
   return s;
 }
 describe('29 借刃', () => {
+  it('紫狼抵达右门前先提示，突围后保留扣血落点，最后一击也入账', () => {
+    const s = start(29);
+    const f = s.finale!;
+    advance(s, 6.7);
+    expect(hint(s, false)).toContain('冲出右门会扣血');
+    expect(f.wounds).toHaveLength(0);
+    advance(s, 0.5);
+    expect(s.life).toBe(2);
+    expect(f.wounds).toHaveLength(1);
+    expect(f.wounds[0]).toMatchObject({ kind: 'wolf', wave: 1 });
+    expect(dist(f.wounds[0].p, s.foes[0].lock)).toBeLessThan(0.025);
+    expect(dist(f.wounds[0].p, s.foes[0].p)).toBeGreaterThan(1);
+    advance(s, 6);
+    expect(s.mode).toBe('loss');
+    expect(s.life).toBe(0);
+    expect(f.wounds.map((w) => w.kind)).toEqual(['wolf', 'eye', 'wolf']);
+    expect(start(29).finale!.wounds).toEqual([]);
+  });
+  it('每波巨眼从九秒起计，之后间隔 4.6 秒，无敌时不记伤', () => {
+    const s = play(start(29), hunt.slice(0, 1), 6.85);
+    const f = s.finale!;
+    expect(f.wave).toBe(2);
+    expect(eyeRemaining(f)).toBeCloseTo(9, 0);
+    advance(s, eyeRemaining(f) - 0.05);
+    expect(f.wounds).toEqual([]);
+    advance(s, 0.1);
+    expect(eyeRemaining(f)).toBeCloseTo(4.55, 1);
+    expect(f.wounds[0]).toMatchObject({ kind: 'eye', wave: 2 });
+    advance(s, 4.6);
+    expect(f.wounds[1].at - f.wounds[0].at).toBeCloseTo(4.6, 1);
+    advance(s, 4.45);
+    s.invincible = 0.3;
+    advance(s, 0.2);
+    expect(eyeRemaining(f)).toBeGreaterThan(4);
+    expect(f.wounds).toHaveLength(2);
+    expect(s.life).toBe(1);
+  });
+  it('小影随鸟飞过较晚的斩线时也会预警，提前飞离不扣血', () => {
+    const s = start(29);
+    advance(s, 2);
+    s.pin = null;
+    const f = s.finale!;
+    const p = body(s);
+    f.blades = [
+      { a: [-1, 0], b: [1, 0], left: 0.3 },
+      { a: p, b: [0, 0], left: 0.55 },
+    ];
+    expect(huntGuide(s, f).danger).toBe(true);
+    advance(s, 0.7);
+    expect(f.wounds).toEqual([]);
+    expect(s.life).toBe(3);
+  });
   it('按原路线依次提示织墙、等斩、折返与收网，不要求开启轨迹', () => {
     const s = start(29);
     const guide = () => huntGuide(s, s.finale!);
@@ -149,6 +202,8 @@ describe('29 借刃', () => {
     expect(s.finale!.blades[0].left).toBeLessThan(0);
     advance(s, 1.4);
     expect(s.finale!.lights.filter((l) => l.out === null)).toHaveLength(2);
+    expect(s.life).toBe(3);
+    expect(s.finale!.wounds).toEqual([]);
   });
   it('把小影钉在斩线末端也会受击，影斩只判定一次', () => {
     const s = play(
@@ -163,6 +218,11 @@ describe('29 借刃', () => {
     expect(s.life).toBe(3);
     advance(s, 0.6);
     expect(s.life).toBe(2);
+    expect(s.foes[0].hp).toBe(0);
+    advance(s, 1);
+    expect(s.finale!.wave).toBe(2);
+    expect(s.finale!.wounds).toMatchObject([{ kind: 'slash', wave: 1 }]);
+    expect(s.finale!.wounds[0].at).toBeCloseTo(5.48, 1);
   });
   it('收网会撤墙，原线上的斩击仍会落下', () => {
     const s = play(start(29), hunt.slice(0, -1), 15.94);
@@ -182,6 +242,8 @@ describe('29 借刃', () => {
     advance(dark, 0.3);
     expect(dark.mode).toBe('loss');
     expect(hint(dark)).toBe('灯火尽灭');
+    expect(dark.life).toBe(3);
+    expect(dark.finale!.wounds).toEqual([]);
   });
 });
 describe('30 蚀日', () => {
