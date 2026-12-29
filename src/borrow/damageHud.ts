@@ -1,6 +1,7 @@
 import type { Duel } from './engine';
 import { eyeRemaining, type Finale, type DamageKind } from './finale';
-import type { BossWarning } from './bossWarnings';
+import type { CombatWarning } from './fieldWarnings';
+import { fieldNotice } from './fieldHistory';
 
 const causes = {
   wolf: ['紫狼冲出右门', '提前织墙拦住紫狼，别让它冲出右门。'],
@@ -34,11 +35,11 @@ export function damageHistory(f: Finale) {
   return `<section class="br-wounds"><h3>扣血记录</h3><ol>${rows.join('')}</ol></section>`;
 }
 
-export function damageHud(boss: boolean) {
+export function damageHud(showThreats: boolean) {
   return `<div class="br-wound" role="status"></div>
     <div class="br-lamp-out" role="status"></div>
     ${
-      boss
+      showThreats
         ? '<div class="br-threats"><b></b><b></b></div>'
         : '<div class="br-eye-clock" hidden>巨眼倒数 <b></b> 秒</div>'
     }`;
@@ -56,12 +57,23 @@ export function mountDamageHud(frame: HTMLElement) {
   const damage = frame.querySelector<HTMLElement>('.br-wound')!;
   const lamps = frame.querySelector<HTMLElement>('.br-lamp-out')!;
   const life = frame.querySelector<HTMLElement>('.br-dial')!;
-  return (s: Duel, f: Finale, warnings: BossWarning[]) => {
-    const hit = f.wounds.at(-1);
-    const recent = hit && s.time - hit.at < 2.35;
-    write(damage, recent ? '−1　' + causes[hit.kind][0] : '');
-    life.classList.toggle('hit', !!recent);
-    if (countdown && value) {
+  const foes = frame.querySelector<HTMLElement>('.br-foes')!;
+  return (s: Duel, warnings: CombatWarning[]) => {
+    const f = s.finale;
+    const wound = f?.wounds.at(-1);
+    const loss = s.losses.at(-1);
+    const notice =
+      wound && s.time - wound.at < 2.35
+        ? { delta: '−1', cause: causes[wound.kind][0], tone: 'hit' }
+        : loss && s.time - loss.at < 2.35
+          ? fieldNotice(loss)
+          : null;
+    const tone = notice?.tone ?? '';
+    if (damage.dataset.tone !== tone) damage.dataset.tone = tone;
+    write(damage, notice ? notice.delta + '　' + notice.cause : '');
+    life.classList.toggle('hit', tone === 'hit' && !s.weave);
+    foes.classList.toggle('hit', (!!s.weave && tone === 'hit') || tone === 'score' || tone === 'lamp');
+    if (f && countdown && value) {
       countdown.hidden = s.mode !== 'play' || f.intro < 1 || !!f.rest || !!f.ending;
       if (!countdown.hidden) {
         const left = eyeRemaining(f);
@@ -73,7 +85,7 @@ export function mountDamageHud(frame: HTMLElement) {
       write(lamps, out ? (left ? '灯灭 · 还剩 ' + left + ' 盏' : '灯火尽灭') : '');
       return;
     }
-    const lamp = f.phase === 2 && f.lampLostAt !== undefined && s.time - f.lampLostAt < 1.8;
+    const lamp = f?.phase === 2 && f.lampLostAt !== undefined && s.time - f.lampLostAt < 1.8;
     write(lamps, lamp ? '狼袭熄灯 · 未扣血' : '');
     // Keep the stage deadline visible alongside the most urgent of overlapping attacks.
     const visible =

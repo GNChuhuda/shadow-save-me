@@ -205,9 +205,11 @@ describe('第三章 · 反猎与围猎', () => {
     expect(s.life).toBe(2);
     expect(s.invincible).toBeGreaterThan(0);
     expect(s.dir).toBe(1);
+    expect(s.losses.map(hit => hit.kind)).toEqual(['fox']);
     at(s, flyTime + aimTime + dashTime + 1.65);
     expect(s.life).toBe(1);
     expect(s.dir).toBe(-1);
+    expect(s.losses.map(hit => hit.kind)).toEqual(['fox', 'wolf']);
   });
 
   it('反猎可无伤通关：反向拉线命中两次，再钉住躲开预判，趁扑空击破狐盾', () => {

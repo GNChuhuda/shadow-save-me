@@ -23,6 +23,7 @@ import {
   type Duel,
   type Hunter,
 } from './engine';
+import { recordLoss } from './fieldFeedback';
 import type { BorrowLevel, Point } from './levels';
 
 // All times for the pass, including the fox's run-up, are real play seconds.
@@ -214,6 +215,7 @@ export function landRelay(s: Duel, r: Relay) {
 function score(s: Duel, r: Relay, team: 'player' | 'wolf') {
   const ours = team === 'player';
   r[team]++;
+  if (!ours) recordLoss(s, 'score', den);
   r.stolen = r.carrying = false;
   effect(s, ours ? 'shine' : 'steal', ours ? home : den);
   if (r[team] === 3) {
@@ -298,6 +300,7 @@ export function stepPass(s: Duel, r: Relay, p: Pass, dt: number) {
   if (hit) s.angle = hit.angle;
   const kind = hit ? (covered(p, hit) ? 'block' : 'catch') : 'fall';
   p.result = { p: hit?.p ?? p.end, at: p.age, kind };
+  if (!s.finale && kind !== 'catch') recordLoss(s, kind, p.result.p);
   r.reversals = p.reversedTime > (0.5 * (p.age - windup)) / p.duration ? r.reversals + 1 : 0;
   effect(s, kind === 'catch' ? 'shine' : kind === 'block' ? 'steal' : 'miss', p.result.p);
 }
@@ -338,6 +341,7 @@ export function stepRelay(s: Duel, r: Relay, dt: number) {
       r.carrying = false;
       r.stolen = true;
       r.mistakes++;
+      recordLoss(s, 'stolen', wolf.p);
       r.goal = den;
       wolf.timer = 0.5;
       say(s, '紫狼夺回灵火', 1);

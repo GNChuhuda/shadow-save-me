@@ -23,6 +23,7 @@ import {
   type Command,
   type Duel,
 } from '../src/borrow/engine';
+import { fieldWarnings } from '../src/borrow/fieldWarnings';
 import { borrowLevels } from '../src/borrow/levels';
 
 const level = borrowLevels.find((candidate) => candidate.number === 24)!;
@@ -185,10 +186,15 @@ describe('第 24 关 · 诈影', () => {
 
   it('第三盏灯下等到真冲锋也必须离开，不能只靠原地放虚影破灯', () => {
     const s = thirdLamp();
+    expect(fieldWarnings(s)).toMatchObject([{ tone: 'wait' }]);
+    at(s, 11.8);
+    expect(fieldWarnings(s)).toMatchObject([{ tone: 'danger' }]);
+    expect(s.losses).toEqual([]);
     at(s, 13.5);
     expect(s.trick!.lamps[2].broken).toBeNull();
     expect(s.trick!.fooled).toBe(2);
     expect(s.life).toBe(2);
+    expect(s.losses).toMatchObject([{ kind: 'underLamp' }]);
   });
 
   it('无伤路线等白狐从佯攻转入真冲锋再拔钉，三灯尽灭后完成最后的反击', () => {
@@ -201,6 +207,7 @@ describe('第 24 关 · 诈影', () => {
     at(s, 12.45, 'pin');
     at(s, 13.5);
     expect(r.lamps.every((lamp) => lamp.broken !== null)).toBe(true);
+    expect(s.losses).toEqual([]);
     expect(s.mode).toBe('play');
     expect(s.sounds.filter((e) => e === 'break')).toHaveLength(3);
     at(s, 16.7);

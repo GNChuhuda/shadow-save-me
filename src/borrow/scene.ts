@@ -14,8 +14,8 @@ import {
 import { changePhase, finaleField, finaleOverlay, finalStroke, skyBoss } from './finaleLight';
 import { finishing } from './finale';
 import { huntImpact } from './huntLight';
-import { bossMarks } from './bossMarks';
-import type { BossWarning } from './bossWarnings';
+import { bossMarks, fieldMarks } from './bossMarks';
+import type { CombatWarning } from './fieldWarnings';
 import { finaleEnding } from './finaleEnding';
 import { paintLight, paintScenery, type Arena } from './scenery';
 import { anchor, bird, hunter, sprite } from './props';
@@ -345,7 +345,7 @@ export function createCanvas(canvas: HTMLCanvasElement, level: Arena['level']) {
   resize();
   return {
     resize,
-    draw(s: Duel, t: number, trail: boolean, reduced: boolean, warnings: BossWarning[]) {
+    draw(s: Duel, t: number, trail: boolean, reduced: boolean, warnings: CombatWarning[]) {
       if (!a) return;
       if (reduced) t = 0;
       const ready = targets(s);
@@ -401,6 +401,7 @@ export function createCanvas(canvas: HTMLCanvasElement, level: Arena['level']) {
       if (s.relay) relayFlame(c, a, s, s.relay, t, reduced);
       if (s.trick) wardDebris(c, a, s.trick.lamps, t, reduced);
       if (w?.defend) beaconAsh(c, a, w.lights, t, reduced);
+      if (!f) fieldMarks(c, a, s, reduced, warnings);
       if (f) {
         if (!f.phase) {
           beaconAsh(c, a, f.lights, t, reduced);

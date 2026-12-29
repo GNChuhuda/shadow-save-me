@@ -16,11 +16,18 @@ import {
 } from './engine';
 import type { Point } from './levels';
 import type { Beacon } from './beacons';
+import { recordLoss } from './fieldFeedback';
 
 export const wallTime = 5;
 export const gap = 0.105;
 export const netRadius = 0.34;
 export const netTime = 1.05;
+export const lampReach = 0.065;
+export const lampNames = ['上灯', '下排左灯', '下排右灯'];
+export const exitName = (h: Hunter) => (h.lock[1] > 0.5 ? '下门' : h.lock[0] > 0 ? '右门' : '左门');
+export const dodgePause = (w: Weave) => (w.defend ? 0.68 : 1.18);
+export const slideSpeed = 0.26;
+export const ambushDelay = 0.22;
 export const chargeDelay = [2.35, 4.25, 3.78];
 type Chord = { a: Point; b: Point };
 interface Dodge {
@@ -80,7 +87,7 @@ export function armored(w: Weave, h: Hunter) {
 function elusive(w: Weave, h: Hunter) {
   return w.defend ? h.kind === 'fox' && w.wave !== 2 : w.wave > 1;
 }
-function exposed(w: Weave, h: Hunter) {
+export function exposed(w: Weave, h: Hunter) {
   if (!elusive(w, h)) return true;
   const jump = w.dodges.get(h);
   return !!jump && jump.age >= jump.duration;
@@ -268,7 +275,7 @@ export function impactWeave(s: Duel, w: Weave, f: Flight) {
     for (const h of f.targets) dismiss(s, w, h, true);
     const wolf = s.foes[0];
     if (w.defend && w.wave === 3 && wolf.hp && wolf.phase === 'aim') {
-      wolf.timer = Math.min(wolf.timer, 0.22);
+      wolf.timer = Math.min(wolf.timer, ambushDelay);
       effect(s, 'aim', wolf.p);
       say(s, '影墙消失 · 紫狼突袭！', 0.8);
     }
@@ -286,7 +293,8 @@ export function ageWeave(w: Weave, dt: number, finished: boolean) {
   for (const g of w.ghosts) g.age += dt;
   if (w.ghosts[0]?.age > 0.65) w.ghosts = w.ghosts.filter((g) => g.age < 0.65);
 }
-const toward = (a: Point, b: Point, step: number) => mix(a, b, clamp(step / Math.max(1e-8, dist(a, b))));
+export const toward = (a: Point, b: Point, step: number) =>
+  mix(a, b, clamp(step / Math.max(1e-8, dist(a, b))));
 export function gapTarget(wall: Chord, side: number) {
   return mix(wall.a, wall.b, side < 0 ? gap : 1 - gap);
 }
@@ -305,10 +313,11 @@ function catchRunner(s: Duel, w: Weave, h: Hunter) {
   return false;
 }
 function shatter(s: Duel, w: Weave, h: Hunter) {
-  for (const l of w.lights) {
-    if (l.out !== null || dist(h.p, l.p) > 0.065) continue;
+  for (const [i, l] of w.lights.entries()) {
+    if (l.out !== null || dist(h.p, l.p) > lampReach) continue;
     l.out = 0;
     s.life--;
+    recordLoss(s, h.kind === 'wolf' ? 'wolfLamp' : 'foxLamp', l.p, lampNames[i]);
     effect(s, 'break', l.p);
     say(s, '灯台已灭 · 守住余下两盏', 1.32);
     if (s.life < 2) {
@@ -376,7 +385,7 @@ function sidestep(s: Duel, w: Weave, h: Hunter, dt: number) {
       h.p = mix(jump.from, jump.to, ease(clamp(jump.age / jump.duration)));
       return true;
     }
-    return jump.age < jump.duration + (w.defend ? 0.68 : 1.18);
+    return jump.age < jump.duration + dodgePause(w);
   }
   const wall = w.wall;
   if (!wall || s.pin === null || w.selected !== 'gold' || h.phase === 'aim' || armored(w, h) || w.feint)
@@ -395,6 +404,11 @@ function sidestep(s: Duel, w: Weave, h: Hunter, dt: number) {
   effect(s, 'miss', h.p);
   return true;
 }
+export function runnerSpeed(w: Weave, h: Hunter) {
+  if (!w.defend) return [0.32, 0.4, 0.4][w.wave - 1];
+  if (h.kind === 'wolf') return 1.08;
+  return w.feint ? 0.58 : w.wave === 2 ? 0.38 : 0.32;
+}
 function move(s: Duel, w: Weave, h: Hunter, dt: number) {
   if (!h.hp || catchRunner(s, w, h)) return;
   if (sidestep(s, w, h, dt)) return;
@@ -410,23 +424,14 @@ function move(s: Duel, w: Weave, h: Hunter, dt: number) {
     h.timer -= dt;
     if (h.timer <= 0) {
       const end = gapTarget(wall, h.last);
-      h.p = toward(h.p, end, dt * 0.26);
+      h.p = toward(h.p, end, dt * slideSpeed);
       if (dist(h.p, end) < 1e-6) h.phase = 'dash';
     }
     catchRunner(s, w, h);
     return;
   }
-  const speed = w.defend
-    ? wolf
-      ? 1.08
-      : w.feint
-        ? 0.58
-        : w.wave === 2
-          ? 0.38
-          : 0.32
-    : [0.32, 0.4, 0.4][w.wave - 1];
   const to = !wolf && w.feint ? w.feint : h.lock;
-  const next = toward(h.p, to, speed * dt);
+  const next = toward(h.p, to, runnerSpeed(w, h) * dt);
   const contact = wall && !wall.touched.has(h) ? crossing(wall, h.p, next) : null;
   if (wall && contact) {
     wall.touched.add(h);
@@ -461,6 +466,7 @@ function move(s: Duel, w: Weave, h: Hunter, dt: number) {
     dismiss(s, w, h, false);
   } else if (dist(h.p, to) < 1e-6) {
     s.life--;
+    recordLoss(s, 'escape', h.p, exitName(h));
     effect(s, 'hurt', h.p);
     if (!s.life) {
       s.mode = 'loss';

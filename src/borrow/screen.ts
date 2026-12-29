@@ -1,7 +1,9 @@
 import './borrow.css';
 import { bossMeter, chapterStats, updateBossMeter } from './finaleHud';
 import { damageHistory, damageHud, damageTip, mountDamageHud } from './damageHud';
-import { bossWarnings, type BossWarning } from './bossWarnings';
+import { bossWarnings } from './bossWarnings';
+import { fieldWarnings, type CombatWarning } from './fieldWarnings';
+import { fieldHistory, fieldRules } from './fieldHistory';
 import {
   busy,
   cutPoint,
@@ -85,9 +87,9 @@ function weaveHelp(defend: boolean) {
    ${
      defend
        ? `<p>${icon('ghost')}首末波白狐回跳，留墙挡狼。第二波狐直扑，先捉狐，再换白燕折返补墙。连守同侧会引来佯攻。</p>
-        <p>${icon('star')}守过三波。灯全亮时可舍一盏，保全三灯可摘星。</p>`
+        <p>${icon('star')}守过三波，保全三灯可摘星。</p>`
        : `<p>${icon('net')}首波可提前放网。第二波起，狼撞墙破甲，遇网会回跳。末波两只狼先后回跳。</p>
-        <p>${icon('star')}每逃一只扣一点，重试只追漏网的狼。第三波一网双擒可摘星。</p>`
+        <p>${icon('star')}重试只追漏网的狼。第三波一网双擒可摘星。</p>`
    }
   `;
 }
@@ -197,12 +199,12 @@ function markup(l: BorrowLevel) {
   const race = l.number === 23 || !!l.relay;
   const trick = l.number === 24;
   const special = race || trick || !!l.weave || l.number >= 29;
-  const left = l.number >= 29 ? '生命' : l.weave ? '波次' : race ? '左台' : '小影';
+  const left = l.weave ? '波次' : race ? '左台' : '生命';
   const right =
     l.number >= 29
       ? '<div><b>波次</b><span>' + marks(3) + '</span></div>'
       : l.weave
-        ? `<div><b>${l.weave.defend ? '剩灯' : '余命'}</b><span>${marks(3)}</span></div>`
+        ? `<div><b>${l.weave.defend ? '剩灯' : '生命'}</b><span>${marks(3)}</span></div>`
         : l.pack
             .filter((h) => !l.relay || h.kind === 'wolf')
             .map(
@@ -222,7 +224,7 @@ function markup(l: BorrowLevel) {
  <canvas aria-label="${l.description}"></canvas>
  <div class="br-dial"><b>${left}</b><span>${marks(3)}</span></div>
  ${l.number === 30 ? bossMeter() : ''}
- ${l.number >= 29 ? damageHud(l.number === 30) : ''}
+ ${damageHud(l.number !== 29)}
  <div class="br-foes">${right}</div>
  ${l.relay ? '<div class="br-pass-meter" hidden><span>接火</span><i></i></div>' : ''}
  </section>
@@ -259,7 +261,7 @@ export function mountBorrow(
   const controller = new AbortController(),
     options = { signal: controller.signal };
   const life = [...shell.querySelectorAll<HTMLElement>('.br-dial span,.br-foes span')];
-  const updateDamage = level.number >= 29 ? mountDamageHud(frame) : null;
+  const updateDamage = mountDamageHud(frame);
   const needle = btn('pin'),
     needlePath = needle.querySelector('path')!;
   needlePath.setAttribute('d', icons.play);
@@ -267,7 +269,7 @@ export function mountBorrow(
     clock = find('.br-clock'),
     value = find('.br-clock span');
   let arena = createDuel(level);
-  let warnings: BossWarning[] = [];
+  let warnings: CombatWarning[] = [];
   let trail = loadTrailEnabled(),
     timer = 0,
     raf = 0,
@@ -298,7 +300,8 @@ export function mountBorrow(
     const wall = weave?.wall;
     const f = s.finale;
     const guide = f?.phase === 0 ? huntGuide(s, f) : undefined;
-    warnings = f?.phase ? bossWarnings(s, f) : [];
+    warnings = f?.phase ? bossWarnings(s, f) : fieldWarnings(s);
+    updateDamage(s, warnings);
     const priority = warnings.find((w) => w.hint && w.tone === 'danger') ?? warnings.find((w) => w.hint);
     const resetting = !!s.relay?.reset || !!weave?.reset || !!(f && playing && busy(f));
     const canEnd = f?.phase === 3 && (finishing(s, f) || goldReady(s, f));
@@ -306,7 +309,6 @@ export function mountBorrow(
     const canLight = !!(f && lighting && nearSeal(s, f) >= 0);
     if (f) {
       if (f.phase) updateBossMeter(root, f.phase, progressLeft(f));
-      updateDamage?.(s, f, warnings);
       const right = find('.br-foes b'),
         label = ['波次', '影甲', '暗灯', '核心'][f.phase];
       if (right.textContent !== label) right.textContent = label;
@@ -539,10 +541,10 @@ export function mountBorrow(
             : '小影被捕';
     const title = result ? outcome : help ? level.name + '玩法' : '已暂停';
     const summary = weave
-      ? `第 ${weave.wave} 波　·　${defend ? '剩灯 ' + s.life + ' 盏' : '余命 ' + s.life + ' 点'}`
+      ? `第 ${weave.wave} 波　·　${defend ? '剩灯 ' + s.life + ' 盏，至少守住两盏' : '生命 ' + s.life + ' 点'}`
       : race
         ? '小影 ' + race.player + '　·　紫狼 ' + race.wolf
-        : '小影剩余 ' + s.life + ' 点';
+        : '生命剩余 ' + s.life + ' 点';
     const score = weave
       ? defend
         ? starred()
@@ -566,7 +568,9 @@ export function mountBorrow(
       ? defend
         ? weave.wave === 2
           ? '先网狐，再换白燕折返补墙'
-          : '白狐回跳时折返，狼撞墙后再收网'
+          : s.losses.at(-1)?.kind === 'wolfLamp'
+            ? '织墙拦狼，撞墙后再收网'
+            : '白狐回跳后，折返追狐'
         : weave.wave === 1
           ? '看准紫狼绕向哪端，提前下网'
           : '逼狼回跳，折返扫回落点再收网'
@@ -577,9 +581,13 @@ export function mountBorrow(
         : s.contest
           ? '用金乌取火，送回左台'
           : s.trick
-            ? '让虚影引它撞灯，留意佯攻'
+            ? s.losses.at(-1)?.kind === 'underLamp'
+              ? '等红眼锁定，拔钉离开灯下'
+              : '让虚影引它撞灯，留意佯攻'
             : level.light
-              ? '赤狐追你，紫狼追鸟，试着变向'
+              ? s.losses.at(-1)?.kind === 'wolf'
+                ? '紫狼抢的是鸟影，锁定后折返'
+                : '赤狐锁定小影后，拔钉离开红圈'
               : '等赤狐锁定后，离开红圈';
     const about =
       level.number === 21
@@ -615,8 +623,9 @@ export function mountBorrow(
    <p>${icon('hit')}线穿过猎手会变青，拔钉反击。击败所有猎手即可通关。</p>
    <p>${icon('turn')}折返改变白鸟的飞行方向。${about}</p>
    <p>${icon('star')}无伤通关可摘星。轨迹可预览白鸟飞行一秒的路线。</p>`
-         : `<p>${Math.floor(s.time)} 秒　·　${summary}</p>`
+         : `<p>${s.time.toFixed(1)} 秒　·　${summary}</p>`
    }
+   ${help ? '<p class="br-hunt-rules">' + fieldRules(s) + '</p>' : fieldHistory(s)}
    <div>${
      result
        ? `<button data-b="levels">选关</button><button data-b="reset" class="${won ? '' : 'br-main'}">再来一次</button>${won ? `<button class="br-main" data-b="${actions.next ? 'next' : 'menu'}">${next}</button>` : ''}`

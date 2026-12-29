@@ -14,6 +14,7 @@ import {
   type Flight,
   type Hunter,
 } from './engine';
+import { recordLoss } from './fieldFeedback';
 import type { Point } from './levels';
 
 export const home: Point = [-1, 0];
@@ -215,6 +216,7 @@ export function impactContest(s: Duel, r: Contest, f: Flight) {
     const h = f.targets[0];
     if (r.carrying) {
       drop(r, f.from);
+      recordLoss(s, 'dropped', insideField(f.from));
       say(s, '出手丢火 · 可再次取回', 1.2);
     } else if (r.landing) say(s, '灯火已击飞 · 金乌可取回', 1.2);
     else if (r.stolen) say(s, '紫狼掉火 · 快用金乌接住', 1.2);
@@ -243,6 +245,7 @@ export function impactContest(s: Duel, r: Contest, f: Flight) {
 function bank(s: Duel, r: Contest, side: 'player' | 'wolf') {
   const ours = side === 'player';
   r[side]++;
+  if (!ours) recordLoss(s, 'score', den);
   if (ours) r.carrying = false;
   else r.stolen = false;
   effect(s, ours ? 'shine' : 'steal', ours ? home : den);
@@ -328,6 +331,7 @@ function wolfStep(s: Duel, r: Contest, dt: number) {
   if (!steal && !grab) return;
   if (steal) {
     r.carrying = false;
+    recordLoss(s, 'stolen', h.p);
     say(s, '灯火被抢 · 回弹截住紫狼', 1.1);
     effect(s, 'steal', h.p);
   } else {

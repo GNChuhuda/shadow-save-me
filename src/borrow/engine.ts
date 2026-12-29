@@ -1,4 +1,5 @@
 import type { BorrowLevel, Point, Kind } from './levels';
+import { recordLoss, type FieldLoss } from './fieldFeedback';
 import { actFinale, initFinale, stepFinale, finaleHint, finaleTargets, type Finale } from './finale';
 import {
   actWeave, initWeave, impactWeave, stepWeave, ageWeave, weaveTargets, weaveHint, type Weave,
@@ -59,6 +60,7 @@ export interface Duel {
   level: BorrowLevel;
   mode: 'ready' | 'play' | 'win' | 'loss';
   life: number;
+  losses: FieldLoss[];
   time: number;
   clock: number;
   angle: number;
@@ -109,6 +111,7 @@ export function createDuel(level: BorrowLevel): Duel {
     time: 0,
     clock: 0,
     life: 3,
+    losses: [],
     angle: level.relay ? -1.45 : 3.82,
     pin: level.number === 24 ? null : level.relay ? Math.PI : 2.42,
     dir: 1,
@@ -262,11 +265,24 @@ function detect(s: Duel, h: Hunter) {
   return h.phase === 'rest' ? mix([0, 0], h.lock, 0.48) : ([0, 0] as Point);
 }
 
+// Hunter timers and the bird advance on the same clock, even in slow motion.
+export function strikeIn(h: Hunter) {
+  return h.timer + (h.phase === 'aim' ? dashTime : 0);
+}
+function hunterTarget(s: Duel, h: Hunter, left: number) {
+  const to = s.angle + s.dir * s.level.speed * left;
+  return circle(wolf(h) ? to : (s.pin ?? to));
+}
+export function hunterRisk(s: Duel, h: Hunter, left: number) {
+  return s.invincible <= left && dist(hunterTarget(s, h, left), h.lock) < reach;
+}
+
 function strike(s: Duel, h: Hunter) {
   h.p = h.lock;
-  const at = wolf(h) ? circle(s.angle) : avatar(s);
-  if (dist(at, h.lock) < reach && s.invincible <= 0) {
+  if (hunterRisk(s, h, 0)) {
+    const at = hunterTarget(s, h, 0);
     s.life--;
+    recordLoss(s, wolf(h) ? 'wolf' : 'fox', at);
     s.invincible = 1.12;
     effect(s, wolf(h) ? 'steal' : 'hurt', at);
     if (wolf(h)) {
@@ -357,11 +373,10 @@ export function hint(s: Duel, trail = true): string {
   if (hits.length > 1) return '一线双击 · 快拔钉';
   if (hits.length) return '青线穿过' + (wolf(hits[0]) ? '紫狼' : '赤狐') + ' · 拔钉反击';
   if (s.flight) return s.flight.targets.length ? '回弹反击' : '回到鸟影';
-  const locks = s.foes.filter((h) => h.hp && h.phase === 'aim').sort((a, b) => a.timer - b.timer);
-  const aim = locks.find((h) => {
-    const to = s.angle + s.dir * s.level.speed * (h.timer + dashTime);
-    return dist(circle(wolf(h) ? to : (s.pin ?? to)), h.lock) < reach;
-  });
+  const locks = s.foes
+    .filter((h) => h.hp && (h.phase === 'aim' || h.phase === 'dash'))
+    .sort((a, b) => strikeIn(a) - strikeIn(b));
+  const aim = locks.find((h) => hunterRisk(s, h, strikeIn(h)));
   if (aim) {
     if (wolf(aim)) return '紫狼锁定鸟影 · 折返躲避';
     return s.pin === null ? '赤狐预判落点 · 钉住或折返' : '赤狐锁定小影 · 拔钉躲避';

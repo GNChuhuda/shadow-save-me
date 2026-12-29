@@ -1,4 +1,5 @@
 import type { Arena } from './scenery';
+import { trickReach } from './deception';
 import { aimTime, clamp, lamp, reach, tau, type Duel, type Hunter } from './engine';
 import type { Point } from './levels';
 
@@ -113,8 +114,8 @@ export function telegraph(c: C, a: Arena, h: Hunter, t: number, feint = false, t
   c.lineDashOffset = -t * 24;
   line(c, p, end, bright, 2 * z);
   c.setLineDash([]);
-  const x = (trick ? 0.38 : reach) * a.rx,
-    y = (trick ? 0.38 : reach) * a.ry;
+  const x = (trick ? trickReach : reach) * a.rx,
+    y = (trick ? trickReach : reach) * a.ry;
   if (feint) c.setLineDash([6 * z, 7 * z]);
   // Attack range is circular on the roof, exactly like the impact test.
   oval(c, end, x, y, ink + '46', ink, 2 * z);

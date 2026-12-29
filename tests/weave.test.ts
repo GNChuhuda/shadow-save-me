@@ -10,6 +10,7 @@ import {
   type Duel,
   type Command,
 } from '../src/borrow/engine';
+import { fieldWarnings } from '../src/borrow/fieldWarnings';
 import { borrowLevels } from '../src/borrow/levels';
 import {
   armored,
@@ -258,6 +259,7 @@ describe('27 织影', () => {
     settle(s);
     expect(s.mode).toBe('win');
     expect(s.weave!.double).toBe(false);
+    expect(s.losses).toMatchObject([{ kind: 'escape', wave: 3 }]);
   });
 });
 
@@ -330,14 +332,19 @@ describe('28 弃影', () => {
     advance(s, 0.92);
     expect(targets(s).map((h) => h.kind)).toEqual(['fox']);
     expect(hint(s)).toContain('撤墙');
+    const [, a, b] = s.weave!.lights;
+    expect(fieldWarnings(s).find((w) => w.riskyRelease)?.mark).toEqual(a.p);
     act(s, 'pin');
     advance(s, 0.31);
     expect(s.weave!.wall).toBeNull();
     settle(s);
     expect(s.mode).toBe('loss');
     expect(s.weave!.lights.map((l) => l.out !== null)).toEqual([false, true, true]);
-    const [, a, b] = s.weave!.lights;
     expect(a.out!).toBeGreaterThan(b.out!);
+    expect(s.losses).toMatchObject([
+      { kind: 'wolfLamp', wave: 3, p: a.p },
+      { kind: 'wolfLamp', wave: 3, p: b.p },
+    ]);
   });
   it('末波可以留墙放狐，舍掉一灯保住两灯', () => {
     const s = defendLast();

@@ -18,6 +18,7 @@ import {
   type Hunter,
 } from './engine';
 import type { Point } from './levels';
+import { recordLoss } from './fieldFeedback';
 
 export interface Ward {
   angle: number;
@@ -52,8 +53,9 @@ export interface Trick {
 export const echoLife = 2.15,
   echoDelay = 3.9,
   arcWidth = 0.365;
-const dash = 0.38,
-  windup = 1.35,
+export const trickReach = 0.38;
+export const trickDash = 0.38;
+const windup = 1.35,
   bluff = 1.07;
 const count = (r: Trick) => r.lamps.filter((w) => w.broken === null).length;
 export function createTrick(): Trick {
@@ -151,23 +153,30 @@ function aim(s: Duel, r: Trick, h: Hunter, focus: number, feint: boolean) {
   h.phase = 'aim';
   h.timer = feint ? bluff : windup;
   h.from = h.p;
-  const predicted = s.pin ?? s.angle + s.dir * s.level.speed * (windup + dash);
+  const predicted = s.pin ?? s.angle + s.dir * s.level.speed * (windup + trickDash);
   h.lock = focus >= 0 ? circle(r.lamps[focus].angle) : r.ghost && !feint ? r.ghost.p : circle(predicted);
   effect(s, 'aim');
 }
+export function foxContact(r: Trick, target: Point, p: Point) {
+  if (dist(p, target) >= trickReach) return 'miss';
+  if (r.lamps[r.focus]) return 'underLamp';
+  return inDark(r, p) ? 'hidden' : 'whiteFox';
+}
+
 function resolve(s: Duel, r: Trick, h: Hunter) {
   h.p = h.lock;
-  const p = avatar(s),
-    caught = dist(p, h.p) < 0.38;
+  const p = avatar(s);
+  const contact = foxContact(r, h.p, p);
   const lamp = r.lamps[r.focus];
-  if (lamp && lamp.broken === null && !caught) {
+  if (lamp && lamp.broken === null && contact === 'miss') {
     lamp.broken = 0;
     r.fooled++;
     r.ghost = null;
     effect(s, 'break', h.p);
     say(s, count(r) ? '镇影灯碎了 · 暗处能藏身' : '三灯已碎 · 拉线反击', 1.3);
-  } else if (caught && (lamp || !inDark(r, p))) {
+  } else if (contact === 'underLamp' || contact === 'whiteFox') {
     s.life--;
+    recordLoss(s, contact, p);
     effect(s, 'hurt', p);
     s.invincible = 1.15;
     say(s, lamp ? '本体也在灯下 · 诱敌后撤开' : '受伤了 · 锁定后再动', 1.25);
@@ -217,17 +226,17 @@ function trickFox(s: Duel, r: Trick, h: Hunter, dt: number) {
       r.quick = 0;
       aim(s, r, h, bait ? -1 : r.focus, false);
       if (bait) {
-        h.lock = circle(s.pin ?? s.angle + s.dir * s.level.speed * (windup + dash));
+        h.lock = circle(s.pin ?? s.angle + s.dir * s.level.speed * (windup + trickDash));
         r.baited = true;
         say(s, '白狐识破虚影 · 快避开红圈', 1.2);
       }
     } else {
       h.phase = 'dash';
-      h.timer = dash;
+      h.timer = trickDash;
       r.watching = false;
     }
   } else if (h.phase === 'dash') {
-    h.p = mix(h.from, h.lock, ease(clamp(1 - h.timer / dash)));
+    h.p = mix(h.from, h.lock, ease(clamp(1 - h.timer / trickDash)));
     if (h.timer <= 0) resolve(s, r, h);
   } else {
     h.p = mix(h.p, [0, 0], 1 - Math.exp(-dt * 1.65));
