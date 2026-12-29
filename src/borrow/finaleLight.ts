@@ -2,7 +2,10 @@ import { glow, line, map, mint, oval, spark, track, type C } from './art';
 import { beaconLight } from './beacons';
 import { eclipseArt } from './eclipseArt';
 import { circle, clamp, mix, tau, type Duel } from './engine';
-import { titles, body, clawTime, cutPoint, delay, finishing, goldReady, type Finale } from './finale';
+import {
+  titles, body, clawTime, cutPoint, delay, finishing, goldReady, finaleTargets, type Finale,
+} from './finale';
+import { huntField, huntOverlay } from './huntLight';
 import type { Point } from './levels';
 import { opposite } from './mirror';
 import { sprite } from './props';
@@ -143,13 +146,7 @@ export function finaleField(
   }
   if (f.phase === 0) {
     beaconLight(c, a, f.lights, t, reduced);
-    const wolf = s.foes[0];
-    if (wolf.hp > 0 && trail) {
-      c.save();
-      c.setLineDash([6, 6]);
-      line(c, map(a, wolf.p), map(a, wolf.lock), '#e5c7ff90', 2 * a.z);
-      c.restore();
-    }
+    huntField(c, a, s, f, t, trail);
   } else if (f.phase === 1) warning(c, a, f, t);
   else shadowWall(c, a, f, t);
   if (f.wall) curtain(c, a, f.wall, t, reduced);
@@ -165,7 +162,10 @@ export function finaleField(
   }
   slashLight(c, a, blades, t, reduced);
   const p = cutPoint(s, f);
-  if (p) diamond(c, a, p, 1, false, f.phase === 3 ? goldReady(s, f) : true, t);
+  if (p) {
+    const ready = f.phase === 3 ? goldReady(s, f) : f.phase !== 0 || finaleTargets(s, f).length > 0;
+    diamond(c, a, p, 1, false, ready, t);
+  }
   if (f.lure) {
     const b = map(a, f.lure.p);
     glow(c, b, 36 * a.z, '#60ffdcbe');
@@ -228,6 +228,7 @@ function twin(c: C, a: Arena, f: Finale, t: number, trail: boolean) {
 }
 export function finaleOverlay(c: C, a: Arena, s: Duel, f: Finale, t: number, trail: boolean) {
   if (f.net) diamond(c, a, f.net.p, 1, true, false, t);
+  if (f.phase === 0) return huntOverlay(c, a, s, f, t, trail);
   if (f.phase !== 3) return;
   twin(c, a, f, t, trail);
   const z = a.z,

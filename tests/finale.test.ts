@@ -15,6 +15,7 @@ import {
   finishing,
   finaleStar,
   goldReady,
+  huntGuide,
   progressLeft,
   retryStage,
 } from '../src/borrow/finale';
@@ -79,6 +80,58 @@ function checkpoint(n: 2 | 3) {
   return s;
 }
 describe('29 借刃', () => {
+  it('按原路线依次提示织墙、等斩、折返与收网，不要求开启轨迹', () => {
+    const s = start(29);
+    const guide = () => huntGuide(s, s.finale!);
+    expect(hint(s, false)).toContain('三秒');
+    advance(s, 1.8);
+    expect(guide().intercept).toBeDefined();
+    expect(guide().action).toBeUndefined();
+    for (const [i, [time, key]] of hunt.entries()) {
+      advance(s, time - s.time);
+      expect(guide().action).toBe(key);
+      expect(hint(s, false)).toBe(guide().msg);
+      act(s, key);
+      if (i === 0) {
+        advance(s, 2.5);
+        expect(guide().msg).toContain('不用按');
+        expect(guide().action).toBeUndefined();
+      }
+      if (i === 1) {
+        advance(s, 0.55);
+        expect(guide().msg).toContain('等一拍');
+        expect(guide().action).toBeUndefined();
+      }
+    }
+    advance(s, 4);
+    expect(s.mode).toBe('win');
+    expect(guide().action).toBeUndefined();
+  });
+  it.each([0.2, 0.4, 0.56])('高亮后延迟 %s 秒按键，也能无伤双擒', (reaction) => {
+    const s = start(29);
+    let pending: Command | undefined;
+    let waiting = 0;
+    for (let frame = 0; frame < 21 * 60 && s.mode === 'play'; frame++) {
+      advance(s, 1 / 60);
+      const { action } = huntGuide(s, s.finale!);
+      if (action !== pending) waiting = 0;
+      pending = action;
+      if (action && ++waiting / 60 >= reaction) {
+        act(s, action);
+        pending = undefined;
+      }
+    }
+    expect(s.mode).toBe('win');
+    expect(s.life).toBe(3);
+    expect(s.finale!.double).toBe(true);
+  });
+  it('未引狐时影斩落空，提示重新钉住，过早引狐则提示稍等', () => {
+    const missed = play(start(29), hunt.slice(0, 2), 11.1);
+    expect(hint(missed)).toContain('落空');
+    expect(huntGuide(missed, missed.finale!).action).toBe('pin');
+    const early = play(start(29), [...hunt.slice(0, 2), [8.3, 'turn']], 9.4);
+    expect(hint(early)).toContain('太早');
+  });
   it.each([30, 60, 120])('每秒 %i 帧，拦狼、引狐，金乌同时收住两只', (hz) => {
     const s = play(start(29), hunt, 21, hz);
     expect(s.mode).toBe('win');
@@ -106,6 +159,7 @@ describe('29 借刃', () => {
       ],
       5.44
     );
+    expect(huntGuide(s, s.finale!).danger).toBe(true);
     expect(s.life).toBe(3);
     advance(s, 0.6);
     expect(s.life).toBe(2);

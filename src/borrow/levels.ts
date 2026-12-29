@@ -111,7 +111,7 @@ export const borrowLevels: readonly BorrowLevel[] = [
     id: 'hunt29',
     number: 29,
     name: '借刃',
-    description: '巨眼会在三秒后斩向旧墙。织墙拦狼，折返留虚影引狐，借刀破敌。',
+    description: '织墙只能拦路。三秒后，巨眼会沿红线斩下。把敌人留在线上，自己躲开。',
     speed: 1.03,
     pack: [
       { kind: 'wolf', hp: 2, at: [-0.84, 0.1], delay: 0.78 },

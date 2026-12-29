@@ -250,11 +250,15 @@ export function goldReady(s: Duel, f: Finale) {
   const p = cutPoint(s, f);
   return !!p && !!f.lure && inNet(p, f.core) && dist(f.core, f.lure.p) < 0.18;
 }
-function bait(s: Duel, f: Finale) {
+export function baitPoint(s: Duel, f: Finale): Point | undefined {
   const wall = f.phase === 3 ? f.echo.wall : f.wall;
   if (!wall || f.bound) return;
   const spot = cutPoint(s, f) ?? mix(wall.a, wall.b, 0.5 + 0.14 * Math.cos(s.angle));
-  const p = mix(spot, mix(wall.a, wall.b, 0.5), 0.26);
+  return mix(spot, mix(wall.a, wall.b, 0.5), 0.26);
+}
+function bait(s: Duel, f: Finale) {
+  const p = baitPoint(s, f);
+  if (!p) return;
   if (!f.phase) {
     const fox = s.foes[1];
     if (!fox.hp || fox.last) return;
@@ -776,18 +780,97 @@ export function stepFinale(s: Duel, f: Finale, dt: number) {
   }
   if (f.blades.some((b) => b.left < -0.48)) f.blades = f.blades.filter((b) => b.left >= -0.48);
 }
+export interface HuntGuide {
+  msg: string;
+  action?: Command;
+  intercept?: Point;
+  danger?: boolean;
+}
+
+/** Level 29 only. A white line can cross the route long before a wall would stop
+ * the wolf in time for the slash. Use the actual remaining route after retries. */
+export function huntGuide(s: Duel, f: Finale): HuntGuide {
+  if (s.mode === 'loss') return { msg: s.life ? '灯火尽灭' : '小影被捕' };
+  if (s.mode === 'win' || f.ending) return { msg: '巨眼已破' };
+  if (s.mode === 'ready' || f.intro < 1) return { msg: '墙只拦狼 · 三秒后红线斩敌' };
+  if (f.rest) return { msg: f.wave === 1 ? '影斩击败紫狼 · 下波引狐' : '末波 · 换金乌收网困敌' };
+
+  const [wolf, fox] = s.foes;
+  const blade = f.blades.find((b) => b.left > 0);
+  const newest = f.blades.at(-1);
+  const wall = f.wall && newest && newest.left > 0 ? newest : undefined;
+  const white = f.selected === 'white';
+  const chord = wall ?? (white && s.pin !== null ? { a: circle(s.pin), b: circle(s.angle) } : null);
+  const intercept = wolf.hp && !wolf.last && chord ? crossing(chord, wolf.p, wolf.lock)?.p : undefined;
+  const cue = (msg: string, action?: Command, danger = false): HuntGuide =>
+    ({ msg, action, intercept, danger });
+  if (!blade) {
+    if (s.flight) return cue('回弹后再钉住');
+    if (s.remaining > 0.42) return cue(s.notice);
+    if (!white) return cue('换白燕 · 重新织墙', 'special');
+    if (s.pin === null) return cue(f.wall ? '影斩落空 · 钉住再织墙' : '钉住小影 · 拉开白线', 'pin');
+    if (!chord || dist(chord.a, chord.b) < 0.25) return cue('等白燕飞远再织墙');
+    const lit = f.lights.filter((l) => l.out === null);
+    const atRisk = lit.filter((l) => project(chord.a, chord.b, l.p).distance <= 0.1);
+    if (atRisk.length === lit.length) return cue('避开最后的灯再织墙');
+    if (!wolf.hp) {
+      return !atRisk.length && f.elapsed > 0.6
+        ? cue('先织墙 · 等一拍再折返', 'pin')
+        : cue('白线避开灯台 · 先别折返');
+    }
+    if (!intercept) return cue('等白线横切紫狼路线');
+    const eta = dist(wolf.p, intercept) / (f.wave === 3 ? 0.39 : 0.35) + Math.max(0, wolf.timer);
+    if (eta > (fox.hp ? 2.62 : 3.34)) return cue('等交点变青再织墙');
+    if (eta < (fox.hp ? 0.84 : 1.4)) return cue('狼离墙太近 · 等下一次');
+    return cue('现在织墙 · 拦住紫狼', 'pin');
+  }
+
+  const danger = !s.flight && s.pin !== null && project(blade.a, blade.b, body(s)).distance <= 0.145;
+  if (danger) return cue('小影在红线上 · 尽快离开', undefined, true);
+  if (s.queued) return cue('回弹后执行');
+  if (!wall || f.net) return cue('撤墙仍会斩 · 远离红线');
+  const age = delay - wall.left;
+  if (!fox.hp) {
+    if (wolf.last && project(wall.a, wall.b, wolf.p).distance <= 0.155)
+      return cue('拦住了 · 不用按，等影斩');
+    if (!intercept) return cue('墙没拦住狼 · 躲开红线');
+    return cue('随鸟飞离红线 · 不用按');
+  }
+  if (wolf.hp && white && wall.left > 1.1) {
+    if (s.flight && s.flight.t <= 0.12) return cue('准备换金乌');
+    return cue('换金乌 · 准备折返', 'special');
+  }
+  if (!fox.last) {
+    if (wall.left < 0.72) return cue('白狐来不及了 · 等下一斩');
+    // During the joint attack, the wolf needs time to approach the crossing.
+    // A later wall shortens this wait, but still leaves time to switch birds.
+    if (age < 0.8 || (wolf.hp && age < 1.16 && dist(wolf.from, wolf.p) < 0.65))
+      return cue('等一拍 · 先别折返');
+    return cue('现在折返 · 引狐上红线', 'turn');
+  }
+  if (!wolf.hp) {
+    if (fox.phase === 'dash') return cue('白狐追虚影 · 等它上钩');
+    if (fox.timer < wall.left) return cue('折返太早 · 下次多等一拍');
+    return cue('白狐已上钩 · 等影斩');
+  }
+  if (white) return cue('换金乌 · 准备收网', 'special');
+  if (!cutPoint(s, f)) return cue('金线穿过墙才能收网');
+  const caught = finaleTargets(s, f);
+  if (wall.left <= 1.5 && wall.left > 0.31 && caught.includes(wolf))
+    return cue(caught.includes(fox) ? '狐狼入网 · 现在收网' : '收网留住狼 · 等影斩', 'pin');
+  return cue(wall.left <= 0.31 ? '远离红线 · 等影斩' : '等菱形罩住狐狼');
+}
+
 export function finaleHint(s: Duel, f: Finale, trail: boolean): string {
-  if (s.mode === 'loss') return s.life ? '灯火尽灭' : '小影被捕';
-  if (s.mode === 'win' || f.ending) return f.phase ? '天亮了' : '巨眼已破';
+  if (f.phase === 0) return huntGuide(s, f).msg;
+  if (s.mode === 'loss') return '小影被捕';
+  if (s.mode === 'win' || f.ending) return '天亮了';
   if (f.transition) return f.phase === 1 ? '影甲尽碎 · 三灯待燃' : '三灯封印 · 对影而战';
-  if (s.mode === 'ready' || f.intro < 1)
-    return [
-      '三秒后影斩沿墙落下',
-      '诱爪落在三秒影斩上',
-      '接火点灯 · 青封狼 金封狐 赤封吞火',
-      '分身晚三秒 · 借黑墙收网',
-    ][f.phase];
-  if (f.rest && f.phase === 0) return f.wave === 1 ? '下一波 · 折返引狐' : '末波 · 狐狼齐至';
+  if (s.mode === 'ready' || f.intro < 1) {
+    if (f.phase === 1) return '诱爪落在三秒影斩上';
+    if (f.phase === 2) return '接火点灯 · 青封狼 金封狐 赤封吞火';
+    return '分身晚三秒 · 借黑墙收网';
+  }
   if (s.remaining > 0) return s.notice;
   if (f.phase === 2) {
     const r = s.relay!;
@@ -824,29 +907,15 @@ export function finaleHint(s: Duel, f: Finale, trail: boolean): string {
     return f.lure ? '让菱形罩住核心' : '折返 · 在交点留虚影';
   }
   const blade = f.blades.find((b) => b.left > 0);
-  if (f.phase === 1) {
-    if (f.attack === 'feint') return '虚爪 · 等它重新锁定';
-    if (f.attack === 'feather')
-      return trail &&
-        f.target &&
-        dist(f.target, circle(s.angle + s.dir * contestSpeed(s, f) * f.timer)) < 0.38
-        ? '飞羽预判 · 折返躲避'
-        : '羽箭锁定飞鸟 · 留意紫圈';
-    if (f.selected === 'gold') return '换白燕 · 准备织墙';
-    if (blade && f.attack === 'claw') return '离开红线 · 让巨爪吃下影斩';
-    if (s.pin === null) return '钉住小影 · 引爪锁定';
-    if (f.attack === 'claw') return f.strike ? '巨爪已落 · 等下一次' : '红爪锁定 · 织墙脱身';
-    return '保持钉住 · 等红爪锁定';
-  }
-  if (blade) {
-    if (f.wave === 3 && f.wall && f.selected === 'white' && blade.left > 2.24)
-      return '先换金乌 · 再折返引狐';
-    if (f.wave > 1 && s.foes[1].hp && !s.foes[1].last && !f.net)
-      return blade.left > 2.24 ? '等一拍再折返引狐' : '现在折返 · 留虚影引狐';
-    if (f.wave === 3 && f.wall && f.selected === 'white') return '换金乌 · 收网留住狐狼';
-    if (cutPoint(s, f))
-      return finaleTargets(s, f).length === 2 ? '双擒 · 现在收网' : '收网困敌 · 自己离线';
-    return '离开红线 · 等待影斩';
-  }
-  return f.selected === 'gold' ? '换白燕织墙' : s.pin === null ? '钉住小影' : '白燕织墙 · 避开灯台';
+  if (f.attack === 'feint') return '虚爪 · 等它重新锁定';
+  if (f.attack === 'feather')
+    return trail &&
+      f.target &&
+      dist(f.target, circle(s.angle + s.dir * contestSpeed(s, f) * f.timer)) < 0.38
+      ? '飞羽预判 · 折返躲避'
+      : '羽箭锁定飞鸟 · 留意紫圈';
+  if (blade && f.attack === 'claw') return '离开红线 · 让巨爪吃下影斩';
+  if (s.pin === null) return '钉住小影 · 引爪锁定';
+  if (f.attack === 'claw') return f.strike ? '巨爪已落 · 等下一次' : '红爪锁定 · 织墙脱身';
+  return '保持钉住 · 等红爪锁定';
 }

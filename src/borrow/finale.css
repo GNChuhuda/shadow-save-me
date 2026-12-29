@@ -1,3 +1,41 @@
+.br-29 .br-dialog:has(.br-walkthrough) {
+  padding: 10px;
+}
+.br-walkthrough video {
+  display: block;
+  width: 100%;
+  height: min(82svh - 36px, 776px);
+  background: #130d21;
+  object-fit: contain;
+  border-radius: 14px;
+}
+.br-walkthrough aside {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 8px;
+}
+.br-walkthrough #br-title {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  .br-walkthrough {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .br-walkthrough video {
+    height: calc(92svh - 24px);
+  }
+  .br-walkthrough aside {
+    flex-direction: column;
+    padding: 0;
+  }
+}
 .br.br-29 {
   --sun: #e1baff;
   --line: #ccb3ff4d;

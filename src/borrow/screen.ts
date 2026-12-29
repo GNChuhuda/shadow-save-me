@@ -6,6 +6,7 @@ import {
   finaleStar,
   finishing,
   goldReady,
+  huntGuide,
   nearSeal,
   progressLeft,
   retryStage,
@@ -107,9 +108,9 @@ function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean)
           : '小影被捕';
   const detail = [
     [
-      '白燕织墙拦狼。三秒后红线斩下，敌我和灯台都会受伤。至少保住一盏灯。',
-      '织墙后等一拍再折返，虚影会把白狐引到线上。',
-      '末波先换金乌再折返，在交点收网留住狐狼。撤墙后影斩仍会落下。',
+      '白线横切狼的路线时织墙。墙只能拦狼，三秒后的红线才会斩敌。',
+      '随鸟飞离红线，至少保住一盏灯。遇到白狐时，织墙后等一拍再折返，用虚影引它上红线。',
+      '狐狼同来时，织墙后先换金乌再折返。菱形罩住它们时收网，撤墙后影斩仍会落下。',
     ],
     [
       '小影钉在原地，等红爪锁定。白燕织墙脱身，让三秒后的斩击打中落地的爪。',
@@ -132,7 +133,7 @@ function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean)
     : '第 ' + f.wave + ' 波 · 余灯 ' + f.lights.filter((l) => l.out === null).length;
   const starGoal = f.phase ? '从头连续无伤通关' : '末波一斩双破';
   const tips = [
-    f.wave === 1 ? '白线横切狼的路线，避开灯台' : '等一拍再折返，诱狐停在斩线上',
+    s.life ? '让白线避开最后一盏灯' : s.notice || '白线横切狼的路线，再织墙',
     '红爪锁定后尽快织墙',
     '先点青灯可以保住其余灯',
     '折返诱核心，再借黑墙收网',
@@ -169,7 +170,7 @@ function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean)
         (won || retry ? '<button data-b="reset">从头挑战</button>' : primary('reset', '再来一次')) +
         (won ? (f.phase ? primary('menu', '返回主菜单') : primary('next', '挑战无相')) : retry)
       : (help
-          ? ''
+          ? f.phase === 0 ? '<button data-b="guide">看演示 · 31 秒</button>' : ''
           : '<button data-b="reset">从头重来</button>' +
             (f.phase > 1
               ? '<button data-b="checkpoint">本段重试</button>'
@@ -280,21 +281,21 @@ export function mountBorrow(
     const weave = s.weave;
     const wall = weave?.wall;
     const f = s.finale;
+    const guide = f?.phase === 0 ? huntGuide(s, f) : undefined;
     const resetting = !!s.relay?.reset || !!weave?.reset || !!(f && playing && busy(f));
     const canEnd = f?.phase === 3 && (finishing(s, f) || goldReady(s, f));
     const lighting = f?.phase === 2 && s.relay?.carrying;
     const canLight = !!(f && lighting && nearSeal(s, f) >= 0);
     if (f) {
-      if (f.phase) {
-        sound.music.bossPhase(f.phase);
-        updateBossMeter(root, f.phase, progressLeft(f));
-      }
+      if (f.phase) updateBossMeter(root, f.phase, progressLeft(f));
       const right = find('.br-foes b'),
         label = ['波次', '影甲', '暗灯', '核心'][f.phase];
       if (right.textContent !== label) right.textContent = label;
       btn('turn').classList.toggle(
         'br-switch',
-        playing && trail && /现在折返|折返 · 在交点|折返躲避|错过 · 试试折返/.test(hint(s, trail))
+        guide
+          ? guide.action === 'turn'
+          : playing && trail && /折返 · 在交点|折返躲避|错过 · 试试折返/.test(hint(s, trail))
       );
     }
     if (meter) {
@@ -368,9 +369,12 @@ export function mountBorrow(
       needle.title = label + ' · 空格 / F';
       needlePath.setAttribute('d', icons[glyph]);
     }
-    needle.classList.toggle('br-ready', (hit || canBlock || !!canEnd || canLight) && !warning);
+    needle.classList.toggle(
+      'br-ready',
+      guide ? guide.action === 'pin' : (hit || canBlock || !!canEnd || canLight) && !warning
+    );
     needle.classList.toggle('br-risk', warning);
-    needle.classList.toggle('br-take', !!pickup || canSetNet || !!(f && cutPoint(s, f)));
+    needle.classList.toggle('br-take', !!pickup || canSetNet || !!(f && !guide && cutPoint(s, f)));
     if (extra) {
       const r = s.trick;
       const wait = r && Math.ceil(r.cooldown * 10) / 10;
@@ -402,11 +406,12 @@ export function mountBorrow(
       extra.classList.toggle('br-lure', !!r && !extra.disabled && canLure(s, r));
       extra.classList.toggle(
         'br-switch',
-        !!(
-          f &&
-          f.phase === 3 &&
-          ((f.bound && selected === 'gold') || (!f.bound && f.echo.wall && selected === 'white'))
-        ) ||
+        guide?.action === 'special' ||
+          !!(
+            f &&
+            f.phase === 3 &&
+            ((f.bound && selected === 'gold') || (!f.bound && f.echo.wall && selected === 'white'))
+          ) ||
           (!!wall &&
             selected === 'white' &&
             s.pin === null &&
@@ -456,10 +461,10 @@ export function mountBorrow(
       el.setAttribute('aria-label', label);
       [...el.children].forEach((mark, index) => mark.classList.toggle('empty', index >= n));
     }
-    const msg = hint(s, trail);
+    const msg = guide?.msg ?? hint(s, trail);
     if (note.textContent !== msg) note.textContent = msg;
-    note.classList.toggle('br-good', hit && !warning);
-    note.classList.toggle('br-danger', warning);
+    note.classList.toggle('br-good', guide ? !!guide.action : hit && !warning);
+    note.classList.toggle('br-danger', warning || !!guide?.danger);
     clock.classList.toggle('lit', starred());
     const time = (finished() ? seconds(s) : Math.floor(s.time)) + ' 秒';
     if (value.textContent !== time) value.textContent = time;
@@ -642,6 +647,23 @@ export function mountBorrow(
       paint();
       return;
     }
+    if (key === 'guide' && dialog.open && arena.finale?.phase === 0) {
+      const panel = find('.br-dialog');
+      panel.innerHTML = `<section class="br-walkthrough">
+        <video playsinline muted controls aria-label="借刃三波按键演示"></video>
+        <aside><h2 id="br-title">借刃 · 按键演示</h2>
+        <button data-b="help">返回玩法</button>
+        <button data-b="close" class="br-main">${arena.mode === 'ready' ? '去试试' : '继续'}</button></aside>
+        </section>`;
+      const video = panel.querySelector('video')!;
+      video.src = new URL('./level29-guide.mp4', import.meta.url).href;
+      video.addEventListener('error', () => {
+        if (video.isConnected) video.outerHTML = '<p>演示未加载，请检查网络。可返回玩法查看步骤。</p>';
+      }, { once: true });
+      void video.play().catch(() => { /* Native controls remain available. */ });
+      panel.querySelector('button')!.focus({ preventScroll: true });
+      return;
+    }
     if (key === 'help') return pause(finished() ? 'result' : 'help');
     if (dialog.open) return;
     if (key === 'pause') {
@@ -742,6 +764,8 @@ export function mountBorrow(
     'close',
     () => {
       previous = 0;
+      dialog.querySelector('video')?.pause();
+      dialog.querySelector('.br-walkthrough')?.remove();
     },
     options
   );

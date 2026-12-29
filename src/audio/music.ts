@@ -1,12 +1,6 @@
 import { loadMusicMuted, saveMusicMuted } from '../ui/settings';
 
 // Vite rewrites these URLs for the Pages base path without preloading the audio.
-const bossTracks = [
-  new URL('./music/15-borrowed-blade.mp3', import.meta.url).href,
-  new URL('./music/15-eclipse.mp3', import.meta.url).href,
-  new URL('./music/15-last-shadow.mp3', import.meta.url).href,
-];
-
 const tracks = [
   new URL('./music/01-afterimage.mp3', import.meta.url).href,
   new URL('./music/02-fault-lines.mp3', import.meta.url).href,
@@ -18,11 +12,11 @@ const tracks = [
   new URL('./music/08-approaching-tide.mp3', import.meta.url).href,
   new URL('./music/09-after-refraction.mp3', import.meta.url).href,
   new URL('./music/10-time-flows-back.mp3', import.meta.url).href,
-  new URL('./music/11-dusk-harbor.mp3', import.meta.url).href,
-  new URL('./music/12-lantern-gambit.mp3', import.meta.url).href,
-  new URL('./music/13-winged-embers.mp3', import.meta.url).href,
-  new URL('./music/14-night-weave.mp3', import.meta.url).href,
-  bossTracks[0],
+  new URL('./music/11-first-flight.mp3', import.meta.url).href,
+  new URL('./music/12-fox-feint.mp3', import.meta.url).href,
+  new URL('./music/13-sky-relay.mp3', import.meta.url).href,
+  new URL('./music/14-night-pursuit.mp3', import.meta.url).href,
+  new URL('./music/15-match-point.mp3', import.meta.url).href,
 ];
 
 // The bonus puzzles share level numbers with the first pair in chapter two.
@@ -32,19 +26,17 @@ const orbitTrack = new URL('./music/06-starlit-chord.mp3', import.meta.url).href
 const VOLUME = 0.29;
 
 interface PlayingTrack {
-  readonly url: string;
   readonly source: AudioBufferSourceNode;
   readonly gain: GainNode;
 }
 
-/** Consecutive rooms share a loop. Only the final duel changes music mid-level. */
+/** Each pair of levels shares one continuous loop, including all stages of the final duel. */
 export class Music {
   private context: AudioContext | null = null;
   private selected: string | null = null;
   private pending: AbortController | null = null;
   private playing: PlayingTrack | null = null;
   private muted = loadMusicMuted();
-  private inBoss = false;
 
   get isMuted(): boolean {
     return this.muted;
@@ -56,26 +48,14 @@ export class Music {
   }
 
   selectLevel(level: number | 'orbit' | null): void {
-    this.inBoss = level === 30;
     const track = typeof level === 'number'
       ? tracks[Math.floor((level - 1) / 2)] ?? null
       : level === 'orbit' ? orbitTrack : null;
-    this.selectTrack(track);
-  }
-
-  bossPhase(phase: number): void {
-    const track = bossTracks[phase - 1];
-    if (!this.inBoss || !track || this.selected === track) return;
-    // Keep the previous movement playing while the next one loads over mobile data.
-    this.selectTrack(track, true);
-  }
-
-  private selectTrack(track: string | null, crossfade = false): void {
     if (this.selected !== track) {
       this.selected = track;
       this.pending?.abort();
       this.pending = null;
-      if (!crossfade || this.muted) this.fadeOut();
+      this.fadeOut();
     }
     this.startIfNeeded();
   }
@@ -92,13 +72,10 @@ export class Music {
   setMuted(muted: boolean): void {
     this.muted = muted;
     saveMusicMuted(muted);
-    if (this.playing && this.playing.url !== this.selected) {
-      this.fadeOut();
-    } else if (this.playing && this.context) {
+    if (this.playing && this.context) {
       // Preserve the playhead when listening to the effects in isolation.
       this.playing.gain.gain.setTargetAtTime(muted ? 0 : VOLUME, this.context.currentTime, 0.05);
-    }
-    if (muted) {
+    } else if (muted) {
       this.pending?.abort();
       this.pending = null;
     } else {
@@ -107,7 +84,7 @@ export class Music {
   }
 
   private startIfNeeded(): void {
-    if (!this.context || !this.selected || this.playing?.url === this.selected || this.pending || this.muted) return;
+    if (!this.context || !this.selected || this.playing || this.pending || this.muted) return;
     const request = new AbortController();
     this.pending = request;
     void this.load(this.context, this.selected, request);
@@ -130,8 +107,7 @@ export class Music {
       gain.connect(context.destination);
       gain.gain.setTargetAtTime(VOLUME, context.currentTime, 0.18);
       source.start();
-      this.fadeOut();
-      this.playing = { source, gain, url };
+      this.playing = { source, gain };
     } catch {
       // A cancelled or unavailable track never prevents gameplay or effects.
     } finally {

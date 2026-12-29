@@ -46,52 +46,46 @@ describe('关卡配乐', () => {
     for (const { value } of createBufferSource.mock.results) expect(value.stop).toHaveBeenCalledOnce();
   });
 
-  it('借刃与蚀日开局共用主题，蚀日换段、重试和离场时切换正确', async () => {
+  it('借影十关只加载五首新曲，同组换关和终战重试都延续播放', async () => {
     const { music, context, fetchTrack, createBufferSource } = fixture();
+    const names = ['11-first-flight', '12-fox-feint', '13-sky-relay', '14-night-pursuit', '15-match-point'];
     music.attach(context);
-    music.selectLevel(29);
-    music.bossPhase(2);
-    music.selectLevel(30);
-    for (const [i, phase] of [1, 2, 3, 1].entries()) {
-      music.bossPhase(phase);
-      music.bossPhase(phase);
-      await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledTimes(i + 1));
-      const file = ['15-borrowed-blade.mp3', '15-eclipse.mp3', '15-last-shadow.mp3'][phase - 1];
-      expect(fetchTrack.mock.calls[i][0]).toContain('/music/' + file);
-      expect(files).toContain('../src/audio/music/' + file);
-      expect(createBufferSource.mock.results[i].value.loop).toBe(true);
-      if (i) expect(createBufferSource.mock.results[i - 1].value.stop).toHaveBeenCalledOnce();
+    for (const [index, name] of names.entries()) {
+      const first = 21 + index * 2;
+      music.selectLevel(first);
+      await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledTimes(index + 1));
+      expect(fetchTrack.mock.calls[index][0]).toContain(`/music/${name}.mp3`);
+      const node = createBufferSource.mock.results[index].value;
+      music.selectLevel(first + 1);
+      music.selectLevel(first + 1);
+      expect(node.start).toHaveBeenCalledOnce();
+      expect(node.stop).not.toHaveBeenCalled();
+      expect(fetchTrack).toHaveBeenCalledTimes(index + 1);
     }
     music.selectLevel(null);
-    music.bossPhase(3);
-    expect(fetchTrack).toHaveBeenCalledTimes(4);
-    expect(createBufferSource.mock.results[3].value.stop).toHaveBeenCalledOnce();
+    expect(createBufferSource.mock.results[4].value.stop).toHaveBeenCalledOnce();
   });
 
-  it('慢速网络下旧段持续播放，重试会取消换段，静音期间只记住当前段', async () => {
+  it('慢速网络下同组保留请求，静音后只加载最新选中的一组', async () => {
     const { music, context, fetchTrack, decodeAudioData, createBufferSource } = fixture();
-    music.attach(context);
-    music.selectLevel(30);
-    await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledOnce());
-    const first = createBufferSource.mock.results[0].value;
     let finish!: (buffer: object) => void;
     decodeAudioData.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
-    music.bossPhase(2);
-    await vi.waitFor(() => expect(decodeAudioData).toHaveBeenCalledTimes(2));
-    music.bossPhase(1);
-    expect(fetchTrack.mock.calls[1][1].signal.aborted).toBe(true);
+    music.attach(context);
+    music.selectLevel(27);
+    await vi.waitFor(() => expect(decodeAudioData).toHaveBeenCalledOnce());
+    music.selectLevel(28);
+    expect(fetchTrack.mock.calls[0][1].signal.aborted).toBe(false);
+    music.setMuted(true);
+    expect(fetchTrack.mock.calls[0][1].signal.aborted).toBe(true);
+    music.selectLevel(29);
+    music.selectLevel(30);
     finish({ duration: 60 });
     await Promise.resolve();
-    expect(first.stop).not.toHaveBeenCalled();
-    expect(createBufferSource).toHaveBeenCalledOnce();
-    music.setMuted(true);
-    music.bossPhase(2);
-    music.bossPhase(3);
-    expect(fetchTrack).toHaveBeenCalledTimes(2);
+    expect(fetchTrack).toHaveBeenCalledOnce();
+    expect(createBufferSource).not.toHaveBeenCalled();
     music.setMuted(false);
-    await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledTimes(2));
-    expect(fetchTrack.mock.calls[2][0]).toContain('/music/15-last-shadow.mp3');
-    expect(first.stop).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledOnce());
+    expect(fetchTrack.mock.calls[1][0]).toContain('/music/15-match-point.mp3');
   });
 
   it('星盘番外保留原曲，与同编号的时间剧场分开播放', async () => {
