@@ -87,7 +87,7 @@ export const borrowLevels: readonly BorrowLevel[] = [
     id: 'hunt27',
     number: 27,
     name: '织影',
-    description: '白燕织墙，逼紫狼绕行。换金乌，在两线交点张网，截住三波紫狼。',
+    description: '白燕织墙，逼紫狼绕行。等狼回跳，金乌折返收网。末波试试一网双擒。',
     speed: 1.04,
     weave: { gold: -3.04, defend: false },
     pack: [

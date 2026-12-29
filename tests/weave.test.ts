@@ -1,7 +1,26 @@
 import { describe, it, expect } from 'vitest';
-import { act, advance, circle, createDuel, dist, hint, targets, type Duel } from '../src/borrow/engine';
+import {
+  act,
+  advance,
+  circle,
+  createDuel,
+  dist,
+  hint,
+  targets,
+  type Duel,
+  type Command,
+} from '../src/borrow/engine';
 import { borrowLevels } from '../src/borrow/levels';
-import { armored, crossing, gapSide, inNet, netCenter, wallTime } from '../src/borrow/weave';
+import {
+  armored,
+  coversWolf,
+  crossing,
+  gapSide,
+  inNet,
+  netCenter,
+  turnCue,
+  wallTime,
+} from '../src/borrow/weave';
 
 function start(n: 27 | 28) {
   const s = createDuel(borrowLevels.find((l) => l.number === n)!);
@@ -11,12 +30,17 @@ function start(n: 27 | 28) {
 
 // All times are relative to the start of the wave. Inputs go through the
 // actual three-button controller, including flight and wave transitions.
-function play(s: Duel, times: number[], fps = 60) {
+type Input = number | [time: number, command: Command];
+function play(s: Duel, times: Input[], fps = 60) {
   const origin = s.time;
-  for (const [i, at] of times.entries()) {
+  let pin = true;
+  for (const input of times) {
+    const [at, cmd]: [number, Command] =
+      typeof input === 'number' ? [input, pin ? 'pin' : 'special'] : input;
     while (s.time + 1 / fps < origin + at && s.mode === 'play') advance(s, 1 / fps);
     advance(s, origin + at - s.time);
-    act(s, i % 2 ? 'special' : 'pin');
+    act(s, cmd);
+    if (cmd !== 'turn') pin = cmd === 'special';
   }
 }
 function settle(s: Duel, fps = 60) {
@@ -25,12 +49,13 @@ function settle(s: Duel, fps = 60) {
   expect(s.mode !== 'play' || w.reset > 0).toBe(true);
   while (w.reset > 0) advance(s, 1 / fps);
 }
+const turn = (t: number): Input => [t, 'turn'];
 const first = [1.55, 2.4, 4],
-  scout = [1.26, 2.12, 4.6],
-  twins = [1.74, 3.04, 4.87];
-const block = [1.85, 2.98, 3.89],
-  repair = [1.55, 2.15, 3.37, 3.83, 4.19],
-  slant = [2.04, 3.14, 4.77];
+  scout = [1.26, 2.12, turn(4.65), 5.65],
+  twins = [1.43, 2.83, turn(5.7), 7.1];
+const block = [1.85, 2.98, turn(4.08), 5.1],
+  repair = [1.04, 1.88, 3.81, 4.27, turn(4.52), 5.45],
+  slant = [2.04, 3.14, turn(5.01), 5.9];
 function defendLast() {
   const s = start(28);
   play(s, block);
@@ -123,6 +148,72 @@ describe('织影与弃影 · 两线相交', () => {
   });
 });
 describe('27 织影', () => {
+  it('第一遍金线只能逼出回跳，顺飞不能捉住第二波的狼', () => {
+    const s = start(27),
+      w = s.weave!;
+    play(s, first);
+    settle(s);
+    play(s, [1.26, 2.12]);
+    advance(s, 2.53);
+    const jump = w.dodges.get(s.foes[0])!;
+    expect(jump.age).toBeLessThan(jump.duration);
+    expect(turnCue(s, w)).toBe(true);
+    expect(targets(s)).toEqual([]);
+    expect(inNet(netCenter(s, w)!, jump.to)).toBe(false);
+    act(s, 'pin');
+    expect(s.flight).toBeNull();
+    while (w.wall) {
+      advance(s, 0.025);
+      expect(targets(s)).toEqual([]);
+    }
+    settle(s);
+    expect(s.life).toBe(2);
+    expect(w.wave).toBe(2);
+  });
+  it('连续折返两次抵消方向，不能替代实际反扫', () => {
+    const s = start(27);
+    play(s, first);
+    settle(s);
+    play(s, [1.26, 2.12, turn(4.65), turn(4.66), 5.65]);
+    expect(s.flight?.targets.length ?? 0).toBe(0);
+    settle(s);
+    expect(s.life).toBe(2);
+  });
+  it('重织须重新逼出闪避，旧墙的落点不会沿用', () => {
+    const s = start(27),
+      w = s.weave!;
+    play(s, first);
+    settle(s);
+    play(s, [1.2, 2.1, [5.88, 'special']]);
+    expect(w.dodges.size).toBe(1);
+    const old = w.wall;
+    play(s, [0.07, 0.48]);
+    expect(w.wall).not.toBe(old);
+    expect(w.dodges.size).toBe(0);
+    advance(s, 3.9);
+    act(s, 'pin');
+    expect(s.flight?.targets.length ?? 0).toBe(0);
+  });
+  it('末波第一次回跳要等，第二只狼起跳后再反扫能同时捕获', () => {
+    const s = start(27),
+      w = s.weave!;
+    for (const route of [first, scout]) {
+      play(s, route);
+      settle(s);
+    }
+    play(s, [1.43, 2.83]);
+    advance(s, 2);
+    expect(w.dodges.size).toBe(1);
+    expect(turnCue(s, w)).toBe(false);
+    advance(s, 0.87);
+    expect(w.dodges.size).toBe(2);
+    expect(turnCue(s, w)).toBe(true);
+    expect(hint(s, true)).toContain('折返');
+    expect(hint(s, false)).not.toContain('折返');
+    act(s, 'turn');
+    advance(s, 1.4);
+    expect(targets(s)).toHaveLength(2);
+  });
   it.each([30, 60, 120])('%i FPS 按实时时序过三波，最后同一网双擒', (fps) => {
     const s = start(27);
     for (const [i, route] of [first, scout, twins].entries()) {
@@ -157,7 +248,7 @@ describe('27 织影', () => {
   });
   it('漏网后只重试余下的狼，分两网通关不得星', () => {
     const s = start(27);
-    for (const route of [first, scout, [1.7, 3.1, 4.24]]) {
+    for (const route of [first, scout, [1.43, 2.83, turn(4.88), 6.08]]) {
       play(s, route);
       settle(s);
     }
@@ -171,6 +262,48 @@ describe('27 织影', () => {
 });
 
 describe('28 弃影', () => {
+  it('同样的织墙位置，金乌顺飞会漏狐，反扫能保住上灯', () => {
+    const s = start(28);
+    play(s, [1.85, 2.98]);
+    advance(s, 1.1);
+    expect(turnCue(s, s.weave!)).toBe(true);
+    expect(s.weave!.dodges.has(s.foes[1])).toBe(true);
+    advance(s, 1.02);
+    expect(targets(s)).toEqual([]);
+    settle(s);
+    expect(s.life).toBe(2);
+    const other = start(28);
+    play(other, block);
+    settle(other);
+    expect(other.life).toBe(3);
+  });
+  it('第二波捉狐后换白燕，只有反向拉回的白线能在该时刻挡住紫狼', () => {
+    for (const reverse of [true, false]) {
+      const s = start(28),
+        w = s.weave!;
+      play(s, block);
+      settle(s);
+      play(s, repair.slice(0, 4));
+      advance(s, 0.25);
+      expect(w.selected).toBe('white');
+      expect(turnCue(s, w)).toBe(true);
+      if (reverse) act(s, 'turn');
+      advance(s, 0.93);
+      expect(coversWolf(s)).toBe(reverse);
+      act(s, 'pin');
+      settle(s);
+      expect(s.life).toBe(reverse ? 3 : 2);
+    }
+  });
+  it('首波舍灯后仍能用折返补墙和反扫保住两灯', () => {
+    const s = start(28);
+    for (const route of [[1.85], repair, [1.42, 2.36, turn(5.28), 6.5]]) {
+      play(s, route);
+      settle(s);
+    }
+    expect(s.mode).toBe('win');
+    expect(s.life).toBe(2);
+  });
   it.each([30, 60, 120])('%i FPS 首波挡狼、第二波先网再补、末波斜封保三灯', (fps) => {
     const s = start(28);
     for (const route of [block, repair, slant]) {
@@ -193,8 +326,8 @@ describe('28 弃影', () => {
   });
   it('末波见狐先收，会撤墙放狼连毁下路两灯', () => {
     const s = defendLast();
-    play(s, [1.5, 2.4]);
-    advance(s, 1.75);
+    play(s, [1.5, 2.79, turn(5.05)]);
+    advance(s, 0.92);
     expect(targets(s).map((h) => h.kind)).toEqual(['fox']);
     expect(hint(s)).toContain('撤墙');
     act(s, 'pin');
@@ -214,9 +347,22 @@ describe('28 弃影', () => {
     expect(s.life).toBe(2);
     expect(s.weave!.lights.map((l) => l.out !== null)).toEqual([true, false, false]);
   });
+  it('原版不折返的摘星路线会漏掉白狐，无法连续保灯', () => {
+    const s = start(28);
+    for (const route of [
+      [1.85, 2.98, 3.89],
+      [1.55, 2.15, 3.37, 3.83, 4.19],
+      [2.04, 3.14, 4.77],
+    ]) {
+      play(s, route);
+      settle(s);
+      if (s.mode === 'loss') break;
+    }
+    expect(s.mode).toBe('loss');
+  });
   it.each([
-    { opening: [1.28, 2.82, 4.2], second: repair, answer: slant, lamps: 3, side: -1 },
-    { opening: block, second: [2.22], answer: [1.4, 2.59, 4.9], lamps: 2, side: 1 },
+    { opening: [1.28, 2.82, turn(4.62), 5.75], second: repair, answer: slant, lamps: 3, side: -1 },
+    { opening: block, second: [2.22], answer: [1.4, 2.59, turn(4.72), 6.82], lamps: 2, side: 1 },
   ])(
     '连守同侧 $side，白狐诱敌，紫狼突袭另一侧，灭灯不会复燃',
     ({ opening, second, answer, lamps, side }) => {

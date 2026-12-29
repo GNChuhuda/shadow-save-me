@@ -3,6 +3,8 @@ import {
   circle,
   clamp,
   dist,
+  dot,
+  ease,
   mix,
   sub,
   effect,
@@ -19,7 +21,14 @@ export const wallTime = 5;
 export const gap = 0.105;
 export const netRadius = 0.34;
 export const netTime = 1.05;
+export const chargeDelay = [2.35, 4.25, 3.78];
 type Chord = { a: Point; b: Point };
+interface Dodge {
+  from: Point;
+  to: Point;
+  age: number;
+  duration: number;
+}
 export interface Wall extends Chord {
   left: number;
   touched: Set<Hunter>;
@@ -41,6 +50,7 @@ export interface Weave extends Birds {
   feint: Point | null;
   leap: number;
   focus: number;
+  dodges: Map<Hunter, Dodge>;
 }
 const cross = (a: Point, b: Point) => a[0] * b[1] - a[1] * b[0];
 
@@ -67,9 +77,17 @@ export function inNet(p: Point, q: Point) {
 export function armored(w: Weave, h: Hunter) {
   return !w.defend && w.wave > 1 && !h.last;
 }
+function elusive(w: Weave, h: Hunter) {
+  return w.defend ? h.kind === 'fox' && w.wave !== 2 : w.wave > 1;
+}
+function exposed(w: Weave, h: Hunter) {
+  if (!elusive(w, h)) return true;
+  const jump = w.dodges.get(h);
+  return !!jump && jump.age >= jump.duration;
+}
 export function weaveTargets(s: Duel, w: Weave) {
   const p = netCenter(s, w);
-  return p ? s.foes.filter((h) => h.hp && !armored(w, h) && inNet(h.p, p)) : [];
+  return p ? s.foes.filter((h) => h.hp && exposed(w, h) && inNet(h.p, p)) : [];
 }
 
 function launch(h: Hunter, from: Point, lock: Point, delay: number) {
@@ -91,6 +109,7 @@ function prepare(s: Duel, w: Weave) {
   w.wall = w.net = w.feint = null;
   w.leap = 0;
   w.focus = 0;
+  w.dodges.clear();
   s.queued = null;
   s.remaining = 0;
   const pack = s.level.pack;
@@ -107,7 +126,7 @@ function prepare(s: Duel, w: Weave) {
     } else {
       s.pin = -1.28;
       w.other = -3.39;
-      if (!single || wolf.hp) launch(wolf, [-0.85, -0.1], [0.91, -0.1], 0.81);
+      if (!single || wolf.hp) launch(wolf, [-0.85, 0], [0.91, 0], 0.81);
       if (!single || other.hp) launch(other, pack[1].at, [-0.88, -0.34], pack[1].delay);
     }
   } else if (w.wave === 1) {
@@ -115,10 +134,10 @@ function prepare(s: Duel, w: Weave) {
     launch(other, pack[1].at, w.lights[0].p, pack[1].delay);
   } else if (w.wave === 2) {
     s.pin = -1.99;
-    s.angle = -0.24;
+    s.angle = 0.55;
     w.other = -2.86;
     // The fox changes lanes and seeks a working lamp even after a breach.
-    launch(wolf, [-0.81, -0.45], [0.86, -0.45], 4.25);
+    launch(wolf, [-0.81, -0.45], [0.86, -0.45], chargeDelay[1]);
     launch(other, [-0.9, 0.26], w.lights[1].out === null ? w.lights[1].p : w.lights[2].p, 0.62);
   } else {
     s.pin = -1.1;
@@ -131,8 +150,8 @@ function prepare(s: Duel, w: Weave) {
     if (high) {
       s.pin = -1.67;
       w.other = -2.8;
-      launch(wolf, [-0.84, -0.45], [0.86, -0.45], 3.14);
-    } else launch(wolf, [-0.88, 0.26], [0.93, 0.26], 3.14);
+      launch(wolf, [-0.84, -0.45], [0.86, -0.45], chargeDelay[2]);
+    } else launch(wolf, [-0.88, 0.26], [0.93, 0.26], chargeDelay[2]);
     const lower = w.lights[1].out === null ? w.lights[1].p : w.lights[2].p;
     const goal = high || w.lights[0].out !== null ? lower : w.lights[0].p;
     launch(other, [-0.78, w.feint ? -0.08 : -0.45], goal, high ? 2.04 : 1.24);
@@ -157,6 +176,7 @@ export function initWeave(s: Duel): Weave {
     feint: null,
     leap: 0,
     focus: 0,
+    dodges: new Map(),
     lights: defend
       ? [
           [0.48, -0.45],
@@ -196,6 +216,10 @@ export function actWeave(s: Duel, w: Weave, key: Command) {
     say(s, '金线要穿过青墙', 0.76);
     return;
   }
+  if (w.selected === 'gold' && w.wall && waitingForDodge(s, w)) {
+    say(s, '等金线逼出闪避', 0.65);
+    return;
+  }
   const from = circle(s.pin),
     to = circle(s.angle);
   if (w.selected === 'white' && dist(from, to) < 0.33) {
@@ -224,6 +248,9 @@ function dropWall(s: Duel, w: Weave) {
 export function impactWeave(s: Duel, w: Weave, f: Flight) {
   if (w.selected === 'white') {
     dropWall(s, w);
+    // A new seam has different gaps and a new approach. A jump on the
+    // previous seam cannot expose a hunter on this one.
+    w.dodges.clear();
     w.focus = 0.45;
     w.wall = { a: f.from, b: f.to, left: wallTime, touched: new Set() };
     if (w.defend && w.wave < 3 && w.openings.length === w.wave - 1) {
@@ -271,7 +298,7 @@ export function gapSide(s: Duel, w: Weave, wall: Chord, t: number) {
   return dist(gold, wall.a) > dist(gold, wall.b) ? -1 : 1;
 }
 function catchRunner(s: Duel, w: Weave, h: Hunter) {
-  if (w.net && !armored(w, h) && inNet(w.net.p, h.p)) {
+  if (w.net && exposed(w, h) && inNet(w.net.p, h.p)) {
     dismiss(s, w, h, true);
     return true;
   }
@@ -290,8 +317,87 @@ function shatter(s: Duel, w: Weave, h: Hunter) {
     }
   }
 }
+// With a fixed peg the intersection moves monotonically along the wall.
+// The sign follows from differentiating pin + k*(bird-pin) = a + t*(b-a).
+function sweep(s: Duel, wall: Wall) {
+  return -Math.sign(s.dir * cross(sub(wall.b, wall.a), sub(circle(s.angle), circle(s.pin!))));
+}
+function behind(s: Duel, w: Weave) {
+  const center = netCenter(s, w);
+  if (!center || !w.wall) return false;
+  const d = sub(w.wall.b, w.wall.a);
+  const side = sweep(s, w.wall);
+  for (const [h, j] of w.dodges) {
+    if (!h.hp || j.age > j.duration + 1.45) continue;
+    const offset = sub(j.age < j.duration ? j.to : h.p, center);
+    if (dot(d, offset) * side < -0.07) return true;
+  }
+  return false;
+}
+// An alert target can see a stationary net. Keep the wall in place if
+// nothing in the active wave can enter it yet.
+export function waitingForDodge(s: Duel, w: Weave) {
+  return s.foes.every((h) => !h.hp || !exposed(w, h));
+}
+export function turnCue(s: Duel, w: Weave) {
+  if (w.reset || s.flight || s.pin === null || s.mode !== 'play') return false;
+  if (w.selected === 'white') {
+    return (
+      w.defend &&
+      w.wave === 2 &&
+      s.foes[0].hp > 0 &&
+      !s.foes[1].hp &&
+      !w.wall &&
+      s.dir === 1 &&
+      !coversWolf(s)
+    );
+  }
+  if (!w.wall) return false;
+  if (waitForPair(s, w)) return false;
+  return behind(s, w) && !weaveTargets(s, w).length;
+}
+function waitForPair(s: Duel, w: Weave) {
+  if (w.defend || w.wave !== 3 || w.dodges.size !== 1 || !w.wall) return false;
+  const other = s.foes.find((h) => h.hp && !w.dodges.has(h));
+  if (!other || other.phase !== 'stun') return false;
+  const first = w.dodges.values().next().value;
+  return !!first && first.age < 0.59;
+}
+export function coversWolf(s: Duel) {
+  const wolf = s.foes[0];
+  return s.pin !== null && !!crossing({ a: circle(s.pin), b: circle(s.angle) }, wolf.p, wolf.lock);
+}
+function sidestep(s: Duel, w: Weave, h: Hunter, dt: number) {
+  if (!elusive(w, h)) return false;
+  const jump = w.dodges.get(h);
+  if (jump) {
+    jump.age += dt;
+    if (jump.age - dt < jump.duration) {
+      h.p = mix(jump.from, jump.to, ease(clamp(jump.age / jump.duration)));
+      return true;
+    }
+    return jump.age < jump.duration + (w.defend ? 0.68 : 1.18);
+  }
+  const wall = w.wall;
+  if (!wall || s.pin === null || w.selected !== 'gold' || h.phase === 'aim' || armored(w, h) || w.feint)
+    return false;
+  const cut = crossing(wall, circle(s.pin), circle(s.angle));
+  if (!cut || dist(cut.p, h.p) > (w.defend ? 0.24 : 0.2)) return false;
+  const dir = -sweep(s, wall);
+  const d = sub(wall.b, wall.a);
+  const t = cut.t + (dir * 0.45) / (Math.abs(d[0]) + Math.abs(d[1]));
+  const to = mix(wall.a, wall.b, Math.min(1 - gap, Math.max(gap, t)));
+  if (inNet(cut.p, to)) return false;
+  w.dodges.set(h, { from: h.p, to, age: 0, duration: 0.36 });
+  w.focus = 0.49;
+  if (w.defend) w.leap = 0;
+  else h.last = dir;
+  effect(s, 'miss', h.p);
+  return true;
+}
 function move(s: Duel, w: Weave, h: Hunter, dt: number) {
   if (!h.hp || catchRunner(s, w, h)) return;
+  if (sidestep(s, w, h, dt)) return;
   const wolf = h.kind === 'wolf',
     wall = w.wall;
   if (h.phase === 'aim') {
@@ -376,9 +482,15 @@ export function stepWeave(s: Duel, w: Weave, dt: number) {
   }
   const point = netCenter(s, w);
   const near = point && s.foes.some((h) => h.hp && !armored(w, h) && dist(h.p, point) < 0.39);
-  const slow = near && w.focus > 0;
+  const jumping = s.foes.some((h) => {
+    const j = w.dodges.get(h);
+    return h.hp && j && j.age < j.duration;
+  });
+  // Allow time for the return pass at a narrow gap, without slowing the
+  // whole pursuit or freezing a wolf's charge throughout the first sweep.
+  const slow = jumping || (near && w.focus > 0);
   const tick = dt * (slow ? 0.4 : 1);
-  if (slow) w.focus -= tick;
+  if (slow && !jumping) w.focus -= tick;
   advanceBirds(s, w, tick);
   w.leap = Math.max(0, w.leap - tick);
   if (w.wall && (w.wall.left -= tick) <= 0) {
@@ -397,7 +509,7 @@ export function stepWeave(s: Duel, w: Weave, dt: number) {
     effect(s, 'win');
   }
 }
-export function weaveHint(s: Duel, w: Weave): string {
+export function weaveHint(s: Duel, w: Weave, trail: boolean): string {
   if (s.mode === 'ready') return w.defend ? '墙挡狼 · 网捉狐 · 保两灯' : '白燕织墙 · 换金乌收网';
   if (s.mode !== 'play')
     return w.defend ? (s.life >= 2 ? '灯火长明' : '灯台失守') : s.life ? '围猎成功' : '紫狼逃脱';
@@ -412,12 +524,32 @@ export function weaveHint(s: Duel, w: Weave): string {
           ? '末波 · 小心佯攻'
           : '末波 · 一网双擒';
   const hits = weaveTargets(s, w);
+  if (waitForPair(s, w) && !hits.length) return trail ? '等第二只狼回跳' : '一只狼已回跳';
+  if (turnCue(s, w)) {
+    if (w.selected === 'white') return trail ? '白燕折返 · 回封上路' : '白燕已飞过狼的路线';
+    if (!trail && w.wave === 3) {
+      if (w.defend) return '白狐回跳 · 留意狼的位置';
+      return w.dodges.size === 2 ? '双狼已回跳' : '紫狼已回跳';
+    }
+    return w.defend
+      ? '白狐回跳 · 折返追狐'
+      : w.dodges.size === 2
+        ? '双狼回跳 · 折返包抄'
+        : '紫狼回跳 · 折返追击';
+  }
   if (hits.length === 2) return w.defend ? '狐狼入圈 · 收网' : '双狼入圈 · 收网';
   if (w.defend && s.foes[0].hp && hits[0]?.kind === 'fox')
     return w.wave === 2 ? '先网狐 · 再补墙' : '收网会撤墙 · 留意紫狼';
   if (hits.length) return '猎物入圈 · 收网';
+  if (w.dodges.size && w.wall && w.selected === 'gold' && s.foes.some((h) => h.hp && w.dodges.has(h)))
+    return '瞄准落点 · 变青收网';
   if (w.defend && s.foes[0].hp && !s.foes[1].hp && !s.flight) {
-    if (!w.wall) return w.selected === 'gold' ? '快换白燕补墙' : '织墙截住紫狼';
+    if (!w.wall)
+      return w.selected === 'gold'
+        ? '快换白燕补墙'
+        : coversWolf(s)
+          ? '白线已截狼 · 织墙'
+          : '让白线截住紫路';
     const wolf = s.foes[0];
     return crossing(w.wall, wolf.p, wolf.lock) ? '留墙挡狼' : '狼会穿过缺口 · 补墙';
   }
@@ -428,9 +560,15 @@ export function weaveHint(s: Duel, w: Weave): string {
     if (w.selected === 'white') return '跟飞调位置 · 换金乌';
     if (s.pin === null) return '钉住 · 金线穿墙';
     if (!netCenter(s, w)) return '让金线穿过青墙';
-    if (!w.defend)
-      return s.foes.some((h) => h.hp && armored(w, h)) ? '等撞墙破甲再收网' : '对准猎物 · 可提前张网';
-    return w.wave === 2 ? '网住白狐 · 换白燕补墙' : s.foes[0].hp ? '撞停紫狼再收网' : '瞄准白狐 · 收网';
+    if (!w.defend) {
+      if (w.wave === 1) return '对准猎物 · 可提前张网';
+      return s.foes.some((h) => h.hp && armored(w, h)) ? '等狼撞墙破甲' : '金线逼狼 · 留意回跳';
+    }
+    return w.wave === 2
+      ? '网住白狐 · 换白燕补墙'
+      : s.foes[0].hp
+        ? '撞停紫狼再收网'
+        : '金线逼狐 · 留意回跳';
   }
   if (w.net) return '金网已张开';
   if (w.selected === 'gold') return '换白燕 · 再织一道墙';
@@ -447,5 +585,7 @@ export function weaveHint(s: Duel, w: Weave): string {
     ? '白线横截紫路时织墙'
     : w.wave === 2
       ? '撞墙破甲 · 狼会避开金乌'
-      : '织斜墙 · 引双狼靠近';
+      : s.foes.every((h) => h.hp)
+        ? '引双狼回跳 · 再折返'
+        : '截住最后一只狼';
 }

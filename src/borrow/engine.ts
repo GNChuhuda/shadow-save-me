@@ -338,8 +338,8 @@ export function advance(s: Duel, seconds: number) {
   for (let left = seconds; left > 1e-8; left -= 1 / 120) step(s, Math.min(left, 1 / 120));
 }
 
-export function hint(s: Duel): string {
-  if (s.weave) return weaveHint(s, s.weave);
+export function hint(s: Duel, trail = true): string {
+  if (s.weave) return weaveHint(s, s.weave, trail);
   if (s.relay) return relayHint(s, s.relay);
   if (s.contest) return contestHint(s, s.contest);
   if (s.trick) return trickHint(s, s.trick);

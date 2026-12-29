@@ -7,7 +7,7 @@ import { createCanvas } from './scene';
 import { contestCollects } from './contest';
 import { canLure } from './deception';
 import { windup } from './relay';
-import { netCenter, wallTime } from './weave';
+import { coversWolf, netCenter, turnCue, waitingForDodge, wallTime } from './weave';
 
 const icons = {
   special: 'M3 7H21L16 2M21 17H3L8 22',
@@ -64,13 +64,13 @@ const clips: Record<Effect, Parameters<Sound['play']>[0]> = {
 const marks = (life: number) => '<i></i>'.repeat(life);
 function weaveHelp(defend: boolean) {
   return `<p>${icon('wall')}开局已钉住。白燕沿实线织墙，维持 ${wallTime} 秒。重织会替换旧墙。</p>
-   <p>${icon('special')}换金乌会自动钉住。让金线穿过影墙，折返可移动交点。</p>
-   <p>${icon('net')}金色可预放，青色能捕获。收网撤墙，交点留网约一秒。</p>
+   <p>${icon('special')}换金乌会自动钉住。让金线穿过青墙，菱形就是网的范围。</p>
+   <p>${icon('turn')}折返扫回落点，变青后收网撤墙。开启轨迹可提示折返时机。</p>
    ${
      defend
-       ? `<p>${icon('ghost')}狼可连破两灯，狐能越墙。第二波先网狐，再换白燕补墙。连守同侧两波，狐会佯攻。</p>
+       ? `<p>${icon('ghost')}首末波白狐回跳，留墙挡狼。第二波狐直扑，先捉狐，再换白燕折返补墙。连守同侧会引来佯攻。</p>
         <p>${icon('star')}守过三波。灯全亮时可舍一盏，保全三灯可摘星。</p>`
-       : `<p>${icon('turn')}第二波起，狼撞墙破甲后才能捕获。第二波它还会绕开金乌那一端。</p>
+       : `<p>${icon('net')}首波可提前放网。第二波起，狼撞墙破甲，遇网会回跳。末波两只狼先后回跳。</p>
         <p>${icon('star')}每逃一只扣一点，重试只追漏网的狼。第三波一网双擒可摘星。</p>`}
   `;
 }
@@ -188,7 +188,14 @@ export function mountBorrow(
     const expose =
       defend && weave?.wave !== 2 && caught.length === 1 && caught[0].kind === 'fox' && s.foes[0].hp > 0;
     const warning = !!risky || expose;
-    const canSetNet = !!weave && !!wall && !hit && !resetting && playing && !!netCenter(s, weave);
+    if (weave) {
+      const learning = weave.wave === (weave.defend ? 1 : 2);
+      btn('turn').classList.toggle('br-switch', (trail || learning) && turnCue(s, weave));
+    }
+    const canSetNet = !!weave && !!wall && !hit && !resetting && playing &&
+      !waitingForDodge(s, weave) && !weave.dodges.size && !!netCenter(s, weave);
+    const canBlock = defend && playing && !resetting && !wall && weave?.selected === 'white' &&
+      !s.foes[1].hp && !!s.foes[0].hp && coversWolf(s);
     function pinAction(): [string, Icon] {
       if (s.mode === 'ready') return ['开始交锋', 'play'];
       if (finished()) return ['交锋结束', 'pin'];
@@ -210,7 +217,7 @@ export function mountBorrow(
       needle.title = label + ' · 空格 / F';
       needlePath.setAttribute('d', icons[glyph]);
     }
-    needle.classList.toggle('br-ready', hit && !warning);
+    needle.classList.toggle('br-ready', (hit || canBlock) && !warning);
     needle.classList.toggle('br-risk', warning);
     needle.classList.toggle('br-take', !!pickup || canSetNet);
     if (extra) {
@@ -271,7 +278,7 @@ export function mountBorrow(
       el.setAttribute('aria-label', label);
       [...el.children].forEach((mark, index) => mark.classList.toggle('empty', index >= n));
     }
-    const msg = hint(s);
+    const msg = hint(s, trail);
     if (note.textContent !== msg) note.textContent = msg;
     note.classList.toggle('br-good', hit && !warning);
     note.classList.toggle('br-danger', warning);
@@ -345,11 +352,11 @@ export function mountBorrow(
     const retry = weave
       ? defend
         ? weave.wave === 2
-          ? '先网狐，再换白燕补墙挡狼'
-          : '先让狼撞墙，再收网拦狐'
+          ? '先网狐，再换白燕折返补墙'
+          : '白狐回跳时折返，狼撞墙后再收网'
         : weave.wave === 1
           ? '看准紫狼绕向哪端，提前下网'
-          : '先让紫狼撞墙破甲，再收网'
+          : '逼狼回跳，折返扫回落点再收网'
       : s.relay
         ? s.foes[1]
           ? '看红爪落在哪里，再决定是否折返'
@@ -462,6 +469,7 @@ export function mountBorrow(
       if (key === 'trail') {
         trail = !trail;
         saveTrailEnabled(trail);
+        if (arena.weave) sync();
       }
       preferences();
       sound.play('tap');

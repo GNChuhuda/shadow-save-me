@@ -1,6 +1,7 @@
 import { glow, gold, mint, line, map, oval, spark, type C } from './art';
 import { circle, clamp, ease, mix, dist, type Duel, type Hunter } from './engine';
 import {
+  chargeDelay,
   crossing,
   gap,
   gapTarget,
@@ -15,6 +16,7 @@ import { hunter } from './props';
 import { whiteFox } from './shrine';
 import type { Point } from './levels';
 import type { Arena } from './scenery';
+import { sidestepLight } from './sidestepLight';
 
 const jade = '#83ffef',
   lilac = '#dcb1ff',
@@ -126,6 +128,8 @@ function route(c: C, a: Arena, p: Point, q: Point, t: number, tone: string, fain
 }
 
 function approach(c: C, a: Arena, s: Duel, w: Weave, h: Hunter, t: number, trail: boolean) {
+  const jump = w.dodges.get(h);
+  if (jump && jump.age < jump.duration) return;
   const wolf = h.kind === 'wolf',
     z = a.z;
   const feint = !wolf && w.feint;
@@ -133,7 +137,7 @@ function approach(c: C, a: Arena, s: Duel, w: Weave, h: Hunter, t: number, trail
   const wall = w.wall,
     preview =
       wall ??
-      (s.pin !== null && w.selected === 'white' && trail
+      (s.pin !== null && w.selected === 'white' && (trail || (w.defend && !s.foes[1].hp))
         ? { a: circle(s.pin), b: circle(s.angle) }
         : null);
   const cut = preview && wolf && !wall?.touched.has(h) ? crossing(preview, h.p, h.lock) : null;
@@ -160,7 +164,7 @@ function approach(c: C, a: Arena, s: Duel, w: Weave, h: Hunter, t: number, trail
     const r = 21 * z,
       p = lift(pos, 47 * z);
     // Broken circular fuse over the attacker, without obscuring its face.
-    const ratio = clamp(h.timer / (wolf && w.defend ? [2.35, 4.25, 3.14][w.wave - 1] : 1.36));
+    const ratio = clamp(h.timer / (wolf && w.defend ? chargeDelay[w.wave - 1] : 1.36));
     c.beginPath();
     c.arc(...p, r * 0.51, -Math.PI / 2, (ratio * 2 - 0.5) * Math.PI);
     c.strokeStyle = ink;
@@ -262,6 +266,7 @@ function diamond(c: C, a: Arena, p: Point, k: number, active: boolean, hot: bool
 
 export function weaveNet(c: C, a: Arena, s: Duel, w: Weave, t: number, hot: boolean, reduced: boolean) {
   const z = a.z;
+  sidestepLight(c, a, s, w, t, reduced);
   if (!reduced)
     for (const g of w.ghosts) {
       const k = clamp(g.age / 0.65);

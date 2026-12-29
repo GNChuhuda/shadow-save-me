@@ -38,13 +38,13 @@ import {
 } from './art';
 import type { Point } from './levels';
 
-function drawHunter(c: C, a: Arena, s: Duel, h: Hunter, hot: boolean, t: number) {
+function drawHunter(c: C, a: Arena, s: Duel, h: Hunter, hot: boolean, t: number, reduced:boolean) {
   const p = map(a, h.p),
     z = a.z;
   const wolf = h.kind === 'wolf',
     tone = wolf ? '#dfb0ff' : '#ff9c82';
   const guard = !!(s.relay || s.weave) && !wolf;
-  const shielded = s.weave ? armored(s.weave,h) : s.trick
+  const shielded = s.weave ? armored(s.weave, h) : s.trick
     ? s.trick.lamps.some((l) => l.broken === null)
     : shield(h) && !s.light && !s.flight?.light;
   c.save();
@@ -61,20 +61,22 @@ function drawHunter(c: C, a: Arena, s: Duel, h: Hunter, hot: boolean, t: number)
     oval(c, p, radius * a.rx, radius * a.ry, rim + (hot ? '42' : '20'), rim, hot ? 3 * z : 1.65 * z);
   c.setLineDash([]);
   c.translate(...p);
-  if (guard && s.weave?.leap) c.translate(0, -Math.sin(s.weave.leap * Math.PI / 0.46) * z * 32);
+  const jump=s.weave?.dodges.get(h);
+  const landing=jump && jump.age<jump.duration ? jump : null;
+  if (landing && !reduced)c.translate(0,-Math.sin(Math.PI*landing.age/landing.duration)*20*z);
+  else if (!reduced && guard && s.weave?.leap) c.translate(0, -Math.sin(s.weave.leap * Math.PI / 0.46) * z * 32);
   const winding = h.phase === 'stun' && s.weave?.wall;
   const focus = winding ? gapTarget(winding, h.last) : s.weave || guard || h.phase === 'dash' || h.phase === 'aim'
     ? h.lock
     : (s.relay ?? s.contest)?.goal ?? (wolf ? circle(s.angle) : avatar(s));
-  const face = focus[0] < h.p[0] ? -1 : 1;
+  const face = (landing?.to ?? focus)[0] < h.p[0] ? -1 : 1;
   c.scale(z * face, z);
-  if (s.weave) c.scale(1.07,1.07);
+  if (s.weave) c.scale(1.07, 1.07);
   if (guard) {
-    const stalking = s.weave && h.phase === 'dash' && !s.weave.leap;
+    const stalking = s.weave && h.phase === 'dash' && !s.weave.leap && !landing;
     whiteFox(c, t, s.weave?.feint ? 'feint' : stalking ? 'stalk' : h.phase, false);
-  }
-  else if (s.trick) whiteFox(c, t, s.trick.feint ? 'feint' : h.phase, shielded);
-  else hunter(c, h.kind, t, winding && h.timer < 0 ? 'stalk' : h.phase, shielded);
+  } else if (s.trick) whiteFox(c, t, s.trick.feint ? 'feint' : h.phase, shielded);
+  else hunter(c, h.kind, t, landing ? 'dash' : winding && h.timer < 0 ? 'stalk' : h.phase, shielded);
   if (hot && !s.weave) {
     const y = -50 - 3 * Math.sin(t * 7);
     line(c, [-6, y], [0, y + 6], '#153245', 6);
@@ -356,7 +358,7 @@ export function createCanvas(canvas: HTMLCanvasElement, level: Arena['level']) {
       if (s.pin !== null) thread(c, a, s, t, ready.length > 0);
       if (s.trick) illusion(c, a, s, s.trick, t, trail);
       for (const h of s.foes.filter((h) => h.hp > 0).sort((l, r) => l.p[1] - r.p[1]))
-        drawHunter(c, a, s, h, ready.includes(h), t);
+        drawHunter(c, a, s, h, ready.includes(h), t, reduced);
       if (w) weaveNet(c, a, s, w, t, ready.length > 0, reduced);
       rebound(c, a, s, t, reduced);
       if (s.contest) carriedFire(c, a, s, s.contest, t, reduced);
