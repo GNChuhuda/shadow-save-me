@@ -4,7 +4,7 @@ type Receiver = readonly [angle: number, direction: 1 | -1];
 
 export interface BorrowLevel {
   readonly id: string;
-  readonly number: 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28;
+  readonly number: 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30;
   readonly name: string;
   readonly description: string;
   readonly speed: number;
@@ -105,6 +105,29 @@ export const borrowLevels: readonly BorrowLevel[] = [
     pack: [
       { kind: 'wolf', hp: 2, at: [-0.82, 0.26], delay: 2.35 },
       { kind: 'fox', hp: 2, at: [-0.8, -0.45], delay: 0.92 },
+    ],
+  },
+  {
+    id: 'hunt29',
+    number: 29,
+    name: '借刃',
+    description: '巨眼会在三秒后斩向旧墙。织墙拦狼，折返留虚影引狐，借刀破敌。',
+    speed: 1.03,
+    pack: [
+      { kind: 'wolf', hp: 2, at: [-0.84, 0.1], delay: 0.78 },
+      { kind: 'fox', hp: 2, at: [0.71, -0.37], delay: 1.2 },
+    ],
+  },
+  {
+    id: 'hunt30',
+    number: 30,
+    name: '蚀日',
+    description: '迎战无相。诱爪破甲、传火封印，最后借三秒前的对称分身反击。',
+    speed: 1.04,
+    pack: [
+      { kind: 'wolf', hp: 2, at: [0.16, 0.3], delay: 0 },
+      { kind: 'fox', hp: 2, at: [-0.33, -0.48], delay: 0 },
+      { kind: 'wolf', hp: 2, at: [0.6, 0.28], delay: 0 },
     ],
   },
 ];

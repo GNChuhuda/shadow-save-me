@@ -2,11 +2,11 @@
 
 《三步后的我》是一款与过去的自己协作的网页解谜游戏。第一章「回声迷宫」有十关，影子跟在三步之后。第二章「时间剧场」有十个横版动作关。你可以录下奔跑、跳跃、吹风和抛球的动作，再与影子同场接力。第 16 关起进入进阶演出，需要安排折返、合跳，甚至让两段录制朝相反的时间方向播放。
 
-第三章「借影」里，你是飞鸟脚下的小黑影。钉住自己，让飞鸟拉长回弹线。你可以借这条线反击猎手、与紫狼争夺灯火，还能留下虚影，骗白狐撞碎保护自己的镇影灯。最后两关要让白燕织墙拦路，换金乌在交点张网捕猎。
+第三章「借影」里，你是飞鸟脚下的小黑影。钉住自己，让飞鸟拉长回弹线。你可以借这条线反击猎手、与紫狼争夺灯火，还能留下虚影，骗白狐撞碎保护自己的镇影灯。白燕织墙拦路，金乌在交点张网捕猎。最终战要借用三秒前的自己留下的黑墙。
 
 游戏用 Vite 和 TypeScript 构建。第一章由 Three.js 渲染迷宫，无法运行 3D 时会自动退回平面棋盘。时间剧场和借影使用 Canvas 2D，星盘使用 SVG 和 Canvas。
 
-主线 28 关和「小游戏」内的星盘番外分别计算进度。星盘沿用原来的存档，时间剧场和借影分别记录通关和摘星。第一关的行为基准仍是 `three_steps_behind_me_level1_v2.html`。
+主线 30 关和「小游戏」内的星盘番外分别计算进度。星盘沿用原来的存档，时间剧场和借影分别记录通关和摘星。第一关的行为基准仍是 `three_steps_behind_me_level1_v2.html`。
 
 ## 在线游玩
 
@@ -15,7 +15,7 @@
 - **时间剧场**　[11 借肩](https://gnchuhuda.github.io/shadow-save-me/?level=11) · [12 乘风](https://gnchuhuda.github.io/shadow-save-me/?level=12) · [13 双轨](https://gnchuhuda.github.io/shadow-save-me/?level=13) · [14 回传](https://gnchuhuda.github.io/shadow-save-me/?level=14) · [15 引雷](https://gnchuhuda.github.io/shadow-save-me/?level=15)
 - **进阶演出**　[16 踏潮](https://gnchuhuda.github.io/shadow-save-me/?level=16) · [17 折光](https://gnchuhuda.github.io/shadow-save-me/?level=17) · [18 织桥](https://gnchuhuda.github.io/shadow-save-me/?level=18) · [19 逆流](https://gnchuhuda.github.io/shadow-save-me/?level=19) · [20 合奏](https://gnchuhuda.github.io/shadow-save-me/?level=20)
 
-- **借影**　[21 反猎](https://gnchuhuda.github.io/shadow-save-me/?level=21) · [22 围猎](https://gnchuhuda.github.io/shadow-save-me/?level=22) · [23 夺影](https://gnchuhuda.github.io/shadow-save-me/?level=23) · [24 诈影](https://gnchuhuda.github.io/shadow-save-me/?level=24) · [25 传影](https://gnchuhuda.github.io/shadow-save-me/?level=25) · [26 截影](https://gnchuhuda.github.io/shadow-save-me/?level=26) · [27 织影](https://gnchuhuda.github.io/shadow-save-me/?level=27) · [28 弃影](https://gnchuhuda.github.io/shadow-save-me/?level=28)
+- **借影**　[21 反猎](https://gnchuhuda.github.io/shadow-save-me/?level=21) · [22 围猎](https://gnchuhuda.github.io/shadow-save-me/?level=22) · [23 夺影](https://gnchuhuda.github.io/shadow-save-me/?level=23) · [24 诈影](https://gnchuhuda.github.io/shadow-save-me/?level=24) · [25 传影](https://gnchuhuda.github.io/shadow-save-me/?level=25) · [26 截影](https://gnchuhuda.github.io/shadow-save-me/?level=26) · [27 织影](https://gnchuhuda.github.io/shadow-save-me/?level=27) · [28 弃影](https://gnchuhuda.github.io/shadow-save-me/?level=28) · [29 借刃](https://gnchuhuda.github.io/shadow-save-me/?level=29) · [30 蚀日](https://gnchuhuda.github.io/shadow-save-me/?level=30)
 
 每次向 `main` 分支推送通过测试的版本后，GitHub Actions 会自动测试、构建并更新在线游戏。
 
@@ -50,7 +50,7 @@ src/
 ├─ audio/
 │  ├─ sound.ts             # 管理 Web Audio、脚步采样与机关提示音
 │  ├─ music.ts             # 根据关卡选择配乐，控制加载、循环和淡入淡出
-│  ├─ music/               # 主线十二首与星盘番外一首，每首一分钟
+│  ├─ music/               # 主线十五组配乐和星盘番外，终战分三段
 │  ├─ storm-strike.wav     # 第十五关的雷击碎桥声
 │  └─ spoon-steps.wav      # 三段等长的勺子敲击采样，每段 120 毫秒
 ├─ theater/                # 第二章 · 时间剧场
@@ -270,12 +270,12 @@ tests/
 | --- | --- | --- |
 | 开始、钉住或拔钉 | 空格或 F | 开始交锋，随后用同一键钉住小影或弹回鸟影 |
 | 折返 | E 或 ← | 改变当前选中飞鸟的方向，避开锁定或调整反击角度 |
-| 换影 / 虚影 | Q 或 → | 第 23 关和第 25 至 28 关换鸟，第 24 关重放最近约两秒的足迹 |
+| 换影 / 虚影 | Q 或 → | 第 23 关和第 25 至 30 关换鸟（终战第一阶段只有白燕），第 24 关重放最近约两秒的足迹 |
 | 暂停 | P 或 Esc | 暂停交锋 |
 | 重来 | R | 返回本关准备状态 |
 | 轨迹 / 玩法 | T / H | 切换轨迹预览或查看玩法 |
 
-手机点按对应按钮即可。第 23 至 28 关的暂停在顶部。每关记录最快用时。第 21、22、24 关无伤可摘星，第 23 关要零封紫狼。第 25、26 关要零封对手，且灵火不能落地、被截或被抢。
+手机点按对应按钮即可。第 23 至 30 关的暂停在顶部。每关记录最快用时。第 21、22、24 关无伤可摘星，第 23 关要零封紫狼。第 25、26 关要零封对手，且灵火不能落地、被截或被抢。
 
 - **第 21 关《反猎》**　赤狐锁定小影后，钉住或拔钉都能改变自己的落点。它只剩一点生命时会开盾，诱它扑空再出手。
 - **第 22 关《围猎》**　赤狐追小影，紫狼抢鸟影。紫狼锁定后让白鸟折返。钉住期间，影钉或鸟影碰到青灯照亮的区域，就能借光击穿护盾。找准角度，一次回弹可以同时击中两只猎手。
@@ -285,6 +285,8 @@ tests/
 - **第 26 关《截影》**　红爪标记白狐准备封锁的接火点。拔钉后它就不再改道。可以抢在它到达前接住，或临时折返。连续两次折返接应后，留意它会改防哪边。
 - **第 27 关《织影》**　让白线横截紫狼路线，织墙后跟白燕飞一段，换金乌自动钉住。金线穿过青墙时，菱形标出网的范围。首波可以预放金网。第二波起紫狼撞墙破甲，金线靠近时会朝刚扫过的一侧回跳。让金乌折返扫回落点，菱形变青时收网。第三波两狼回跳有先后，一网双擒可摘星。
 - **第 28 关《弃影》**　紫狼直冲灯台，撞墙才退。第一波和第三波白狐会越墙回跳，金乌折返追狐时要给紫狼留一道墙。第二波狐先到，捉狐后换白燕，飞过狼的路线就折返补墙。开启轨迹可查看进阶波次的折返时机。灯灭后不会重燃，守过三波至少保住两盏灯即可过关，三灯全亮摘星。
+- **第 29 关《借刃》**　白燕织墙时，巨眼记下这条线。三秒后影斩沿原线落下，撤墙也无法取消。拦住狼，折返引狐，自己避开红线。灯全灭会失败。最后一波让一次影斩同时击败狐狼即可摘星。
+- **第 30 关《蚀日》**　诱无相的爪子落在影斩上。破甲后空中传火，点亮三盏灯。青灯封狼，金灯封狐，赤灯阻止吞火。最后，分身会在圆心对面重演你三秒前的动作。用它的黑墙收网，换白燕斩断核心。失败可从当前阶段重试，从头连续无伤通关可摘星。
 
 ## 小游戏 · 星轨与影弦
 
@@ -325,6 +327,7 @@ tests/
 | 23–24 | [《灯下逐影》](src/audio/music/12-lantern-gambit.mp3) | 拨弦和轻打击乐交替，间有笛声 |
 | 25–26 | [《双翼逐火》](src/audio/music/13-winged-embers.mp3) | 琵琶与箫交替应答，低音拨弦和轻鼓伴奏 |
 | 27–28 | [《夜织千灯》](src/audio/music/14-night-weave.mp3) | 东方器乐与低音弦乐交织，配合三波攻防 |
+| 29–30 | [《借刃》](src/audio/music/15-borrowed-blade.mp3) · [《蚀日》](src/audio/music/15-eclipse.mp3) · [《最后的影子》](src/audio/music/15-last-shadow.mp3) | 首段为两关共用主题，终战后两阶段分别换曲 |
 | 星盘番外 | [《星光之弦》](src/audio/music/06-starlit-chord.mp3) | 钢琴和钟琴遥相呼应，中段加入弦乐 |
 
 配乐由 Sound 为本项目生成，经过循环接点编辑与响度匹配。进入关卡时只加载当前曲目。同组直接进入下一关、重试和撤销会保留播放位置。回到菜单或选关页时音乐淡出，切到后台时暂停音频。

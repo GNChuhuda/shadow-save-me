@@ -60,7 +60,7 @@ export interface Pass extends Arc {
   reversedTime: number;
   guard?: Guard;
   catchAt?: Meeting;
-  result?: { p: Point; at: number; kind: 'catch' | 'block' | 'fall' };
+  result?: { p: Point; at: number; kind: 'catch' | 'block' | 'fall' | 'devoured' };
 }
 export interface Relay extends Flock {
   pass?: Pass;
@@ -144,13 +144,13 @@ export function planPass(s: Duel, r: Relay): Pass | undefined {
     white: circle(s.angle),
     via: [mid[0] - (x / n) * 0.21, mid[1] - (y / n) * 0.21],
     age: 0,
-    duration: s.level.relay!.flight,
+    duration: s.level.relay?.flight ?? 2.35,
     startDir: r.otherDir,
     reversedTime: 0,
   };
   const fox = s.foes[1];
   p.catchAt = forecast(p, r.other, r.otherDir);
-  if (fox) {
+  if (fox?.hp) {
     const readsTurn = r.reversals >= 2;
     const target = readsTurn ? forecast(p, r.other, -r.otherDir) : p.catchAt;
     const lock = target?.p ?? end;
@@ -254,7 +254,7 @@ function nextRound(s: Duel, r: Relay) {
   effect(s, 'aim', wolf.p);
 }
 
-function stepPass(s: Duel, r: Relay, p: Pass, dt: number) {
+export function stepPass(s: Duel, r: Relay, p: Pass, dt: number) {
   const [wolf, fox] = s.foes;
   p.age += dt;
   if (p.result) {
@@ -273,7 +273,7 @@ function stepPass(s: Duel, r: Relay, p: Pass, dt: number) {
       r.goal = home;
       effect(s, 'shine', circle(s.angle));
       say(s, Math.sin(s.angle) * s.dir < 0 ? '接住了 · 折返抄近路回左台' : '凌空接住 · 送回左台', 1.05);
-      deliver(s, r);
+      if (!s.finale) deliver(s, r);
     } else {
       r.stolen = true;
       wolf.phase = 'stalk';
@@ -351,7 +351,7 @@ export function relayHint(s: Duel, r: Relay) {
   if (s.mode === 'win') return '三盏灵火归台';
   if (s.mode === 'loss') return '对方抢先点灯';
   const p = r.pass;
-  if (p?.result) return { catch: '金乌接住了', block: '白狐截火', fall: '灵火落地' }[p.result.kind];
+  if (p?.result) return { catch: '金乌接住了', block: '白狐截火', fall: '灵火落地', devoured:'无相吞火' }[p.result.kind];
   if (p) {
     if (s.flight) return p.guard ? '红爪锁定 · 金乌接应' : '金乌接应';
     const m = p.catchAt;
@@ -373,7 +373,7 @@ export function relayHint(s: Duel, r: Relay) {
     if (plan.guard) return '红爪预判接火点 · 拔钉后锁定';
     return '白燕拔钉 · 金线凌空接火';
   }
-  if (r.reversals >= 2 && s.foes[1]) return '白狐在防折返';
+  if (r.reversals >= 2 && s.foes[1]?.hp) return '白狐在防折返';
   if (!s.foes[1] && r.round === 2 && r.otherDir === 1) return '可提前换金乌折返，再换回白燕';
   return '让白燕的实线扫过紫狼';
 }

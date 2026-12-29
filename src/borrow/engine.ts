@@ -1,4 +1,5 @@
 import type { BorrowLevel, Point, Kind } from './levels';
+import { actFinale, initFinale, stepFinale, finaleHint, finaleTargets, type Finale } from './finale';
 import {
   actWeave, initWeave, impactWeave, stepWeave, ageWeave, weaveTargets, weaveHint, type Weave,
 } from './weave';
@@ -50,6 +51,7 @@ export interface Flight {
   light: boolean;
 }
 export interface Duel {
+  finale?: Finale;
   weave?: Weave;
   relay?: Relay;
   contest?: Contest;
@@ -130,6 +132,7 @@ export function createDuel(level: BorrowLevel): Duel {
     })),
   };
   if (level.weave) s.weave = initWeave(s);
+  if (level.number >= 29) s.finale = initFinale(s);
   return s;
 }
 
@@ -137,6 +140,7 @@ export function createDuel(level: BorrowLevel): Duel {
 // the same ellipse keeps the preview exact on portrait and landscape screens.
 export function targets(s: Duel): Hunter[] {
   if (s.pin === null || s.flight) return [];
+  if (s.finale) return finaleTargets(s, s.finale);
   if (s.weave) return weaveTargets(s, s.weave);
   if (s.relay) return relayTargets(s, s.relay);
   if (s.contest) return contestTargets(s, s.contest);
@@ -171,6 +175,7 @@ export function act(s: Duel, key: Command) {
     return;
   }
   if (s.mode !== 'play') return;
+  if (s.finale) return actFinale(s, s.finale, key);
   if (s.relay) return actRelay(s, s.relay, key);
   if (s.flight) {
     if (s.flight.t > 0.12) s.queued = key;
@@ -312,6 +317,7 @@ function step(s: Duel, dt: number) {
   if (s.weave) ageWeave(s.weave, dt, s.mode !== 'play' || s.weave.reset > 0);
   if (s.mode !== 'play') return;
   s.time += dt;
+  if (s.finale) return stepFinale(s, s.finale, dt);
   if (s.contest) stepToss(s, s.contest, dt);
   if (s.flight) {
     fly(s, s.flight, dt);
@@ -339,6 +345,7 @@ export function advance(s: Duel, seconds: number) {
 }
 
 export function hint(s: Duel, trail = true): string {
+  if (s.finale) return finaleHint(s, s.finale, trail);
   if (s.weave) return weaveHint(s, s.weave, trail);
   if (s.relay) return relayHint(s, s.relay);
   if (s.contest) return contestHint(s, s.contest);

@@ -1,0 +1,301 @@
+import { describe, it, expect } from 'vitest';
+import {
+  act,
+  advance,
+  createDuel,
+  dist,
+  hint,
+  targets,
+  type Duel,
+  type Command,
+} from '../src/borrow/engine';
+import {
+  body,
+  cutPoint,
+  finishing,
+  finaleStar,
+  goldReady,
+  progressLeft,
+  retryStage,
+} from '../src/borrow/finale';
+import { opposite } from '../src/borrow/mirror';
+import { borrowLevels } from '../src/borrow/levels';
+
+type Input = [number, Command];
+const hunt: Input[] = [
+  [2.48, 'pin'],
+  [7.9, 'pin'],
+  [9.17, 'turn'],
+  [13.65, 'pin'],
+  [14.27, 'special'],
+  [15, 'turn'],
+  [15.94, 'pin'],
+];
+const boss: Input[] = [
+  [3.52, 'pin'],
+  [7, 'pin'],
+  [8, 'turn'],
+  [10.58, 'pin'],
+  [14.08, 'pin'],
+  [15.1, 'turn'],
+  [17.64, 'pin'],
+  [24.9, 'pin'],
+  [25.6, 'turn'],
+  [28.22, 'pin'],
+  [31.16, 'pin'],
+  [33.12, 'turn'],
+  [38.37, 'pin'],
+  [41.3, 'pin'],
+  [44.9, 'pin'],
+  [49.12, 'pin'],
+  [49.72, 'special'],
+  [52.37, 'turn'],
+  [52.95, 'pin'],
+  [53.55, 'special'],
+  [56.1, 'pin'],
+];
+function start(n = 30) {
+  const s = createDuel(borrowLevels.find((l) => l.number === n)!);
+  act(s, 'pin');
+  return s;
+}
+function play(s: Duel, inputs: Input[], end: number, hz = 60) {
+  let t = 0;
+  for (const [to, key] of [...inputs, [end, null] as const]) {
+    while (t < to - 1e-9) {
+      const dt = Math.min(to - t, 1 / hz);
+      advance(s, dt);
+      t += dt;
+    }
+    if (key) act(s, key);
+  }
+  return s;
+}
+function checkpoint(n: 2 | 3) {
+  const s = start();
+  s.finale!.phase = n;
+  retryStage(s);
+  act(s, 'pin');
+  return s;
+}
+describe('29 借刃', () => {
+  it.each([30, 60, 120])('每秒 %i 帧，拦狼、引狐，金乌同时收住两只', (hz) => {
+    const s = play(start(29), hunt, 21, hz);
+    expect(s.mode).toBe('win');
+    expect(s.life).toBe(3);
+    expect(s.finale!.wave).toBe(3);
+    expect(s.finale!.lights.some((l) => l.out === null)).toBe(true);
+    expect(finaleStar(s, s.finale!)).toBe(true);
+  });
+  it('织墙后经过三秒才判定，已破的灯不会在下一波重燃', () => {
+    const s = play(start(29), hunt.slice(0, 1), 5.44);
+    expect(s.foes[0].hp).toBeGreaterThan(0);
+    expect(s.finale!.lights.every((l) => l.out === null)).toBe(true);
+    advance(s, 0.1);
+    expect(s.foes[0].hp).toBe(0);
+    expect(s.finale!.blades[0].left).toBeLessThan(0);
+    advance(s, 1.4);
+    expect(s.finale!.lights.filter((l) => l.out === null)).toHaveLength(2);
+  });
+  it('把小影钉在斩线末端也会受击，影斩只判定一次', () => {
+    const s = play(
+      start(29),
+      [
+        [2.48, 'pin'],
+        [2.85, 'pin'],
+      ],
+      5.44
+    );
+    expect(s.life).toBe(3);
+    advance(s, 0.6);
+    expect(s.life).toBe(2);
+  });
+  it('收网会撤墙，原线上的斩击仍会落下', () => {
+    const s = play(start(29), hunt.slice(0, -1), 15.94);
+    expect(targets(s)).toHaveLength(2);
+    act(s, 'pin');
+    expect(s.finale!.wall).toBeUndefined();
+    expect(s.finale!.double).toBe(false);
+    advance(s, 0.85);
+    expect(s.finale!.double).toBe(true);
+  });
+  it('不折返时白狐避开影斩。灯光全灭时即使有生命也会失败', () => {
+    const s = play(start(29), hunt.slice(0, 2), 11.05);
+    expect(s.finale!.wave).toBe(2);
+    expect(s.foes[1].hp).toBeGreaterThan(0);
+    const dark = play(start(29), hunt.slice(0, 1), 5.3);
+    dark.finale!.lights.slice(0, 2).forEach((l) => (l.out = 1));
+    advance(dark, 0.3);
+    expect(dark.mode).toBe('loss');
+    expect(hint(dark)).toBe('灯火尽灭');
+  });
+});
+describe('30 蚀日', () => {
+  it.each([30, 60, 120])('每秒 %i 帧，无伤连胜三阶段', (hz) => {
+    const s = play(start(), boss, 61, hz);
+    expect(s.mode).toBe('win');
+    expect(s.finale!.phase).toBe(3);
+    expect(progressLeft(s.finale!)).toBe(0);
+    expect(finaleStar(s, s.finale!)).toBe(true);
+  });
+  it('只在巨爪落地后破甲，出爪前的影斩无效', () => {
+    const early = play(start(), [[1.8, 'pin']], 5);
+    expect(early.finale!.armor).toBe(3);
+    const s = play(start(), boss.slice(0, 1), 6.4);
+    expect(s.finale!.strike).toBe(1);
+    expect(s.finale!.armor).toBe(3);
+    advance(s, 0.2);
+    expect(s.finale!.armor).toBe(2);
+    advance(s, 2.8);
+    expect(s.life).toBeLessThan(3);
+  });
+  it('转场锁定操作，接火后能自由选择封印。金灯解除截火，青灯解除袭灯', () => {
+    const s = play(start(), boss.slice(0, 7), 21);
+    const f = s.finale!;
+    expect(f.transition).toBeGreaterThan(0);
+    act(s, 'turn');
+    act(s, 'special');
+    act(s, 'pin');
+    expect(s.flight).toBeNull();
+    expect(f.blades).toHaveLength(1);
+    advance(s, 2.2);
+    expect(f.phase).toBe(2);
+    expect(s.relay!.selected).toBe('white');
+    const a = play(start(), boss.slice(0, 10), 29.8);
+    expect(a.finale!.lights[1].out).toBeNull();
+    expect(a.foes[1].hp).toBe(0);
+    const b = play(start(), boss.slice(0, 13), 39.8);
+    expect(b.finale!.lights[0].out).toBeNull();
+    expect(b.foes[2].hp).toBe(0);
+  });
+  it('也能按青、赤、金的顺序封印，第三次传火可骗过防折返的白狐', () => {
+    const alt: Input[] = [
+      [1.9, 'pin'],
+      [2.4, 'turn'],
+      [8.95, 'pin'],
+      [11.88, 'pin'],
+      [12.52, 'turn'],
+      [15.11, 'pin'],
+      [18.08, 'pin'],
+    ];
+    const s = play(checkpoint(2), alt, 18.5);
+    expect(s.finale!.lights.map((l) => l.out === null)).toEqual([true, false, true]);
+    expect(s.relay!.pass?.guard?.readsTurn).toBe(true);
+    advance(s, 1.49);
+    expect(s.relay!.carrying).toBe(true);
+    act(s, 'turn');
+    advance(s, 2.31);
+    act(s, 'pin');
+    expect(s.finale!.transition).toBeGreaterThan(0);
+    expect(s.life).toBe(3);
+    const caught = play(checkpoint(2), [...alt, [18.62, 'turn']], 21.25);
+    expect(caught.life).toBe(2);
+    expect(caught.finale!.transition).toBe(0);
+  });
+  it('不封青灯，突袭的紫狼可以熄灭已点亮的灯', () => {
+    const s = play(start(), boss.slice(0, 10), 38);
+    expect(s.finale!.raidTarget).toBe(1);
+    expect(s.foes[2].hp).toBeGreaterThan(0);
+    advance(s, 3.1);
+    expect(s.finale!.lights[1].out).not.toBeNull();
+    expect(s.finale!.raidTarget).toBe(-1);
+  });
+  it('吞火只影响正在空中飞行的灵火，赤灯亮起后不再吞火', () => {
+    const s = play(
+      checkpoint(2),
+      [
+        [1.9, 'pin'],
+        [2.5, 'turn'],
+      ],
+      2.95
+    );
+    const f = s.finale!;
+    f.hunger = 0.05;
+    advance(s, 0.1);
+    expect(s.relay!.pass?.result?.kind).toBe('devoured');
+    advance(s, 0.7);
+    expect(s.life).toBe(2);
+    const lit = play(
+      checkpoint(2),
+      [
+        [1.9, 'pin'],
+        [2.5, 'turn'],
+      ],
+      2.95
+    );
+    lit.finale!.lights[2].out = null;
+    lit.finale!.hunger = 0.05;
+    advance(lit, 1.5);
+    expect(lit.relay!.carrying).toBe(true);
+  });
+  it('分身重演三秒前的折返、换鸟、钉住和飞行位置，复制的墙绕圆心旋转半周', () => {
+    const s = checkpoint(3),
+      f = s.finale!;
+    advance(s, 0.7);
+    act(s, 'turn');
+    const a = s.angle;
+    advance(s, 0.6);
+    act(s, 'pin');
+    const wall = f.wall!;
+    advance(s, 0.15);
+    const mid = body(s);
+    advance(s, 0.4);
+    act(s, 'special');
+    const pin = s.pin!;
+    advance(s, 1.14);
+    expect(f.echo.ghost).toBeUndefined();
+    advance(s, 0.71);
+    expect(f.echo.ghost!.dir).toBe(-1);
+    expect(f.echo.ghost!.angle).toBeCloseTo(a + Math.PI);
+    advance(s, 0.55);
+    expect(f.echo.wall).toBeUndefined();
+    advance(s, 0.2);
+    expect(f.echo.wall!.a).toEqual(opposite(wall.a));
+    expect(f.echo.wall!.b).toEqual(opposite(wall.b));
+    expect(dist(f.echo.ghost!.p, opposite(mid))).toBeLessThan(0.01);
+    advance(s, 0.4);
+    expect(f.echo.ghost!.selected).toBe('gold');
+    expect(f.echo.ghost!.pin).toBeCloseTo(pin + Math.PI);
+    advance(s, 6);
+    expect(f.echo.samples.length).toBeLessThan(370);
+  });
+  it('缺少虚影时有交点仍不能收住核心。缚住后停止侵蚀，分身照样复制金网', () => {
+    const s = play(start(), boss.slice(0, 17), 52.37);
+    const f = s.finale!;
+    expect(cutPoint(s, f)).not.toBeNull();
+    expect(goldReady(s, f)).toBe(false);
+    act(s, 'turn');
+    advance(s, 0.58);
+    expect(goldReady(s, f)).toBe(true);
+    act(s, 'pin');
+    const net = f.net!;
+    f.timer = 0.02;
+    advance(s, 0.6);
+    act(s, 'special');
+    advance(s, 2.55);
+    expect(f.echo.net!.p).toEqual(opposite(net.p));
+    expect(s.life).toBe(3);
+    expect(finishing(s, f)).toBe(true);
+    act(s, 'pin');
+    expect(s.mode).toBe('play');
+    advance(s, 3.5);
+    expect(s.mode).toBe('win');
+  });
+  it('本段重试清理旧分身、恢复生命，保留累计用时并取消无伤星', () => {
+    const s = play(start(), boss.slice(0, 16), 51.5);
+    const t = s.time;
+    expect(s.finale!.echo.actions.length).toBeGreaterThan(0);
+    retryStage(s);
+    const f = s.finale!;
+    expect(s.mode).toBe('ready');
+    expect(s.time).toBe(t);
+    expect(s.life).toBe(3);
+    expect(f.phase).toBe(3);
+    expect(f.echo.actions).toEqual([]);
+    expect(f.echo.ghost).toBeUndefined();
+    expect(finaleStar(s, f)).toBe(false);
+    act(s, 'pin');
+    advance(s, 40);
+    expect(s.mode).toBe('loss');
+  });
+});

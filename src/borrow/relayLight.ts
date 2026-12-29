@@ -25,7 +25,7 @@ export function relayShadow(s: Duel, p: Pass): Point {
 
 // The shadow on the floor is the actual trajectory. The lifted flame and the
 // narrow shaft of light under it share that same ground point.
-function ember(a: Arena, plan: Pass, age: number, reduced: boolean): Point {
+export function ember(a: Arena, plan: Pass, age: number, reduced: boolean): Point {
   const ground = map(a, firePosition(plan, age));
   const lift = clamp((age - windup) / plan.duration);
   const charge = ease(clamp(age / windup));
@@ -113,8 +113,10 @@ function meetingRing(c: C, a: Arena, p: Pass, t: number, trail: boolean) {
 }
 
 export function relayField(c: C, a: Arena, s: Duel, r: Relay, t: number, trail: boolean) {
-  altar(c, a, r, true, t);
-  altar(c, a, r, false, t);
+  if (!s.finale) {
+    altar(c, a, r, true, t);
+    altar(c, a, r, false, t);
+  }
   const z = a.z;
   const p = planPass(s, r);
   c.save();
@@ -136,7 +138,7 @@ export function relayField(c: C, a: Arena, s: Duel, r: Relay, t: number, trail: 
     }
     meetingRing(c, a, p, t, trail);
     if (p.guard) claw(c, a, p, t, !!r.pass);
-  } else if (!p && (r.stolen || r.carrying)) {
+  } else if (!s.finale && !p && (r.stolen || r.carrying)) {
     c.setLineDash([3 * z, 6 * z]);
     c.lineDashOffset = -t * 16 * z;
     line(c, map(a, s.foes[0].p), map(a, r.goal), r.stolen ? '#e1b3ffd6' : '#ffabbf', z * 2);
@@ -145,8 +147,10 @@ export function relayField(c: C, a: Arena, s: Duel, r: Relay, t: number, trail: 
   return p;
 }
 
-// A luminous ribbon follows the actual arc, then travels along the receiving
-// chord to the bird, or snaps back to the wolf on a failed interception.
+export const maw = (a: Arena): Point => [a.x, a.h * 0.225];
+
+// Follow the actual arc. A swallowed ember is pulled straight to the boss,
+// while an ordinary miss still returns to the wolf.
 export function relayFlame(c: C, a: Arena, s: Duel, r: Relay, t: number, reduced: boolean) {
   const wolf = map(a, s.foes[0].p);
   const p = r.pass;
@@ -156,15 +160,17 @@ export function relayFlame(c: C, a: Arena, s: Duel, r: Relay, t: number, reduced
   const z = a.z,
     result = p.result;
   const into = result?.kind === 'catch';
+  const consumed = result?.kind === 'devoured';
   const color = !result ? '#ffb235' : into ? mint : '#ff736b';
   const base = map(a, result?.p ?? firePosition(p, p.age));
   const goal = into ? track(a, s.angle) : map(a, returnToWolf(p));
   const side = goal[0] > a.w - 42 * z ? -1 : 1;
-  const dest: Point = [goal[0] + side * 24 * z, goal[1] - 12 * z];
+  const dest: Point = consumed ? maw(a) : [goal[0] + side * 24 * z, goal[1] - 12 * z];
   const point = (age: number): Point => {
     if (!result || age < result.at) return ember(a, p, age, reduced);
     const k = ease(clamp((age - result.at) / handoff));
     const pos = mix(ember(a, p, result.at, reduced), dest, k);
+    if (consumed) return reduced ? dest : pos;
     return [pos[0], pos[1] - (reduced ? 0 : 100 * k * (1 - k) * z)];
   };
   const now = point(p.age);
@@ -200,7 +206,10 @@ export function relayFlame(c: C, a: Arena, s: Duel, r: Relay, t: number, reduced
     }
     c.globalAlpha = 1;
   }
-  glow(c, now, 36 * z, color + '96');
-  flame(c, [now[0], now[1] + 6 * z], 1.04 * z, t);
+  const size = z * (consumed ? 1 - ease(clamp((p.age - result.at) / handoff)) : 1);
+  if (size > 0) {
+    glow(c, now, 36 * size, color + '96');
+    flame(c, [now[0], now[1] + 6 * size], 1.04 * size, t);
+  }
   c.restore();
 }

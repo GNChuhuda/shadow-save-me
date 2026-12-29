@@ -1,4 +1,17 @@
 import './borrow.css';
+import { bossMeter, chapterStats, updateBossMeter } from './finaleHud';
+import {
+  busy,
+  cutPoint,
+  finaleStar,
+  finishing,
+  goldReady,
+  nearSeal,
+  progressLeft,
+  retryStage,
+  titles,
+} from './finale';
+import type { Duel } from './engine';
 import type { Sound } from '../audio/sound';
 import { loadTrailEnabled, saveTrailEnabled, recordWin } from '../ui/settings';
 import { act, advance, createDuel, hint, seconds, targets, type Effect } from './engine';
@@ -71,24 +84,118 @@ function weaveHelp(defend: boolean) {
        ? `<p>${icon('ghost')}首末波白狐回跳，留墙挡狼。第二波狐直扑，先捉狐，再换白燕折返补墙。连守同侧会引来佯攻。</p>
         <p>${icon('star')}守过三波。灯全亮时可舍一盏，保全三灯可摘星。</p>`
        : `<p>${icon('net')}首波可提前放网。第二波起，狼撞墙破甲，遇网会回跳。末波两只狼先后回跳。</p>
-        <p>${icon('star')}每逃一只扣一点，重试只追漏网的狼。第三波一网双擒可摘星。</p>`}
+        <p>${icon('star')}每逃一只扣一点，重试只追漏网的狼。第三波一网双擒可摘星。</p>`
+   }
   `;
+}
+
+function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean) {
+  const f = s.finale!,
+    won = s.mode === 'win',
+    result = kind === 'result',
+    help = kind === 'help';
+  const title = help
+    ? titles[f.phase] + '玩法'
+    : !result
+      ? '已暂停'
+      : won
+        ? f.phase
+          ? '无相已破'
+          : '借刃破阵'
+        : s.life
+          ? '灯火尽灭'
+          : '小影被捕';
+  const detail = [
+    [
+      '白燕织墙拦狼。三秒后红线斩下，敌我和灯台都会受伤。至少保住一盏灯。',
+      '织墙后等一拍再折返，虚影会把白狐引到线上。',
+      '末波先换金乌再折返，在交点收网留住狐狼。撤墙后影斩仍会落下。',
+    ],
+    [
+      '小影钉在原地，等红爪锁定。白燕织墙脱身，让三秒后的斩击打中落地的爪。',
+      '紫色虚爪会重新锁定。羽箭瞄准的是飞鸟，看落点决定是否折返。',
+      '三次破甲后进入下一阶段。每段都能重试。',
+    ],
+    [
+      '白燕击中携火狼，金乌自动接应。看白狐的红爪落点，折返改道。',
+      '携火飞到暗灯旁点亮。青灯封住袭灯狼，金灯驱走白狐，赤灯阻止吞火。',
+      '红环收拢时，空中的火会被吞掉。白燕也能击退扑向亮灯的狼。',
+    ],
+    [
+      '白燕织墙。三秒后分身在圆心对面重演你的动作。避开紫色镜斩，留下黑墙。',
+      '换金乌，让金线穿过黑墙。折返留下虚影，把核心引入菱形，再收网。',
+      '换白燕，让白线穿过被困的核心，拔钉终结。小心分身复制的网。',
+    ],
+  ][f.phase];
+  const summary = f.phase
+    ? '第 ' + f.phase + ' 阶段 · ' + titles[f.phase]
+    : '第 ' + f.wave + ' 波 · 余灯 ' + f.lights.filter((l) => l.out === null).length;
+  const starGoal = f.phase ? '从头连续无伤通关' : '末波一斩双破';
+  const tips = [
+    f.wave === 1 ? '白线横切狼的路线，避开灯台' : '等一拍再折返，诱狐停在斩线上',
+    '红爪锁定后尽快织墙',
+    '先点青灯可以保住其余灯',
+    '折返诱核心，再借黑墙收网',
+  ];
+  const primary = (key: string, text: string) =>
+    '<button data-b="' + key + '" class="br-main">' + text + '</button>';
+  const retry =
+    f.phase > 1 && !won ? '<button data-b="checkpoint" class="br-main">本阶段重试</button>' : '';
+  return (
+    '<small>第三章 · 借影　/　' +
+    s.level.number +
+    '　' +
+    s.level.name +
+    '</small><h2 id="br-title">' +
+    title +
+    '</h2>' +
+    (help
+      ? detail.map((v, i) => '<p>' + icon((['pin', 'turn', 'hit'] as const)[i]) + v + '</p>').join('') +
+        '<p>' +
+        icon('star') +
+        starGoal +
+        '可摘星。</p>'
+      : result
+        ? '<p>' +
+          seconds(s) +
+          ' 秒　·　' +
+          (won ? (star ? '★ ' : '☆ ') + starGoal : summary) +
+          '</p>' +
+          (won ? (f.phase ? chapterStats() : '') : '<p>' + tips[f.phase] + '</p>')
+        : '<p>' + summary + '　·　' + Math.floor(s.time) + ' 秒</p>') +
+    '<div>' +
+    (result
+      ? '<button data-b="levels">选关</button>' +
+        (won || retry ? '<button data-b="reset">从头挑战</button>' : primary('reset', '再来一次')) +
+        (won ? (f.phase ? primary('menu', '返回主菜单') : primary('next', '挑战无相')) : retry)
+      : (help
+          ? ''
+          : '<button data-b="reset">从头重来</button>' +
+            (f.phase > 1
+              ? '<button data-b="checkpoint">本段重试</button>'
+              : '<button data-b="help">玩法</button>')) +
+        primary('close', s.mode === 'ready' ? '知道了' : '继续')) +
+    '</div>'
+  );
 }
 
 function markup(l: BorrowLevel) {
   const race = l.number === 23 || !!l.relay;
   const trick = l.number === 24;
-  const special = race || trick || !!l.weave;
+  const special = race || trick || !!l.weave || l.number >= 29;
   const left = l.weave ? '波次' : race ? '左台' : '小影';
-  const right = l.weave
-    ? `<div><b>${l.weave.defend ? '剩灯' : '余命'}</b><span>${marks(3)}</span></div>`
-    : l.pack
-        .filter((h) => !l.relay || h.kind === 'wolf')
-        .map(
-          (h) =>
-            `<div class="br-${h.kind}"><b>${trick ? '镇影灯' : race ? '狼台' : h.kind === 'fox' ? '赤狐' : '紫狼'}</b><span>${marks(trick ? 3 : h.hp)}</span></div>`
-        )
-        .join('');
+  const right =
+    l.number >= 29
+      ? '<div><b>波次</b><span>' + marks(3) + '</span></div>'
+      : l.weave
+        ? `<div><b>${l.weave.defend ? '剩灯' : '余命'}</b><span>${marks(3)}</span></div>`
+        : l.pack
+            .filter((h) => !l.relay || h.kind === 'wolf')
+            .map(
+              (h) =>
+                `<div class="br-${h.kind}"><b>${trick ? '镇影灯' : race ? '狼台' : h.kind === 'fox' ? '赤狐' : '紫狼'}</b><span>${marks(trick ? 3 : h.hp)}</span></div>`
+            )
+            .join('');
   return `<main class="br br-${l.number}${special ? ' br-special' : ''}">
  <div class="br-shell">
  <header>
@@ -100,11 +207,13 @@ function markup(l: BorrowLevel) {
  <section class="br-frame">
  <canvas aria-label="${l.description}"></canvas>
  <div class="br-dial"><b>${left}</b><span>${marks(3)}</span></div>
+ ${l.number === 30 ? bossMeter() : ''}
  <div class="br-foes">${right}</div>
  ${l.relay ? '<div class="br-pass-meter" hidden><span>接火</span><i></i></div>' : ''}
  </section>
  <div class="br-status">
  <div class="br-clock">${icon('star')}<span>0 秒</span></div>
+ ${l.number === 30 ? '<div class="br-pass-meter br-wall-meter" hidden><span>接火</span><i></i></div>' : ''}
  ${l.weave ? '<div class="br-pass-meter br-wall-meter" hidden><span>影墙</span><i></i></div>' : ''}
  <div class="br-hint" role="status"></div>
  <div class="br-edit">${button('reset', '重来', 'R')}</div>
@@ -123,7 +232,8 @@ export function mountBorrow(
   actions: { menu: () => void; levels: () => void; next?: () => void }
 ): () => void {
   root.innerHTML = markup(level);
-  const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
+    root.querySelector<T>(selector)!;
   const btn = (key: Icon) => find<HTMLButtonElement>(`[data-b="${key}"]`);
   const shell = find('.br-shell'),
     dialog = find<HTMLDialogElement>('dialog');
@@ -150,9 +260,10 @@ export function mountBorrow(
     settled = false;
   const finished = () => arena.mode === 'win' || arena.mode === 'loss';
   const bar = find('.br-bar');
-  const meter = level.relay || level.weave ? find('.br-pass-meter') : null;
+  const meter = level.relay || level.weave || level.number === 30 ? find('.br-pass-meter') : null;
   const defend = !!level.weave?.defend;
   function starred() {
+    if (arena.finale) return finaleStar(arena, arena.finale);
     if (arena.weave && !defend) return arena.weave.double;
     if (arena.relay) return arena.relay.wolf === 0 && !arena.relay.mistakes;
     return arena.contest ? arena.contest.wolf === 0 : arena.life === 3;
@@ -168,7 +279,24 @@ export function mountBorrow(
     const pass = s.relay?.pass;
     const weave = s.weave;
     const wall = weave?.wall;
-    const resetting = !!s.relay?.reset || !!weave?.reset;
+    const f = s.finale;
+    const resetting = !!s.relay?.reset || !!weave?.reset || !!(f && playing && busy(f));
+    const canEnd = f?.phase === 3 && (finishing(s, f) || goldReady(s, f));
+    const lighting = f?.phase === 2 && s.relay?.carrying;
+    const canLight = !!(f && lighting && nearSeal(s, f) >= 0);
+    if (f) {
+      if (f.phase) {
+        sound.music.bossPhase(f.phase);
+        updateBossMeter(root, f.phase, progressLeft(f));
+      }
+      const right = find('.br-foes b'),
+        label = ['波次', '影甲', '暗灯', '核心'][f.phase];
+      if (right.textContent !== label) right.textContent = label;
+      btn('turn').classList.toggle(
+        'br-switch',
+        playing && trail && /现在折返|折返 · 在交点|折返躲避|错过 · 试试折返/.test(hint(s, trail))
+      );
+    }
     if (meter) {
       meter.hidden = weave ? !wall || resetting || !playing : !pass || !!pass.result;
       bar.classList.toggle('br-passing', !!pass && !meter.hidden);
@@ -192,16 +320,39 @@ export function mountBorrow(
       const learning = weave.wave === (weave.defend ? 1 : 2);
       btn('turn').classList.toggle('br-switch', (trail || learning) && turnCue(s, weave));
     }
-    const canSetNet = !!weave && !!wall && !hit && !resetting && playing &&
-      !waitingForDodge(s, weave) && !weave.dodges.size && !!netCenter(s, weave);
-    const canBlock = defend && playing && !resetting && !wall && weave?.selected === 'white' &&
-      !s.foes[1].hp && !!s.foes[0].hp && coversWolf(s);
+    const canSetNet =
+      !!weave &&
+      !!wall &&
+      !hit &&
+      !resetting &&
+      playing &&
+      !waitingForDodge(s, weave) &&
+      !weave.dodges.size &&
+      !!netCenter(s, weave);
+    const canBlock =
+      defend &&
+      playing &&
+      !resetting &&
+      !wall &&
+      weave?.selected === 'white' &&
+      !s.foes[1].hp &&
+      !!s.foes[0].hp &&
+      coversWolf(s);
     function pinAction(): [string, Icon] {
       if (s.mode === 'ready') return ['开始交锋', 'play'];
       if (finished()) return ['交锋结束', 'pin'];
+      if (f && resetting)
+        return [f.ending ? '破晓' : f.transition ? '转场中' : f.rest ? '整备中' : '开场中', 'pin'];
+      if (lighting) return ['点灯', 'hit'];
       if (resetting) return [weave ? '整备中' : '下一盏', 'pin'];
       if (pass) return ['接力中', 'pin'];
       if (s.pin === null) return ['钉住', 'pin'];
+      if (f && f.phase !== 2) {
+        if (f.selected === 'white') return f.bound ? ['斩核心', 'hit'] : ['织墙', 'wall'];
+        if (f.phase === 3 && !f.echo.wall) return [f.bound ? '已缚住' : '等黑墙', 'net'];
+        return f.echo.wall || (f.wall && f.phase === 0) ? ['收网', 'net'] : ['拔钉', 'pin'];
+      }
+      if (f && hit && !caught.includes(s.foes[0])) return ['击退', 'hit'];
       if (weave?.selected === 'white') return ['织墙', 'wall'];
       if (wall) return ['收网', 'net'];
       if (hit && s.relay) return ['拔钉传火', 'hit'];
@@ -217,64 +368,91 @@ export function mountBorrow(
       needle.title = label + ' · 空格 / F';
       needlePath.setAttribute('d', icons[glyph]);
     }
-    needle.classList.toggle('br-ready', (hit || canBlock) && !warning);
+    needle.classList.toggle('br-ready', (hit || canBlock || !!canEnd || canLight) && !warning);
     needle.classList.toggle('br-risk', warning);
-    needle.classList.toggle('br-take', !!pickup || canSetNet);
+    needle.classList.toggle('br-take', !!pickup || canSetNet || !!(f && cutPoint(s, f)));
     if (extra) {
       const r = s.trick;
       const wait = r && Math.ceil(r.cooldown * 10) / 10;
       const spent = r?.lamps.every((l) => l.broken !== null);
-      const selected = weave?.selected ?? race?.selected;
-      const name = selected
-        ? pass
-          ? '金乌'
-          : selected === 'white'
-            ? '换金乌'
-            : '换白燕'
-        : spent
-          ? '已破盾'
-          : wait
-            ? wait.toFixed(1) + ' 秒'
-            : '虚影';
+      const selected = weave?.selected ?? race?.selected ?? f?.selected;
+      const name =
+        f?.phase === 1
+          ? '白燕'
+          : lighting
+            ? '金乌'
+            : selected
+              ? pass
+                ? '金乌'
+                : selected === 'white'
+                  ? '换金乌'
+                  : '换白燕'
+              : spent
+                ? '已破盾'
+                : wait
+                  ? wait.toFixed(1) + ' 秒'
+                  : '虚影';
       if (extra.querySelector('span')!.textContent !== name) {
         extra.querySelector('span')!.textContent = name;
         extra.setAttribute('aria-label', wait ? '虚影冷却中' : name);
         extra.title = name + ' · Q';
       }
-      extra.disabled = !playing || !!wait || !!spent || !!pass || resetting;
+      extra.disabled =
+        !playing || !!wait || !!spent || !!pass || resetting || f?.phase === 1 || !!lighting;
       extra.classList.toggle('br-lure', !!r && !extra.disabled && canLure(s, r));
       extra.classList.toggle(
         'br-switch',
-        !!wall && selected === 'white' && s.pin === null && !extra.disabled && (!defend || s.foes[1].hp > 0)
+        !!(
+          f &&
+          f.phase === 3 &&
+          ((f.bound && selected === 'gold') || (!f.bound && f.echo.wall && selected === 'white'))
+        ) ||
+          (!!wall &&
+            selected === 'white' &&
+            s.pin === null &&
+            !extra.disabled &&
+            (!defend || s.foes[1].hp > 0))
       );
     }
     btn('pause').disabled = !playing;
     btn('turn').disabled = !playing || resetting || !!pass?.result;
-    needle.disabled = finished() || !!pass || resetting;
+    needle.disabled =
+      finished() ||
+      !!pass ||
+      resetting ||
+      !!(playing && f?.phase === 3 && f.selected === 'gold' && s.pin !== null && !f.echo.wall);
     btn('reset').disabled = s.mode === 'ready';
     for (const [i, el] of life.entries()) {
-      const n = weave
+      const n = f
         ? i
-          ? s.life
-          : weave.wave
-        : race
+          ? progressLeft(f)
+          : s.life
+        : weave
           ? i
-            ? race.wolf
-            : race.player
-          : i && s.trick
-            ? s.trick.lamps.filter((l) => l.broken === null).length
-            : i
-              ? s.foes[i - 1].hp
-              : s.life;
+            ? s.life
+            : weave.wave
+          : race
+            ? i
+              ? race.wolf
+              : race.player
+            : i && s.trick
+              ? s.trick.lamps.filter((l) => l.broken === null).length
+              : i
+                ? s.foes[i - 1].hp
+                : s.life;
       if (el.dataset.n === String(n)) continue;
       el.dataset.n = String(n);
-      const label = weave
-        ? i
-          ? '剩余' + n + (defend ? '盏灯' : '点')
-          : '第' + n + '波，共三波'
-        : race
-          ? '已送达' + n + '盏'
-          : '剩余' + n + '点';
+      const label = f
+        ? i && f.phase === 0
+          ? '第' + n + '波，共三波'
+          : '剩余' + n + '点'
+        : weave
+          ? i
+            ? '剩余' + n + (defend ? '盏灯' : '点')
+            : '第' + n + '波，共三波'
+          : race
+            ? '已送达' + n + '盏'
+            : '剩余' + n + '点';
       el.setAttribute('aria-label', label);
       [...el.children].forEach((mark, index) => mark.classList.toggle('empty', index >= n));
     }
@@ -305,6 +483,11 @@ export function mountBorrow(
       help = kind === 'help';
     const race = s.contest ?? s.relay;
     const weave = s.weave;
+    if (s.finale) {
+      find('.br-dialog').innerHTML = finaleDialog(s, kind, starred());
+      if (!dialog.open) dialog.showModal();
+      return;
+    }
     const outcome = weave
       ? defend
         ? won
@@ -437,10 +620,21 @@ export function mountBorrow(
       dialog.close();
       return;
     }
-    if (key === 'reset') {
+    if (
+      key === 'reset' &&
+      !dialog.open &&
+      arena.mode === 'play' &&
+      arena.finale &&
+      arena.finale.phase > 1
+    ) {
+      pause('pause');
+      return;
+    }
+    if (key === 'reset' || key === 'checkpoint') {
       clearTimeout(timer);
       dialog.close();
-      arena = createDuel(level);
+      if (key === 'checkpoint') retryStage(arena);
+      else arena = createDuel(level);
       settled = false;
       previous = 0;
       sound.play('undo');
@@ -456,7 +650,7 @@ export function mountBorrow(
     }
     if (key === 'turn' || key === 'pin' || key === 'special') {
       if (key === 'special' && (!extra || extra.disabled)) return;
-      if (arena.weave && btn(key).disabled) return;
+      if ((arena.weave || arena.finale) && btn(key).disabled) return;
       if (arena.mode === 'ready') {
         previous = performance.now();
         sound.play('tap');
@@ -469,7 +663,7 @@ export function mountBorrow(
       if (key === 'trail') {
         trail = !trail;
         saveTrailEnabled(trail);
-        if (arena.weave) sync();
+        if (arena.weave || arena.finale) sync();
       }
       preferences();
       sound.play('tap');

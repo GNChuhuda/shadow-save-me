@@ -589,11 +589,193 @@ function dais(c: C, a: Arena, level: keyof typeof daisPalette) {
   c.restore();
 }
 
+const altarDepth = (a: Arena) => Math.min(16 * a.z, .11 * a.ry);
+
+// The large, cut-stone facets are baked into the back canvas once per resize.
+// Their grooves stay low contrast inside the circle used by the combat preview.
+function obsidian(c: C, a: Arena, roll: Roll) {
+  const { w, h, x, y, rx, ry } = a;
+  const rim = a.level === 29 ? '#d9b1ff' : '#ffd491';
+  const depth = altarDepth(a);
+  fill(c, '#101028', 0, 0, w, h);
+  for (const [d, color] of [[1, '#0a081d'], [.84, '#614a80'], [.78, '#15132f'], [.26, '#a491b2']] as const) {
+    oval(c, color, x, y + d * depth, 1.15 * rx, 1.15 * ry);
+  }
+  c.save();
+  c.translate(x, y);
+  c.scale(rx / 200, ry / 200);
+  oval(c, gradient(c, -230, 230, '#382d5e', '#1e1b3e', '#110e28'), 0, 0, 230);
+  for (let i = 0; i < 24; i++) {
+    c.rotate(tau / 24);
+    const r = 88 + roll() * 65;
+    path(c, i % 2 ? '#ada1ff08' : '#0d062b31', `M0 0L-27-199L0 -${r}L27-199Z`);
+    path(c, '#e3ddff14', `M-26-196L0 -${r}L26-196`, .6);
+  }
+  for (const r of [48, 152, 155, 186]) oval(c, '#d5c1ff16', 0, 0, r, r, 1);
+  oval(c, '#0d0928', 0, 0, 214, 214, 31);
+  for (let i = 0; i < 32; i++) {
+    c.rotate(tau / 32);
+    path(c, i % 2 ? '#302452' : '#1e1739', 'M-21-226L-18-205L0-200L18-205L21-226L0-230Z');
+    path(c, rim + '60', 'M-20-224L0-209L20-224M-10-208L0-204L10-208', 1.1);
+    path(c, rim, i % 4 ? 'M-3-220L0-223L3-220L0-217Z' : 'M-8-223L0-213L8-223L0-220Z');
+  }
+  for (const r of [200, 230]) oval(c, rim + 'b0', 0, 0, r, r, 1.5);
+  c.restore();
+}
+
+// Zenith, penumbra, horizon, abyss, glints. The last row is the restored dawn.
+const heavens = [
+  ['#100b2e', '#542e82', '#d783fa', '#2e1a59', '#f3baff'],
+  ['#251532', '#953d54', '#ffc376', '#512047', '#ffdd96'],
+  ['#070922', '#172458', '#5979da', '#141439', '#94cdff'],
+  ['#240b36', '#661d58', '#ef5c74', '#3d1340', '#ffd0d1'],
+  ['#538ed9', '#ffbb9c', '#fff8be', '#b6799e', '#fff7bd'],
+];
+
+function heavensAt(phase: number, transition: number, ending: number) {
+  const p = ending > 0 ? 3 : phase;
+  const k = ending > 0 ? ending : p > 0 && p < 3 ? transition : 0;
+  if (k <= 0) return heavens[p];
+  return heavens[p].map((rgb, i) => {
+    let color = '#';
+    for (const n of [1, 3, 5]) {
+      const from = parseInt(rgb.slice(n, n + 2), 16);
+      const to = parseInt(heavens[p + 1][i].slice(n, n + 2), 16);
+      color += Math.round(from + (to - from) * k).toString(16).padStart(2, '0');
+    }
+    return color;
+  });
+}
+
+const abyssShapes = new Map<string, Path2D>();
+function mineral(c: C, color: string, d: string, width = 0) {
+  let p = abyssShapes.get(d);
+  if (!p) {
+    p = new Path2D(d);
+    abyssShapes.set(d, p);
+  }
+  if (width) {
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.stroke(p);
+  } else {
+    c.fillStyle = color;
+    c.fill(p);
+  }
+}
+
+function splinters(c: C, a: Arena, t: number, glint: string, fracture: number) {
+  // Large suspended monoliths and a more distant belt of chips drift independently.
+  for (let i = 0; i < 22; i++) {
+    const k = i * 3.89;
+    const side = i % 2 ? -1 : 1;
+    const r = Math.min(a.h, a.w) * (i < 4 ? .048 : .005 + .013 * (.5 + .5 * cos(k)));
+    const x = a.x + side * a.w * (.35 + .135 * sin(k) + .015 * sin(.7 * t + i));
+    const y = a.h * ((i < 4 ? .24 + .055 * i : .12 + .29 * (1 + cos(k * 2.7))) + .022 * sin(t + k));
+    c.save();
+    c.translate(x, y);
+    c.rotate(.26 * side + .15 * cos(k + t * .67) + fracture * .28 * sin(k));
+    c.scale(r * side, r);
+    mineral(c, '#100b2a', 'M-.68-.74L.03-1.12L.62-.78L.5.18L-.17.96L-.56.35Z');
+    mineral(c, '#453571', 'M-.68-.74L.03-1.12L.62-.78L-.11-.55Z');
+    mineral(c, '#302250', 'M-.68-.74L-.11-.55L-.17.96L-.56.35Z');
+    mineral(c, glint + 'c2', 'M.62-.78L-.11-.55L-.68-.74L-.56.35', .045);
+    mineral(c, glint, 'M-.57-.58L-.25-.29L-.26.14Z');
+    c.restore();
+  }
+}
+
+export function eclipseSky(
+  c: C, a: Arena, t: number, phase: number, transition: number, ending: number
+): void {
+  if (phase === 0) ending = 0;
+  const { x, y, w, h, rx, ry, z } = a;
+  const [top, haze, horizon, abyss, glint] = heavensAt(phase, transition, ending);
+  const fracture = (phase === 3 ? 1 : phase === 2 ? transition : 0) * (1 - ending);
+  c.save();
+  c.beginPath();
+  c.rect(0, 0, w, h);
+  c.moveTo(x - rx * 1.15, y);
+  c.ellipse(x, y, 1.15 * rx, 1.15 * ry, 0, PI, tau);
+  c.ellipse(x, y + altarDepth(a), 1.15 * rx, 1.15 * ry, 0, 0, PI);
+  c.closePath();
+  c.clip('evenodd');
+  fill(c, gradient(c, 0, .32 * h, top, haze, horizon), 0, 0, w, h);
+  fill(c, gradient(c, .32 * h, .88 * h, horizon, abyss, top), 0, h * .32, w, h);
+  glow(c, glint + 'b6', x, .155 * h, .25 * w);
+  c.globalAlpha = 1 - ending;
+  for (let i = 0; i < 74; i++) {
+    const u = (i * .61803) % 1;
+    const v = ((i * .3141) % 1) * .45;
+    const r = z * (.62 + .32 * sin(i + 2 * t));
+    oval(c, '#fff5eecc', u * w, v * h, r, r * (i % 8 ? 1 : 4));
+    if (!(i % 8)) oval(c, '#ebfeffcc', u * w, v * h, r * 3, r);
+  }
+  c.save();
+  c.scale(w / 1000, h / 600);
+  // Leave the sky directly behind the eye open. Cracks fan outwards, away from the board.
+  if (fracture) {
+    const crack = 'M381 99L301 77L226 82L156 33L93 25L63-2M156 33L181 12L175-4M226 82L87 89L12 142L-4 140M620 74L694 47L823 70L955 1M823 70L862 89L921 87L1000 144M921 87L953 84L1000 61M694 47L735-2';
+    c.globalAlpha = fracture;
+    mineral(c, '#34094799', 'M301 77L226 82L156 33ZM694 47L862 89L823 70ZM921 87L1000 144L950 90Z');
+    mineral(c, '#52caff61', crack, 6);
+    mineral(c, '#d6fcff', crack, 1.35);
+  }
+  for (const side of [-1, 1]) {
+    c.save();
+    if (side > 0) { c.translate(1000, 0); c.scale(-1, 1); }
+    c.globalAlpha = .39;
+    mineral(c, abyss, 'M0 132L67 147L78 102L109 176L167 149L232 188L277 128L288 154L386 165V294H0Z');
+    c.globalAlpha = .91 - ending * .25;
+    mineral(c, top, 'M0 139L43 171L32 227L73 193L102 224L139 199L187 236V600H0Z');
+    mineral(c, haze, 'M0 139L43 171L32 227L16 320L23 206ZM73 193L102 224L42 333Z');
+    mineral(c, glint + '85', 'M0 139L43 171L32 227M102 224L73 193L49 212', 1.8);
+    c.restore();
+  }
+  c.restore();
+  if (ending < 1) splinters(c, a, t, glint, fracture);
+  c.globalAlpha = ending;
+  if (ending) {
+    for (let i = 0; i < 12; i++) {
+      const side = i % 2 ? 1 : -1;
+      cloud(c, x + side * w * (.4 + .03 * cos(i + t * .34)), h * (.15 + i * .042),
+        w * (.25 + .12 * cos(i)), h * .036, '#fff3ceac');
+    }
+  }
+  c.restore();
+  c.save();
+  if (ending > 0) {
+    c.save();
+    c.translate(x, h * .15);
+    c.scale(w, h);
+    c.rotate(.06 * sin(t * .8));
+    c.globalAlpha = ending;
+    mineral(c, '#fff4b234', 'M0 0L-1 .14L-1 .32ZM0 0L-.84 .56L-.66 .62ZM0 0L1 .36L1 .27ZM0 0L.78 .83L.91 .68Z');
+    c.restore();
+  }
+  c.translate(x, y);
+  c.scale(rx, ry);
+  c.beginPath();
+  c.arc(0, 0, 1.15, 0, tau);
+  c.clip();
+  c.translate(.035 * sin(.7 * t), -1.12);
+  c.scale(.88 + ending * .34, 1.82);
+  c.globalAlpha = .3 + .055 * sin(1.6 * t) + .5 * ending;
+  glow(c, haze, 0, 0, 1);
+  glow(c, glint + '94', 0, 0, .58);
+  c.restore();
+}
+
 export function paintScenery(c: C, a: Arena) {
   let seed = a.level;
   const roll = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   c.save();
   c.lineJoin = c.lineCap = 'round';
+  if (a.level === 29 || a.level === 30) {
+    obsidian(c, a, roll);
+    c.restore();
+    return;
+  }
   if (a.level === 25 || a.level === 26 || a.level === 27 || a.level === 28) {
     if (a.level === 27 || a.level === 28) weaveSky(c, a, roll);
     else cloudBridge(c, a, roll);
@@ -761,6 +943,7 @@ function weaveLight(c: C, a: Arena, t: number) {
 }
 
 export function paintLight(c: C, a: Arena, t: number) {
+  if (a.level === 29 || a.level === 30) return;
   if (a.level === 27 || a.level === 28) return weaveLight(c, a, t);
   if (a.level === 25 || a.level === 26) return relayLight(c, a, t);
   const { h, w, x, y, rx, ry, z } = a;

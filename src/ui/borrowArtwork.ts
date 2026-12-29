@@ -166,6 +166,46 @@ function beacon(x: number, y: number): string {
   </g>`;
 }
 
+function abyss(final: boolean) {
+  const id = final ? 'eclipse' : 'slash';
+  const rim = final ? '#ffd48e' : '#daafff';
+  return `<defs>
+    <linearGradient id="${id}-sky" x2="0" y2="1">
+      <stop stop-color="${final ? '#411535' : '#130f37'}"/>
+      <stop offset=".62" stop-color="${final ? '#ac364c' : '#5e3597'}"/>
+      <stop offset="1" stop-color="${final ? '#ffae5b' : '#e18bff'}"/>
+    </linearGradient>
+    <radialGradient id="${id}-glow">
+      <stop offset=".4" stop-color="#fffbaa"/><stop offset="1" stop-color="#ff8346" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="210" height="118" fill="#0c0927"/>
+  <rect width="210" height="68" fill="url(#${id}-sky)"/>
+  <path d="M0 37L24 59L45 44L65 56L92 34L142 62L168 49L190 59L210 36V69H0Z" fill="#241545"/>
+  <path d="M15 7V14M12 10H18M145 14V20M142 17H148M57 19V26M54 22H60" stroke="#fff4fa" stroke-width="1.35"/>
+  <ellipse cx="105" cy="101" rx="120" ry="45" fill="#261c48" stroke="${rim}" stroke-width="2"/>
+  <ellipse cx="105" cy="101" rx="101" ry="38" fill="#151233" stroke="${rim}" stroke-width="1.25"/>
+  <path d="M3 86L9 91L14 80M173 66L180 72L187 70M97 61L105 65L113 61" stroke="${rim}" stroke-width="1.7"/>`;
+}
+
+const crown = `<g transform="translate(105 39)">
+  <circle r="59" fill="url(#eclipse-glow)"/>
+  <circle r="34" fill="#21122f" stroke="#ffcd56" stroke-width="3"/>
+  <circle r="29" stroke="#fff1bb" stroke-width="1.5" stroke-dasharray="10 6"/>
+  ${[-1, 1].map((side) => `<g transform="scale(${side} 1)">
+    <path d="M11-4Q42-32 101-24L78-14L99-11L81-3L107 6L80 8L77 19L52 16L64 27L33 22L42 36L11 15Z" fill="#16132f" stroke="#ffbd6b" stroke-width="1.9"/>
+    <path d="M27-4L76-18L41 0L80-3L39 12L20 6Z" fill="#61417b"/>
+    <path d="M37 5L59-10L88-9L65 2Z" fill="#ffb05d"/><path d="M53 0L63-7L77-6L64-2Z" fill="#c22848"/>
+    <path d="M0-8L28-24L24-5L32-6L23 7L26 12L8 15L0 20Z" fill="#19122f" stroke="#ffdf8b"/>
+    <path d="M0-15L13-10L21-15L14 6L0 18Z" fill="#ef9b43" stroke="#fff1b4"/>
+    <path d="M0-14L20-13L4-2Z" fill="#fff3bb"/>
+    <path d="M3 4L22-7L15 4L7 7Z" fill="#2d142d"/>
+    <path d="M5 4L15-2L11 3Z" fill="#ff413d" stroke="#ffaf71"/>
+  </g>`).join('')}
+  <path d="M0-24L6-12L0-3L-6-12Z" fill="#96163c" stroke="#fff0b7" stroke-width="1.7"/>
+  <path d="M-3 8L0 5L3 8L0 16Z" fill="#fffabc"/>
+</g>`;
+
 function arena(night: boolean): string {
   const id = night ? 'chase' : 'hunt';
   const sky = night ? ['#151c54', '#564b94', '#b58ec1'] : ['#bc5878', '#ff9372', '#ffdc93'];
@@ -334,6 +374,40 @@ export const borrowArtwork = {
     <g transform="translate(86 57) rotate(-15) scale(.82)">${whiteFox}</g>
     <g transform="translate(169 100) scale(-1 1)">${wolf}</g>
     ${net('siege', 111, 72)}
+    ${shadow}`,
+  },
+  29: {
+    theme: '延迟影斩', accent: '#dfb3ff',
+    scene: `${abyss(false)}
+    <path d="M42 17L34 31L25 18L26 12ZM178 41L184 29L198 31L192 51Z" fill="#211844" stroke="#ce92fd"/>
+    <g transform="translate(103 27)">
+      <circle r="34" fill="url(#slash-glow)"/>
+      <circle r="23" fill="#191137" stroke="#ffcc74" stroke-width="2.5" stroke-dasharray="29 7"/>
+      <path d="M-31-13L-26 8L-9 20L-8 15L0 27L8 15L9 20L26 8L31-13L15-5L0-16L-15-5Z" fill="#35174e" stroke="#ffcf7b" stroke-width="1.6"/>
+      <path d="M-23 1Q0-17 23 1Q0 23-23 1Z" fill="#8b3672" stroke="#ffe69c" stroke-width="1.7"/>
+      <circle cy="1" r="9" fill="#ffc558"/>
+      <path d="M0-9L5 1L0 12L-5 1Z" fill="#240e2f"/><circle cx="3" cy="-3" r="2.6" fill="#fffad2"/>
+    </g>
+    ${swallow(44, 46, false)}${swallow(166, 15, true)}
+    <g transform="translate(165 101) scale(-1 1)">${wolf}</g>
+    <g transform="translate(89 96) scale(.86)">${whiteFox}</g>
+    <path d="M62 43L189 112" stroke="#fb4382" stroke-width="7" opacity=".65"/>
+    <path d="M62 43L189 112" stroke="#fff1c3" stroke-width="2.2" stroke-dasharray="7 3"/>
+    <path transform="translate(47 24) scale(.72)" d="M98 49L110 65L134 66L118 73L125 96L107 79L90 84L102 70Z" fill="#fff0bb"/>
+    ${shadow}`,
+  },
+  30: {
+    theme: '终幕决战', accent: '#ffbd70',
+    scene: `${abyss(true)}
+    ${crown}
+    <path d="M49 98L166 77" stroke="#4ce8e7" stroke-width="10" opacity=".38"/>
+    <path d="M49 98L166 77" stroke="#a0feff" stroke-width="2"/>
+    <path d="M161 99L42 77" stroke="#120e2b" stroke-width="9"/>
+    <path d="M161 99L42 77" stroke="#e783ab" stroke-width="1.8" stroke-dasharray="5 4"/>
+    <path d="M105 68L119 87L105 106L91 87Z" fill="#bd3353" stroke="#ffef89" stroke-width="2"/>
+    <path d="M105 73L108 84L115 87L108 90L105 101L102 90L95 87L102 84Z" fill="#fff4c0"/>
+    ${swallow(24, 59, false)}${swallow(186, 59, true)}
+    <g transform="translate(210 0) scale(-1 1)" opacity=".8">${shadow.replaceAll('#fff1be', '#ff7393').replaceAll('#fff3c3', '#ff4267')}</g>
     ${shadow}`,
   },
 };

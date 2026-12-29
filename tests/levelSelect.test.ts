@@ -25,7 +25,7 @@ describe('主线选关', () => {
     expect(ids(advanced)).toEqual(['theater16', 'theater17', 'theater18', 'theater19', 'theater20']);
     expect(advanced.match(/class="mini-theater"/g)).toHaveLength(5);
     expect(advanced.match(/class="stage-star collected"/g)).toHaveLength(1);
-    expect(root.innerHTML).toContain('主线 3 / 28');
+    expect(root.innerHTML).toContain('主线 3 / 30');
     expect(root.innerHTML).toContain('★ 2 / 10');
     expect(advanced).toContain('✓ 已通关 · 最少 2 个影子');
   });
@@ -48,11 +48,13 @@ describe('主线选关', () => {
       hunt26: { completed: true, bestTurns: 42 },
     }, 'hunt26');
     expect(focus).toHaveBeenCalledOnce();
-    expect(root.innerHTML).toContain('主线 4 / 28');
+    expect(root.innerHTML).toContain('主线 4 / 30');
     expect(root.innerHTML).toContain('★ 0 / 10');
     const [, borrowed] = root.innerHTML.split('id="borrow-levels"');
-    expect(ids(borrowed)).toEqual(['hunt21', 'hunt22', 'hunt23', 'hunt24', 'hunt25', 'hunt26', 'hunt27', 'hunt28']);
-    expect(borrowed).toContain('★ 3 / 8');
+    expect(ids(borrowed)).toEqual(['hunt21', 'hunt22', 'hunt23', 'hunt24', 'hunt25', 'hunt26', 'hunt27', 'hunt28', 'hunt29', 'hunt30']);
+    expect(borrowed).toContain('★ 3 / 10');
+    expect(borrowed).toContain('末波一斩击败狐狼可摘星');
+    expect(borrowed).toContain('从头连续无伤击败无相可摘星');
     expect(borrowed).toContain('末波一网双擒可摘星');
     expect(borrowed).toContain('三灯全亮可摘星');
     expect(borrowed).toContain('✓ 已通关 · 最快 12 秒');
@@ -65,7 +67,7 @@ describe('主线选关', () => {
     expect(relay).toContain('✓ 已通关 · 最快 23 秒');
     expect(intercept).toContain('接力无失误且零封对手可摘星');
     expect(intercept).toContain('✓ 已通关 · 最快 42 秒');
-    expect(borrowed.match(/class="mini-borrow"/g)).toHaveLength(8);
+    expect(borrowed.match(/class="mini-borrow"/g)).toHaveLength(10);
   });
 
   it('主菜单提供独立的第三章入口', () => {
@@ -78,7 +80,7 @@ describe('主线选关', () => {
     showMainMenu(root, levels, { hunt22: { completed: true, bestTurns: 10 } }, {
       onStart: vi.fn(), onStartTheater: vi.fn(), onStartBorrow, onMiniGames: vi.fn(), onSelectLevel: vi.fn(),
     });
-    expect(root.innerHTML).toContain('主线 1 / 28');
+    expect(root.innerHTML).toContain('主线 1 / 30');
     expect(root.innerHTML).toContain('第三章</small>借影');
     expect(addEventListener).toHaveBeenCalledWith('click', onStartBorrow);
   });

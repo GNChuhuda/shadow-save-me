@@ -365,6 +365,10 @@ function stageCards(
     const collected = progress[level.id]?.routeBests?.spark !== undefined;
     const starLabel = theater
       ? (collected ? '已收集星星' : '尚未收集星星')
+      : level.number === 29
+        ? (collected ? '已一斩双破' : '末波一斩击败狐狼可摘星')
+      : level.number === 30
+        ? (collected ? '已无伤击败无相' : '从头连续无伤击败无相可摘星')
       : level.number === 23
         ? (collected ? '已零封紫狼' : '零封紫狼可摘星')
         : level.number === 27

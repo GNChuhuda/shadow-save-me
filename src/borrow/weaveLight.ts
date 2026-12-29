@@ -26,7 +26,7 @@ const ink = '#131636';
 
 // A moving ribbon with two open gaps at its ends. The bright lower seam
 // follows the collision segment even on the flattest landscape arena.
-function curtain(c: C, a: Arena, wall: Wall, t: number, reduced: boolean) {
+export function curtain(c: C, a: Arena, wall: Pick<Wall, 'a'|'b'|'left'|'ripple'>, t: number, reduced: boolean) {
   const { z } = a;
   const lo = map(a, wall.a),
     hi = map(a, wall.b);
@@ -210,7 +210,7 @@ export function weaveField(
 
 // Draw and test the same L1 ball. The short-lived net can catch a second
 // runner after the initial snap, even as the player starts the next wall.
-function diamond(c: C, a: Arena, p: Point, k: number, active: boolean, hot: boolean, t: number) {
+export function diamond(c: C, a: Arena, p: Point, k: number, active: boolean, hot: boolean, t: number) {
   const z = a.z;
   const pos = map(a, p);
   const x = netRadius * a.rx * k,
