@@ -77,6 +77,16 @@ const landscapes: Record<CardId, [string, string, string, string]> = {
     <path d="M60 32q-19 30 0 28 18 0 0-28Z" fill="#fff2a1"/>
     <path d="M47 22h26m-26 49h26M60 72v16" stroke="#ffe98a" stroke-width="4"/>`,
   ],
+  loom: [
+    '#632869',
+    '#cd779e',
+    '#ffe497',
+    `
+    <circle cx="60" cy="48" r="30" fill="#301d51" stroke="#ffc999" stroke-width="2"/>
+    <path d="M0 30Q30 74 60 44T120 46M0 48Q30 85 60 54T120 50M0 60Q30 9 60 48T120 36" stroke="#f7bfd4" fill="none" stroke-width="2"/>
+    <path d="M60 9 75 47 60 81 45 47Z" fill="#f9cc86" stroke="#fff0c6" stroke-width="2"/>
+    <path d="M60 26 67 47 60 68 53 47Z" fill="#994781"/><circle cx="60" cy="47" r="5" fill="#b1fff5"/>`,
+  ],
   mist: [
     '#213854',
     '#7996ae',

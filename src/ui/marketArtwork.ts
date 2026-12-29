@@ -69,4 +69,124 @@ export const marketArtwork = {
     accent: '#ffabb4',
     scene: night + card(78, 67, -24, '#9e3d25', sun) + card(98, 55, -7, '#463568', moon) + seal,
   },
+  33: {
+    theme: '精准合点',
+    accent: '#65e3df',
+    scene:
+      night +
+      card(64, 67, -19, '#105462', sun) +
+      card(99, 53, -4, '#473464', moon) +
+      card(
+        140,
+        67,
+        19,
+        '#65e3df',
+        '<circle r="14" fill="#15223c"/><path d="M-8 -3H8M-8 3H8" stroke="#fff2bd" stroke-width="2" stroke-linejoin="round"/>'
+      ),
+  },
+  34: {
+    theme: '存影与放影',
+    accent: '#469cc8',
+    scene:
+      night +
+      card(64, 67, -19, '#105462', moon) +
+      card(99, 53, -4, '#473464', sun) +
+      card(
+        140,
+        67,
+        19,
+        '#469cc8',
+        '<circle r="14" fill="#15223c"/><path d="M-4 -10H4L3 -4Q13 6 3 10H-3Q-13 6 -3 -4ZM-7 3Q-4 0 0 3T7 3" stroke="#fff2bd" stroke-width="2" stroke-linejoin="round"/>'
+      ),
+  },
+  35: {
+    theme: '锦梭续影',
+    accent: '#d49bff',
+    scene:
+      night +
+      card(64, 67, -19, '#105462', sun) +
+      card(99, 53, -4, '#473464', moon) +
+      card(
+        140,
+        67,
+        19,
+        '#d49bff',
+        '<circle r="14" fill="#15223c"/><path d="M0 -11L8 0L0 11L-8 0Z M0 -6V6M-10 0H10" stroke="#fff2bd" stroke-width="2" stroke-linejoin="round"/>'
+      ),
+  },
+  36: {
+    theme: '借走本体',
+    accent: '#ca70bc',
+    scene:
+      night +
+      card(64, 67, -19, '#105462', moon) +
+      card(99, 53, -4, '#473464', sun) +
+      card(
+        140,
+        67,
+        19,
+        '#ca70bc',
+        '<circle r="14" fill="#15223c"/><path d="M-10 0Q0 -12 10 0Q0 12 -10 0ZM0 -3A3 3 0 1 0 .1 -3" stroke="#fff2bd" stroke-width="2" stroke-linejoin="round"/>'
+      ),
+  },
+  37: {
+    theme: '隔轮回响',
+    accent: '#8fbaf5',
+    scene:
+      night +
+      card(64, 67, -19, '#105462', sun) +
+      card(99, 53, -4, '#473464', moon) +
+      card(
+        140,
+        67,
+        19,
+        '#8fbaf5',
+        '<circle r="14" fill="#15223c"/><path d="M-8 -9H8L-6 9H6ZM-5 -6H5M-4 6H4" stroke="#fff2bd" stroke-width="2" stroke-linejoin="round"/>'
+      ),
+  },
+  38: {
+    theme: '隔轮穿针',
+    accent: '#9392dc',
+    scene:
+      night +
+      card(64, 67, -19, '#105462', moon) +
+      card(99, 53, -4, '#473464', sun) +
+      card(
+        140,
+        67,
+        19,
+        '#9392dc',
+        '<circle r="14" fill="#15223c"/><path d="M-10 -1Q-7 -10 0 0T10 0Q7 -10 0 0T-10 -1M-7 8H7" stroke="#fff2bd" stroke-width="2" stroke-linejoin="round"/>'
+      ),
+  },
+  39: {
+    theme: '双面变招',
+    accent: '#ea9974',
+    scene:
+      night +
+      card(64, 67, -19, '#105462', sun) +
+      card(99, 53, -4, '#473464', moon) +
+      card(
+        140,
+        67,
+        19,
+        '#ea9974',
+        '<circle r="14" fill="#15223c"/><path d="M0 -11Q-15 -3 -8 6L0 11 8 6Q15 -3 0 -11V11M-7 -1L-3 1M7 -1L3 1" stroke="#fff2bd" stroke-width="2" stroke-linejoin="round"/>'
+      ),
+  },
+  40: {
+    theme: '长明终局',
+    accent: '#e7b953',
+    scene:
+      night +
+      card(64, 67, -19, '#105462', moon) +
+      card(99, 53, -4, '#473464', sun) +
+      card(
+        140,
+        67,
+        19,
+        '#e7b953',
+        '<circle r="14" fill="#15223c"/><path d="M0 -12L3 -4L11 -7L6 0L10 6L2 5L0 12L-3 5L-10 6L-6 0L-11 -7L-3 -4Z" stroke="#fff2bd" stroke-width="2" stroke-linejoin="round"/>'
+      ),
+  },
 };

@@ -402,6 +402,52 @@
 .mk-lot.now span {
   color: var(--cream);
 }
+.mk-finale .mk-board {
+  box-shadow:
+    0 0 0 2px #e3ac64,
+    0 0 32px #ed71444f;
+}
+.mk-finale .mk-town {
+  filter: hue-rotate(-21deg) saturate(1.25);
+}
+.mk-finale .mk-target {
+  color: #ffe0a4;
+}
+.mk-finale .mk-rule {
+  font-size: clamp(11px, 3.1vw, 14px);
+}
+.mk-stage[data-mask] .rival .mk-portrait {
+  transition:
+    filter 0.42s,
+    transform 0.42s;
+  filter: drop-shadow(0 0 9px #f69746b5);
+}
+.mk-stage[data-mask='moon'] .rival .mk-portrait {
+  transform: scaleX(-1);
+  filter: hue-rotate(174deg) drop-shadow(0 0 10px #94ddffaf);
+}
+.mk-stage[data-mask='moon'] .mk-felt {
+  filter: hue-rotate(42deg);
+}
+.mk-lot.pearl {
+  background: radial-gradient(ellipse at top, #236e75, #122a3f);
+  border-color: #49b7c3;
+}
+.mk-lot.pearl span {
+  color: #a7fff6;
+  font-weight: 700;
+}
+.mk-lot.pearl.now {
+  border-color: #ffe1a1;
+  box-shadow: inset 0 0 0 2px #f1c36a91;
+}
+.mk-lot.incoming small {
+  color: #f4dfff;
+  background: #562d80;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-weight: 700;
+}
 .mk-lot.yours {
   background: #225f52;
   color: #a4ffdb;
@@ -428,6 +474,28 @@
   margin: 0 1%;
   min-height: 52px;
   position: relative;
+}
+.mk-holding:has(.mk-bottle) {
+  justify-content: space-between;
+}
+.mk-holding:has(.mk-bottle):before {
+  display: none;
+}
+.mk-holding:has(.mk-bottle) .mk-memory {
+  margin-right: auto;
+}
+.mk-holding .mk-bottle {
+  padding: 3px 9px;
+  font-size: 13px;
+  border-color: #76dced;
+  color: #9af4fb;
+  background: linear-gradient(#1c5270, #11273c);
+  margin-right: auto;
+}
+.mk-holding .mk-bottle[aria-pressed='true'] {
+  background: #85eddf;
+  color: #112f3d;
+  box-shadow: 0 0 13px #61edff80;
 }
 .mk-holding:before {
   content: '';
@@ -485,6 +553,13 @@
     0 0 0 2px #163b3c,
     0 0 16px #78ffda6e,
     0 5px 0 #0c1326;
+}
+.mk .mk-card button small {
+  font: 700 13px/1.25 var(--serif);
+  background: #642462;
+  color: #fff4d9;
+  padding: 2px;
+  border-radius: 4px;
 }
 .mk-card button {
   position: relative;
@@ -1209,6 +1284,17 @@
     padding: 3px 0;
     border-radius: 6px;
   }
+  .mk-lot.incoming strong svg {
+    display: none;
+  }
+  .mk-lot.incoming strong {
+    font-size: 10px;
+  }
+  .mk-lot.incoming small {
+    display: block;
+    font-size: 10px;
+    padding: 0;
+  }
   .mk-lot small {
     display: none;
   }
@@ -1219,6 +1305,7 @@
     width: 12px;
   }
   .mk-lot span {
+    letter-spacing: -0.25px;
     font-size: 10px;
   }
   .mk-rule {
@@ -1233,6 +1320,14 @@
     min-height: 38px;
     align-self: start;
     gap: 6px;
+  }
+  .mk-holding:has(.mk-bottle) small {
+    display: none;
+  }
+  .mk-holding .mk-bottle {
+    min-height: 36px;
+    padding: 2px 6px;
+    font-size: 12px;
   }
   .mk-holding small {
     font-size: 11px;

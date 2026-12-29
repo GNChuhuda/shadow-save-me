@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { level05 } from '../src/levels/level05';
 import { routeBadges } from '../src/ui/routes';
 import {
-  loadAssistOverride, loadLettersEnabled, loadMusicMuted, loadMuted, loadProgress, loadTrailEnabled, recordWin,
+  loadDropsBest, saveDropsBest, loadAssistOverride, loadLettersEnabled, loadMusicMuted, loadMuted, loadProgress, loadTrailEnabled, recordWin,
   saveAssistOverride, saveLettersEnabled, saveMusicMuted, saveMuted, saveTrailEnabled,
 } from '../src/ui/settings';
 
@@ -20,6 +20,16 @@ function saveFile(scores: object) {
   });
   return () => JSON.parse(data.get('shadow-save-me:progress')!);
 }
+
+it('影团团只保存更高的合法分数，不影响主线存档', () => {
+  const read = saveFile({ market40: { completed: true } });
+  expect(loadDropsBest()).toBe(0);
+  saveDropsBest(450);
+  saveDropsBest(300);
+  saveDropsBest(Infinity);
+  expect(loadDropsBest()).toBe(450);
+  expect(read()).toEqual({ market40: { completed: true } });
+});
 
 describe('声音偏好', () => {
   it('沿用旧版静音设置，之后开关音效和音乐互不影响', () => {

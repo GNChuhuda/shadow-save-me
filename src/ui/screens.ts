@@ -7,10 +7,11 @@ import { getTheme } from '../scene/themes';
 import { theaterLevels, type TheaterLevel } from '../theater/levels';
 import { concertArtwork } from './concertArtwork';
 import { borrowArtwork, borrowEmblem } from './borrowArtwork';
+import { dropsArtwork } from './dropsArtwork';
 import { marketArtwork, marketEmblem } from './marketArtwork';
 import { getMechanisms, mechanismKey } from './mechanisms';
 import { routeBadges } from './routes';
-import type { LevelProgress } from './settings';
+import { loadDropsBest, type LevelProgress } from './settings';
 
 export interface MenuCallbacks {
   readonly onStart: () => void;
@@ -497,19 +498,29 @@ export function showLevelSelect(
 
 export function showMiniGames(
   root: HTMLElement,
-  callbacks: LevelSelectCallbacks,
+  callbacks: LevelSelectCallbacks & { readonly onDrops?: () => void },
   progress: Readonly<Record<string, LevelProgress>>,
 ): void {
   root.innerHTML = `
     <main class="app screen-shell menu selection arcade">
       <div class="topline">
         <button class="quiet-button" id="back-menu">← 主菜单</button>
-        ${progressSummary(orbitLevels, progress, '小游戏')}
+        <h1>小游戏</h1>
       </div>
-      <section class="select-panel" aria-labelledby="orbit-title">
-        <p class="menu-kicker">小游戏 · 番外</p>
-        <h1 id="orbit-title">${starEmblem}星轨与影弦</h1>
-        <div class="feature-list">
+      <div class="select-panel">
+        ${callbacks.onDrops ? `<button id="start-drops" type="button">
+          <span class="drops-label">无尽挑战</span>
+          <strong>影团团</strong>
+          <span class="drops-tagline">镜像落子 · 连锁合成</span>
+          <span class="drops-record">最高分 <b>${loadDropsBest().toLocaleString('zh-CN')}</b></span>
+          <span class="drops-start">开始游戏 <span aria-hidden="true">↗</span></span>
+          ${dropsArtwork}
+        </button>` : ''}
+        <div class="topline orbit-group">
+          <h2 id="orbit-title">${starEmblem}星轨与影弦</h2>
+          ${progressSummary(orbitLevels, progress, '番外')}
+        </div>
+        <div class="feature-list" role="group" aria-labelledby="orbit-title">
           ${orbitLevels.map((level, index) => {
             const chain = level.targets.length > 1;
             return `<button class="level-card feature-option" data-level-id="${level.id}">
@@ -527,9 +538,10 @@ export function showMiniGames(
             </button>`;
           }).join('')}
         </div>
-      </section>
+      </div>
     </main>
   `;
+  if (callbacks.onDrops) root.querySelector('#start-drops')?.addEventListener('click', callbacks.onDrops);
   bindLevelCards(root, callbacks);
 }
 

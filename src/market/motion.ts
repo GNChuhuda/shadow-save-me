@@ -98,13 +98,22 @@ export function reveal(stage: HTMLElement, t: Table, bid: Bid, signal: AbortSign
       );
     }
   }
-  const last = t.bids.at(-1);
+  const last = t.bids.at(-(t.level.delay ?? 1));
   fly(source, find('[data-slot="body"]'), 'body', bid.body, 0, bid.card.name);
-  if (last) fly(shadow, find('[data-slot="echo"]'), 'echo', bid.echo, 150, last.card.name);
+  if (last) {
+    const jar = bid.bottle ? find('.mk-bottle') : shadow;
+    const slot = find('[data-slot="echo"]');
+    fly(shadow, bid.bottle === 'store' ? jar : slot, 'echo', last.reserve, 150, last.card.name);
+    if (bid.bottle === 'pour') fly(jar, slot, 'echo', last.held, 315, '潮瓶');
+  }
   const next =
     t.player + (bid.won ? bid.lamps : 0) < t.level.goal &&
     t.rival + (bid.won ? 0 : bid.lamps) < t.level.goal;
-  if (next) fly(reverse, shadow, 'reserve', bid.reserve, 535, bid.card.name);
+  const copy = bid.card.id === 'loom' && !bid.side;
+  const arrival = t.bids.length + (t.level.delay ?? 1);
+  const target = t.level.delay ? stage.querySelectorAll<HTMLElement>('.mk-lot')[arrival] : shadow;
+  if (next && target)
+    fly(copy ? find('[data-slot="echo"]') : reverse, target, 'reserve', bid.reserve, 535, bid.card.name);
   // The shadow reaches out first. Its palm closes as the unused half arrives.
   const hand = document.createElement('div');
   hand.className = 'mk-palm';
@@ -153,6 +162,9 @@ export function reveal(stage: HTMLElement, t: Table, bid: Bid, signal: AbortSign
     490,
     350
   );
+  if (t.level.mimic && next && bid.body) {
+    fly(source, find('.rival .mk-portrait'), 'body', bid.body, 420, '盗梦');
+  }
   if (bid.raise)
     play(
       find('.mk-rule'),

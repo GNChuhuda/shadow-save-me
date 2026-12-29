@@ -88,15 +88,19 @@ describe('关卡配乐', () => {
     expect(fetchTrack.mock.calls[1][0]).toContain('/music/15-match-point.mp3');
   });
 
-  it('第四章两场牌局共用星光之弦，下一关不会重启乐曲', async () => {
+  it('影市每两关共享一首，进入下一组才切曲', async () => {
     const { music, context, fetchTrack, createBufferSource } = fixture();
     music.attach(context);
-    music.selectLevel(31);
-    await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledOnce());
-    music.selectLevel(32);
-    expect(fetchTrack).toHaveBeenCalledOnce();
-    expect(fetchTrack.mock.calls[0][0]).toContain('/music/06-starlit-chord.mp3');
-    expect(createBufferSource.mock.results[0].value.stop).not.toHaveBeenCalled();
+    const names = ['06-starlit-chord', '03-mirror-tide', '18-dream-shuttle', '19-midnight-feather', '20-two-crowns'];
+    for (const [index, name] of names.entries()) {
+      music.selectLevel(31 + index * 2);
+      await vi.waitFor(() => expect(createBufferSource).toHaveBeenCalledTimes(index + 1));
+      music.selectLevel(32 + index * 2);
+      expect(fetchTrack).toHaveBeenCalledTimes(index + 1);
+      expect(files).toContain(`../src/audio/music/${name}.mp3`);
+      expect(fetchTrack.mock.calls[index][0]).toContain('/music/' + name + '.mp3');
+      expect(createBufferSource.mock.results[index].value.stop).not.toHaveBeenCalled();
+    }
   });
 
   it('星盘番外保留原曲，与同编号的时间剧场分开播放', async () => {

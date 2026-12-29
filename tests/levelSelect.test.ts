@@ -3,9 +3,33 @@ import { borrowLevels } from '../src/borrow/levels';
 import { levels } from '../src/levels';
 import { marketLevels } from '../src/market/levels';
 import { theaterLevels } from '../src/theater/levels';
-import { showLevelSelect, showMainMenu } from '../src/ui/screens';
+import { showLevelSelect, showMainMenu, showMiniGames } from '../src/ui/screens';
 
 const ids = (html: string) => [...html.matchAll(/data-level-id="([^"]+)"/g)].map(match => match[1]);
+
+it('影团团单独展示本地最高分，保留两关星盘番外和通关进度', () => {
+  const getItem = vi.fn((key: string) => key === 'shadow-save-me:drops-best' ? '12345' : null);
+  vi.stubGlobal('localStorage', { getItem });
+  try {
+    const onDrops = vi.fn();
+    const addEventListener = vi.fn();
+    const root = {
+      innerHTML: '',
+      querySelector: (id: string) => id === '#start-drops' ? { addEventListener } : null,
+      querySelectorAll: () => [],
+    } as unknown as HTMLElement;
+    showMiniGames(root, { onBack: vi.fn(), onSelect: vi.fn(), onDrops }, {
+      level11: { completed: true, bestTurns: 4 },
+    });
+    expect(addEventListener).toHaveBeenCalledWith('click', onDrops);
+    expect(root.innerHTML).toContain('镜像落子 · 连锁合成');
+    expect(root.innerHTML).toContain('最高分 <b>12,345</b>');
+    expect(root.innerHTML).toContain('番外 1 / 2');
+    expect(ids(root.innerHTML)).toEqual(['level11', 'level12']);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 describe('主线选关', () => {
   it('进阶五关接在前五关之后，旧成绩和摘星只计入对应关卡', () => {
@@ -26,7 +50,7 @@ describe('主线选关', () => {
     expect(ids(advanced)).toEqual(['theater16', 'theater17', 'theater18', 'theater19', 'theater20']);
     expect(advanced.match(/class="mini-theater"/g)).toHaveLength(5);
     expect(advanced.match(/class="stage-star collected"/g)).toHaveLength(1);
-    expect(root.innerHTML).toContain('主线 3 / 32');
+    expect(root.innerHTML).toContain(`主线 3 / ${30 + marketLevels.length}`);
     expect(root.innerHTML).toContain('★ 2 / 10');
     expect(advanced).toContain('✓ 已通关 · 最少 2 个影子');
   });
@@ -49,7 +73,7 @@ describe('主线选关', () => {
       hunt26: { completed: true, bestTurns: 42 },
     }, 'hunt26');
     expect(focus).toHaveBeenCalledOnce();
-    expect(root.innerHTML).toContain('主线 4 / 32');
+    expect(root.innerHTML).toContain(`主线 4 / ${30 + marketLevels.length}`);
     expect(root.innerHTML).toContain('★ 0 / 10');
     const [, borrowed] = root.innerHTML.split('id="market-levels"')[0].split('id="borrow-levels"');
     expect(ids(borrowed)).toEqual(['hunt21', 'hunt22', 'hunt23', 'hunt24', 'hunt25', 'hunt26', 'hunt27', 'hunt28', 'hunt29', 'hunt30']);
@@ -96,12 +120,12 @@ describe('主线选关', () => {
     jump.mock.calls[0][1]();
     expect(market.scrollIntoView).toHaveBeenCalled();
     expect(first.focus).toHaveBeenCalledOnce();
-    expect(root.innerHTML).toContain('主线 3 / 32');
+    expect(root.innerHTML).toContain(`主线 3 / ${30 + marketLevels.length}`);
     const [, section] = root.innerHTML.split('id="market-levels"');
-    expect(ids(section)).toEqual(['market31', 'market32']);
+    expect(ids(section)).toEqual(marketLevels.map(level => level.id));
     expect(section).toContain('第四章 · 影市');
-    expect(section).toContain('★ 1 / 2');
-    expect(section.match(/class="mini-market"/g)).toHaveLength(2);
+    expect(section).toContain(`★ 1 / ${marketLevels.length}`);
+    expect(section.match(/class="mini-market"/g)).toHaveLength(marketLevels.length);
     expect(section.match(/class="stage-star collected"/g)).toHaveLength(1);
     expect(section).toContain('✓ 已通关 · 最少 3 轮');
     expect(section).toContain('✓ 已通关 · 最少 4 轮');
@@ -120,7 +144,7 @@ describe('主线选关', () => {
     showMainMenu(root, levels, { hunt22: { completed: true, bestTurns: 10 } }, {
       onStart: vi.fn(), onStartTheater: vi.fn(), onStartBorrow, onStartMarket, onMiniGames: vi.fn(), onSelectLevel: vi.fn(),
     });
-    expect(root.innerHTML).toContain('主线 1 / 32');
+    expect(root.innerHTML).toContain(`主线 1 / ${30 + marketLevels.length}`);
     expect(root.innerHTML).toContain('第三章</small>借影');
     expect(addEventListener).toHaveBeenCalledWith('click', onStartBorrow);
     expect(root.innerHTML).toContain('第四章</small>影市');

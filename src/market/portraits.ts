@@ -1,4 +1,4 @@
-type Role = 'keeper' | 'dealer' | 'judge' | 'echo';
+type Role = 'keeper' | 'dealer' | 'judge' | 'echo' | 'pearl' | 'weaver' | 'crow' | 'regent';
 
 let instance = 0;
 
@@ -150,10 +150,211 @@ function judge(id: string) {
   <path d="M27 76L31 79L20 104ZM131 73L137 72L144 94Z" fill="#da2939"/>`;
 }
 
+// 鲛珠客 wears a scallop comb and carries the tide in a pearl.
+function pearl(id: string) {
+  const rim = '#9affeb';
+  const gold = '#ffda8c';
+  const ink = '#102841';
+  const fins = ['', 'translate(160 0) scale(-1 1)']
+    .map(
+      (transform) => `<g transform="${transform}">
+      <path fill="url(#${id}fin)" stroke="${rim}" stroke-width="2" d="M50 57Q21 51 5 29Q17 56 5 64Q22 68 19 84Q31 82 38 96L50 72Z"/>
+      <path stroke="${rim}" stroke-width="1.8" d="M44 73Q24 62 12 43M46 75L9 64M44 77L20 83"/>
+      <path fill="${gold}" d="M18 57l5 3-3 5-4-5ZM28 74l4-2 2 4-4 2Z"/>
+    </g>`
+    )
+    .join('');
+  return `<defs>
+    ${silk(id + 'hair', '#ffffff', '#a5fff1', '#118fa6')}
+    ${silk(id + 'fin', '#b6fff2', '#168ea1', '#3e3579')}
+    ${silk(id + 'skin', '#e1fffa', '#81ebdf', '#3996a3')}
+    ${silk(id + 'shell', '#fffac9', '#ffaf8c', '#aa577d')}
+    <radialGradient id="${id}orb" cx=".36" cy=".29" r=".78">
+      <stop stop-color="#fff"/><stop offset=".38" stop-color="#fff7d1"/>
+      <stop offset=".76" stop-color="#eca5dc"/><stop offset="1" stop-color="#8884da"/>
+    </radialGradient>
+  </defs>
+  <path fill="${ink}" stroke="${rim}" stroke-width="2" d="M12 129Q39 110 28 78Q14 22 74 13Q134 6 131 68Q124 102 150 129Q87 169 12 129Z"/>
+  ${fins}
+  <path fill="url(#${id}hair)" stroke="${rim}" stroke-width="2" d="M38 59Q22 25 65 15Q98 1 125 38Q136 57 120 81Q113 100 149 101Q145 127 113 123L83 99L48 100Q25 124 8 94Q32 104 38 59Z"/>
+  <path fill="url(#${id}fin)" d="M52 65Q40 115 16 99Q36 124 60 87ZM111 62Q112 116 144 104Q117 131 97 92Z"/>
+  <path fill="url(#${id}skin)" stroke="${ink}" stroke-width="2.6" d="M37 59L68 31L111 59Q109 94 68 107Q40 98 37 59Z"/>
+  <path fill="${ink}" d="M37 60L58 69L54 73Q43 75 37 60ZM71 69L100 58Q89 78 75 73ZM57 88Q64 91 74 87Q66 95 57 88Z"/>
+  <path fill="${gold}" d="M44 65L50 67L49 72L45 70ZM79 68L86 65L84 72L80 73Z"/>
+  <path fill="#19798b" d="M43 76L52 79L50 84ZM80 80L98 73L85 84ZM63 73L66 82L60 81Z"/>
+  <path fill="url(#${id}hair)" stroke="#267d94" stroke-width="1.8" d="M34 71Q25 25 67 18Q124 4 122 69Q81 61 69 38Q61 56 47 60L51 51Z"/>
+  <path fill="#fff" d="M36 52Q40 25 67 23Q46 31 36 52ZM77 22Q105 14 117 54Q97 43 89 34L107 43Q95 26 77 22Z"/>
+  <path fill="url(#${id}shell)" stroke="${gold}" stroke-width="2" d="M67 40L44 22Q39 10 53 14Q59 0 68 10Q78 1 83 14Q98 12 91 24Z"/>
+  <path stroke="#fff4c1" stroke-width="2" d="M53 15L67 37L68 11M67 37L83 15"/>
+  <path fill="${ink}" stroke="${gold}" stroke-width="2" d="M66 29L76 40L65 61L57 40Z"/>
+  <circle fill="url(#${id}orb)" cx="66" cy="41" r="5.5"/>
+  <path stroke="${gold}" stroke-width="2" d="M107 57Q132 68 117 89M35 65L29 87"/>
+  <path fill="url(#${id}shell)" stroke="${gold}" stroke-width="1.7" d="M108 77L99 68Q96 61 104 61Q107 51 112 60Q125 58 117 69Z"/>
+  <path fill="url(#${id}fin)" stroke="${rim}" stroke-width="2" d="M8 129Q15 114 41 111L38 93Q69 113 108 91L118 108Q144 116 151 129Q91 173 8 129Z"/>
+  <path fill="${ink}" stroke="${gold}" stroke-width="2" d="M40 99L76 126L109 96L100 123L76 146L51 125Z"/>
+  <path fill="${rim}" d="M16 129Q41 120 56 139L36 131L39 138ZM100 141Q115 120 140 128L119 131L126 135Z"/>
+  <g fill="url(#${id}orb)" stroke="#fff9d8" stroke-width="1.6">
+    <circle cx="28" cy="87" r="4"/><circle cx="117" cy="90" r="6"/>
+    <circle cx="109" cy="82" r="3"/><circle cx="75" cy="122" r="16"/>
+  </g>
+  <path fill="#fff" d="M63 99L66 110L76 113L66 116L63 126L60 116L51 113L60 110Z"/>
+  <path fill="${gold}" d="M49 119Q71 154 102 117Q81 167 49 119Z"/>`;
+}
+
+// The weaver draws a golden thread from her spindle into the embroidered veil.
+function weaver(id: string) {
+  const gold = '#ffcb72';
+  const silkLight = '#fff2aa';
+  const dark = '#211433';
+  const fringe = Array.from({ length: 7 }, (_, i) => {
+    const x = 38 + i * 10;
+    const y = 69 + (3 - Math.abs(i - 3)) * 3;
+    return `<path fill="${gold}" d="M${x} ${y}l3 5-3 7-3-7Z"/>`;
+  }).join('');
+  return `<defs>
+    ${silk(id + 'satin', '#dd8fff', '#682ca0', '#2b154d')}
+    ${silk(id + 'veil', '#a76bdf', '#502571', '#201539')}
+    ${silk(id + 'thread', '#fff2ab', '#f9a455', '#bb487e')}
+    ${silk(id + 'hair', '#583567', '#231934', '#100f25')}
+  </defs>
+  <path fill="url(#${id}satin)" stroke="${gold}" stroke-width="2" d="M8 129Q35 107 23 72Q15 39 50 22L76 8Q121 16 132 44Q148 78 120 98Q141 110 152 130Q84 169 8 129Z"/>
+  <path fill="url(#${id}hair)" d="M28 56Q35 27 76 24Q133 32 113 95L129 111L87 134L27 109Q42 100 28 56Z"/>
+  <path fill="#af65df" d="M28 53Q33 23 76 12Q48 28 42 44ZM103 19Q147 35 133 74Q135 48 103 19Z"/>
+  <path fill="${dark}" stroke="${gold}" stroke-width="2" d="M37 52Q69 27 102 44L110 73Q98 100 67 111Q31 93 37 52Z"/>
+  <path fill="${silkLight}" d="M40 56Q50 61 59 61Q54 71 40 56ZM73 62L97 54Q84 71 73 62Z"/>
+  <path fill="#e27edd" d="M48 60L53 61L51 65ZM80 60L86 58L83 64ZM40 49L58 54L52 50ZM72 56L95 46L79 49Z"/>
+  <path fill="url(#${id}veil)" stroke="${gold}" stroke-width="2" d="M32 64Q67 88 108 63L104 93L116 111L73 137L34 103Z"/>
+  <path fill="#281940" d="M35 71L60 87L74 130L38 100ZM99 72L79 118L87 81Z"/>
+  ${fringe}
+  <path stroke="#d092f3" stroke-width="1.7" d="M43 85L71 112L95 84M44 97L72 121L99 91"/>
+  <path fill="url(#${id}satin)" stroke="${gold}" stroke-width="2" d="M36 81Q40 108 75 125Q109 104 116 77Q121 95 142 100L117 112L150 127L122 140Q80 162 9 130L31 112L15 98Z"/>
+  <path fill="${dark}" d="M28 104L77 132L123 101L91 136L75 146L53 134ZM16 129L33 116L51 133Z"/>
+  <path stroke="${gold}" stroke-width="2" d="M33 94L75 131L123 91M19 130L35 122L45 133M99 135L117 120L135 126"/>
+  <path fill="url(#${id}thread)" d="M63 125L74 117L86 126L75 145Z"/>
+  <path fill="#822980" d="M69 127L74 122L80 127L75 136Z"/>
+  <path fill="url(#${id}veil)" stroke="${gold}" stroke-width="2.2" d="M14 18Q43 39 68 24Q99 43 143 10Q127 49 100 48Q82 47 66 54Q46 41 32 44Z"/>
+  <path stroke="${gold}" stroke-width="2" d="M26 31Q41 41 67 32Q87 43 127 27M35 44L29 84M107 46L111 82M119 42L124 68"/>
+  <path fill="url(#${id}thread)" d="M67 5L83 31L66 55L50 31ZM29 78L35 85L29 101L23 85ZM111 71L117 81L111 95L105 81ZM125 60L130 69L126 82L121 69Z"/>
+  <path fill="${dark}" d="M67 12L76 31L66 47L57 31Z"/>
+  <path fill="#faa6ff" d="M67 18L69 28L74 31L68 34L66 41L64 34L59 31L65 28Z"/>
+  <path stroke="${silkLight}" stroke-width="2" d="M12 123Q22 88 51 108Q93 141 136 108"/>
+  <g transform="rotate(23 129 99)">
+    <path fill="${dark}" stroke="${gold}" stroke-width="2" d="M129 57L138 84L138 111L129 142L120 111L120 84Z"/>
+    <path fill="url(#${id}thread)" stroke="${silkLight}" stroke-width="1.6" d="M115 80L143 80L138 87L140 108L145 114L113 114L118 108L120 87Z"/>
+    <path stroke="#9f3b78" stroke-width="2" d="M121 87L137 91L119 98L139 104L118 108M121 94L137 98M129 86L138 88"/>
+    <path fill="${silkLight}" d="M129 54L131 65L138 67L131 69L129 80L127 69L120 67L127 65Z"/>
+  </g>`;
+}
+
+function crow(id: string) {
+  const brass = '#edbd72';
+  const ice = '#93e5ff';
+  const night = '#091426';
+  const ring = Array.from(
+    { length: 12 },
+    (_, i) => `<path transform="rotate(${i * 30} 82 74)" fill="${brass}" d="M82 2L86 10L82 18L78 10Z"/>`
+  ).join('');
+  return `<defs>
+    ${silk(id + 'hood', '#506da6', '#192542', '#0c1122')}
+    ${silk(id + 'wing', '#9ce3fc', '#3468a2', '#142241')}
+    ${silk(id + 'beak', '#fff1a7', '#c98140', '#623833')}
+    <radialGradient id="${id}gaze">
+      <stop stop-color="#ffb837" stop-opacity=".95"/><stop offset="1" stop-color="#ff8000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="82" cy="74" r="64" stroke="${brass}" stroke-width="2.6"/>
+  <circle cx="82" cy="74" r="59" stroke="${brass}" stroke-width="1.2" stroke-dasharray="21 10"/>
+  ${ring}
+  <path fill="url(#${id}hood)" stroke="${brass}" stroke-width="2" d="M12 129L31 101L38 54Q47 17 88 15Q120 14 130 51L144 95L132 92L149 130Q78 169 12 129Z"/>
+  <path fill="url(#${id}wing)" d="M36 61Q51 18 89 19L61 31L88 24L61 42ZM104 25Q126 33 128 66L115 46L122 70Z"/>
+  <path fill="${night}" stroke="#608bc2" stroke-width="2" d="M31 62L70 44L110 49Q131 74 102 104L70 125L44 92Z"/>
+  <path fill="url(#${id}wing)" stroke="${ice}" stroke-width="1.6" d="M32 76L17 48L37 60L42 52L57 73L41 82Z"/>
+  <path fill="#ffdd67" d="M30 66L43 70L44 75L38 76Z"/>
+  <path fill="${night}" d="M55 62Q84 35 138 24L123 45L137 43L109 69L109 83L72 103Z"/>
+  <path fill="url(#${id}wing)" stroke="${ice}" stroke-width="1.8" d="M55 68L75 45L82 50L140 22L119 46L136 43L110 57L117 58L66 72Z"/>
+  <path fill="${night}" d="M65 66L111 44L104 52L122 48ZM90 50L130 31L106 46Z"/>
+  <ellipse cx="79" cy="73" rx="21" ry="15" fill="url(#${id}gaze)"/>
+  <path fill="#ffe057" stroke="#fff7ac" stroke-width="1.8" d="M66 74L99 64Q83 87 66 74Z"/>
+  <path fill="${night}" d="M79 70L84 68L81 77L78 76Z"/>
+  <path fill="url(#${id}beak)" stroke="${brass}" stroke-width="2.3" d="M55 62L73 84L53 99L13 108Q15 92 34 79Z"/>
+  <path fill="#754032" d="M19 102L66 80L71 84L52 97L26 100L45 94Z"/>
+  <path fill="#fff2ac" d="M18 97L53 66L56 71ZM50 53L57 44L64 52L55 64Z"/>
+  <path fill="#462630" d="M44 81L55 75L55 80Z"/>
+  <path fill="url(#${id}wing)" d="M75 85L110 70L99 83L106 81L84 100L87 91L65 105Z"/>
+  <path stroke="${brass}" stroke-width="2" d="M108 67Q127 69 118 91L113 96L106 87"/>
+  <circle fill="${brass}" cx="108" cy="67" r="4"/>
+  <path fill="${night}" stroke="${ice}" stroke-width="2" d="M7 129L26 112L20 106L61 100L76 118L112 96L151 73L139 103L155 99L139 119L151 129Q79 172 7 129Z"/>
+  <path fill="url(#${id}wing)" d="M13 128L47 115L33 108L60 103L68 126L52 118L61 142L38 124L30 135ZM89 120L145 82L127 107L113 112L122 101ZM92 127L148 104L120 130L124 121L89 143L108 123Z"/>
+  <path fill="${ice}" d="M30 126L44 120L49 128L42 124ZM114 110L137 90L127 103ZM124 119L141 109L129 119Z"/>
+  <path stroke="${brass}" stroke-width="2.4" d="M51 104L74 131L124 97M36 135L59 129L73 144M93 140L125 130L132 135"/>
+  <path fill="url(#${id}beak)" stroke="${brass}" stroke-width="2" d="M63 127L76 114L90 126L76 147Z"/>
+  <path fill="${night}" d="M68 127L76 119L85 126L76 140Z"/>
+  <path fill="${ice}" d="M72 127L76 123L80 126L76 134Z"/>`;
+}
+
+// The night market's regent wears sunrise and moonset on a single porcelain mask.
+function regent(id: string) {
+  const sun = '#ffe193';
+  const moon = '#c7ccff';
+  const shadow = '#160f29';
+  const ruby = '#e93839';
+  const rays = Array.from(
+    { length: 8 },
+    (_, i) => `<path transform="rotate(${i * 18 - 153} 80 79)" fill="${sun}" d="M75 21L80 3L85 21Z"/>`
+  ).join('');
+  return `<defs>
+    ${silk(id + 'aurora', '#ffe383', '#ea632e', '#6c174e')}
+    ${silk(id + 'mantle', '#93418c', '#341944', '#150c21')}
+    ${silk(id + 'crown', '#fff7a4', '#f99439', '#a0202f')}
+    ${silk(id + 'mask', '#fffee7', '#ffe8b6', '#f58b60')}
+  </defs>
+  ${rays}
+  <path fill="url(#${id}aurora)" stroke="${sun}" stroke-width="2" d="M80 17A62 62 0 0 0 80 141Z"/>
+  <path fill="#291e54" stroke="${moon}" stroke-width="2" d="M80 17A62 62 0 0 1 80 141Z"/>
+  <path fill="${moon}" d="M103 12A69 69 0 0 1 114 140Q166 65 103 12Z"/>
+  <path fill="#fff6cf" d="M135 13L138 25L149 28L138 31L135 42L132 31L122 28L132 25ZM152 42L154 47L159 49L154 51L152 57L150 51L145 49L150 47Z"/>
+  <path fill="${shadow}" stroke="#a376c4" stroke-width="2" d="M14 126Q34 112 30 81Q26 26 77 24Q124 22 126 66Q125 108 151 120L129 131L31 135Z"/>
+  <path fill="#653668" d="M39 49Q42 85 20 110Q37 103 39 91L37 112L51 89ZM111 46Q127 63 121 96L135 116Q109 111 111 46Z"/>
+  <path fill="url(#${id}mantle)" stroke="${sun}" stroke-width="2.2" d="M5 126L26 108L14 88L47 102L76 95L108 101L146 87L134 110L155 126Q80 175 5 126Z"/>
+  <path fill="${shadow}" stroke="#cf654b" stroke-width="2" d="M21 96L46 110L34 85L78 122L122 83L113 112L140 95L120 124L85 149L61 145Z"/>
+  <path fill="url(#${id}crown)" d="M13 125L26 115L44 125L37 135L30 127L20 130ZM102 141L136 115L149 126L128 125L133 130Z"/>
+  <path stroke="${sun}" stroke-width="2" d="M30 107L72 140L111 104M58 142L44 127L54 126L59 132M105 128L126 109"/>
+  <path fill="${ruby}" stroke="${sun}" stroke-width="2" d="M64 129L77 116L91 128L78 147Z"/>
+  <path fill="${sun}" d="M77 120L80 127L86 129L80 131L78 141L75 132L69 129L75 126Z"/>
+  <path fill="url(#${id}mask)" stroke="${sun}" stroke-width="2.3" d="M39 47L76 35L113 50L109 80L96 100L73 114L51 98L41 79Z"/>
+  <path fill="#211432" stroke="${moon}" stroke-width="1.6" d="M77 37L113 50L109 80L96 100L73 114Q89 95 74 79Q64 66 77 37Z"/>
+  <path fill="#54335f" d="M109 56L108 74L91 98L91 85L102 74L95 78Z"/>
+  <path fill="${shadow}" d="M41 61L66 72Q56 78 49 72Z"/>
+  <path fill="${sun}" d="M80 73L108 59L99 73Q89 79 80 73ZM54 68L60 70L58 74L55 72Z"/>
+  <path fill="${ruby}" d="M89 69L95 66L93 74L90 73ZM43 76L59 82L56 89ZM68 96Q75 99 82 95L74 102Z"/>
+  <circle cx="57" cy="57" r="5" fill="${ruby}"/>
+  <path fill="${moon}" d="M90 49A9 9 0 1 0 99 59Q86 62 90 49ZM85 81L92 80L88 90Z"/>
+  <path fill="url(#${id}crown)" stroke="${sun}" stroke-width="2" d="M40 53L14 24L47 34L37 6L65 25L76 2L88 24L116 5L107 35L143 21L111 54L78 44Z"/>
+  <path fill="#8a1431" d="M27 32L49 40L48 48ZM46 16L64 30L56 42ZM96 41L91 29L108 16ZM105 46L108 40L131 29L111 50Z"/>
+  <path fill="${shadow}" stroke="${sun}" stroke-width="2" d="M55 34L76 10L98 34L75 57Z"/>
+  <path fill="${ruby}" d="M63 34L76 16L90 34L75 50Z"/>
+  <path fill="#fff8ad" d="M76 19L79 31L87 34L79 37L75 47L73 37L66 34L73 31Z"/>
+  <path stroke="${sun}" stroke-width="2" d="M33 45L31 77M117 47L122 77M112 55L114 88"/>
+  <g fill="${sun}"><circle cx="31" cy="71" r="4"/><circle cx="122" cy="71" r="4"/><circle cx="114" cy="82" r="3"/></g>
+  <path fill="${ruby}" d="M31 76L36 83L28 100L26 83ZM122 76L128 84L127 99L118 84Z"/>`;
+}
+
 export function portrait(who: Role): string {
   // Cards in motion can share a page with the same portrait at the table.
   const id = 'market-' + who + '-' + ++instance + '-';
   const art =
-    who === 'dealer' ? dealer(id) : who === 'judge' ? judge(id) : lanternBearer(id, who === 'echo');
+    who === 'dealer'
+      ? dealer(id)
+      : who === 'judge'
+        ? judge(id)
+        : who === 'pearl'
+          ? pearl(id)
+          : who === 'weaver'
+            ? weaver(id)
+            : who === 'crow'
+              ? crow(id)
+              : who === 'regent'
+                ? regent(id)
+                : lanternBearer(id, who === 'echo');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false">${art}</svg>`;
 }

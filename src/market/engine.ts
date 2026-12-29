@@ -1,6 +1,8 @@
 import type { MarketCard, MarketLevel } from './levels';
 
+export type Bottle = 'store' | 'pour';
 export interface Play {
+  readonly bottle?: Bottle;
   readonly card: MarketCard;
   readonly side: 0 | 1;
 }
@@ -13,6 +15,8 @@ export interface Bid extends Play {
   readonly raise: number;
   readonly lamps: number;
   readonly won: boolean;
+  readonly exact: boolean;
+  readonly held: number;
 }
 
 export interface Table {
@@ -33,21 +37,54 @@ export function available(t: Table, card: MarketCard) {
 
 // A prediction reads the previous card only. The seal is consumed by a
 // committed bid, including a losing bid, never by turning a card over.
-export function offer(t: Table) {
+export function bottleAction(t: Table): Bottle | undefined {
+  if (!t.level.bottle || t.result !== 'play') return;
+  const last = t.bids.at(-1);
+  if (last?.held) return 'pour';
+  if (last?.reserve && !t.bids.some((b) => b.bottle) && t.bids.length + 1 < t.level.lots.length)
+    return 'store';
+}
+
+export function offer(t: Table, bottle?: Bottle) {
+  if (bottle && bottle !== bottleAction(t)) throw Error('潮瓶不可用');
   const { lots, seal } = t.level;
   const index = t.bids.length;
-  const echo = t.bids.at(-1)?.reserve ?? 0;
-  const spent = t.bids.some((b) => b.raise > 0);
-  const raise = !spent && seal && echo >= seal.threshold ? seal.raise : 0;
-  return { ...lots[index], echo, raise, spent };
+  const last = t.bids.at(-(t.level.delay ?? 1));
+  const raw = last?.reserve ?? 0;
+  const saved = last?.held ?? 0;
+  const echo = bottle === 'store' ? 0 : raw + (bottle === 'pour' ? saved : 0);
+  const held = bottle === 'store' ? raw : bottle === 'pour' ? 0 : saved;
+  const spent = !!seal && t.bids.some((b) => b.raise > 0);
+  const previous = t.bids.at(-1);
+  const exact = t.level.masks ? !!previous && !previous.won : !!lots[index].exact;
+  const raise =
+    t.level.mimic || (t.level.masks && previous?.won)
+      ? (previous?.body ?? 0)
+      : !spent && seal && echo >= seal.threshold
+        ? seal.raise
+        : 0;
+  return { ...lots[index], exact, echo, held, raise, spent };
 }
 
 export function preview(t: Table, play: Play): Bid {
   if (!available(t, play.card) || (play.side !== 0 && play.side !== 1)) throw new Error('这张牌无法出场');
-  const { price, lamps, echo, raise } = offer(t);
+  const { price, lamps, echo, raise, exact = false, held } = offer(t, play.bottle);
   const body = play.card.faces[play.side];
-  const reserve = play.card.faces[1 - play.side];
-  return { ...play, body, echo, reserve, price, raise, lamps, won: body + echo > price + raise };
+  const reserve = play.card.id === 'loom' && play.side === 0 ? echo : play.card.faces[1 - play.side];
+  const sum = body + echo;
+  const target = price + raise;
+  return {
+    ...play,
+    body,
+    echo,
+    reserve,
+    price,
+    raise,
+    lamps,
+    exact,
+    held,
+    won: exact ? sum === target : sum > target,
+  };
 }
 
 export function commit(t: Table, play: Play): Table {
@@ -72,7 +109,7 @@ export function earnedStar(t: Table) {
   );
 }
 
-// A full hand takes at most 5! × 2⁵ lines to search. Only run on explicit
+// Include both states of the optional bottle. Only run on explicit
 // requests for a hint. Prefer lines requiring the fewest further bids.
 export function suggest(t: Table): Play | undefined {
   if (t.result !== 'play') return;
@@ -88,8 +125,11 @@ export function suggest(t: Table): Play | undefined {
     for (const card of current.level.cards) {
       if (!available(current, card)) continue;
       for (const side of [0, 1] as const) {
-        const play = { card, side };
-        search(commit(current, play), first ?? play);
+        const extra = bottleAction(current);
+        for (const bottle of extra ? [undefined, extra] : [undefined]) {
+          const play = { card, side, bottle };
+          search(commit(current, play), first ?? play);
+        }
       }
     }
   }

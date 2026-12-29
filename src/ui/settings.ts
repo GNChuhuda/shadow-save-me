@@ -29,6 +29,15 @@ function write(key: string, value: string): void {
   }
 }
 
+export function loadDropsBest(): number {
+  const n = Number(read('drops-best'));
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+}
+
+export function saveDropsBest(score: number): void {
+  if (Number.isSafeInteger(score) && score > loadDropsBest()) write('drops-best', String(score));
+}
+
 /** The player's explicit choice for assist display, or null when they never toggled it. */
 export function loadAssistOverride(): boolean | null {
   const value = read('assist');

@@ -1,10 +1,14 @@
 import { loadMusicMuted, saveMusicMuted } from '../ui/settings';
 
+// First two night market pairs share music with the observatory and the tide maze.
+const orbitTrack = new URL('./music/06-starlit-chord.mp3', import.meta.url).href;
+const tideTrack = new URL('./music/03-mirror-tide.mp3', import.meta.url).href;
+
 // Vite rewrites these URLs for the Pages base path without preloading the audio.
 const tracks = [
   new URL('./music/01-afterimage.mp3', import.meta.url).href,
   new URL('./music/02-fault-lines.mp3', import.meta.url).href,
-  new URL('./music/03-mirror-tide.mp3', import.meta.url).href,
+  tideTrack,
   new URL('./music/04-turning-sky.mp3', import.meta.url).href,
   new URL('./music/05-clockwork-bridge.mp3', import.meta.url).href,
   new URL('./music/06-first-echo.mp3', import.meta.url).href,
@@ -17,10 +21,12 @@ const tracks = [
   new URL('./music/13-sky-relay.mp3', import.meta.url).href,
   new URL('./music/14-night-pursuit.mp3', import.meta.url).href,
   new URL('./music/15-match-point.mp3', import.meta.url).href,
+  orbitTrack,
+  tideTrack,
+  new URL('./music/18-dream-shuttle.mp3', import.meta.url).href,
+  new URL('./music/19-midnight-feather.mp3', import.meta.url).href,
+  new URL('./music/20-two-crowns.mp3', import.meta.url).href,
 ];
-
-// The first pair in the night market shares the bonus game's instrumental loop.
-const orbitTrack = new URL('./music/06-starlit-chord.mp3', import.meta.url).href;
 
 // The masters are matched to about -22 LUFS. Leave room for steps and gates.
 const VOLUME = 0.29;
@@ -48,7 +54,7 @@ export class Music {
   }
 
   selectLevel(level: number | 'orbit' | null): void {
-    const track = level === 'orbit' || level === 31 || level === 32
+    const track = level === 'orbit'
       ? orbitTrack
       : level === null ? null : tracks[Math.floor((level - 1) / 2)] ?? null;
     if (this.selected !== track) {
