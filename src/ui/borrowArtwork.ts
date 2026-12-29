@@ -108,6 +108,64 @@ function passFire(id: 'relay' | 'intercept', x: number, y: number): string {
   </g>`;
 }
 
+function weaveSky(night: boolean): string {
+  const id = night ? 'siege' : 'weave';
+  const ink = night ? '#1a2052' : '#412245';
+  const ridge = night ? '#34477d' : '#9e4974';
+  const sky = night ? ['#10103d', '#729ede'] : ['#b85883', '#ffcc8d'];
+  const edge = night ? '#accfff' : '#ffb9a7';
+  return `<defs>
+    <linearGradient id="${id}-sky" x2="0" y2="1">
+      <stop stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/>
+    </linearGradient>
+    <pattern id="${id}-net" patternUnits="userSpaceOnUse" width="14" height="14">
+      <path d="M0 0L14 14M0 14L14 0" stroke="#ffca49" stroke-width="1.7"/>
+    </pattern>
+    ${night ? '<radialGradient id="beacon-glow"><stop stop-color="#fff270"/><stop offset=".45" stop-color="#ff8f2f" stop-opacity=".58"/><stop offset="1" stop-color="#ff4f13" stop-opacity="0"/></radialGradient>' : ''}
+  </defs>
+  <rect width="210" height="118" fill="${ink}"/>
+  <rect width="210" height="68" fill="url(#${id}-sky)"/>
+  <circle cx="104" cy="27" r="26" fill="${edge}" opacity=".34"/>
+  <circle cx="104" cy="27" r="19" fill="${night ? '#f2fbff' : '#fff7bc'}"/>
+  ${night ? `<circle cx="106" cy="26" r="17" fill="#212252"/>
+    <path d="M80 10V16M77 13H83M135 23V31M131 27H139M195 6V12M192 9H198" stroke="#fff" stroke-width="1.4"/>` :
+    `<path d="M0 21Q37 48 76 14M210 21Q173 48 134 14" stroke="${ink}" stroke-width="1.7"/>
+     <path d="M0 21L13 28L9 53L3 48L-4 49ZM19 30L32 32L28 54L22 48L14 50ZM210 21L197 28L201 53L207 48L214 49ZM191 30L178 32L182 54L188 48L196 50Z"
+       fill="#b93152" stroke="#ffd684" stroke-width="1.3"/>`}
+  <path d="M0 53L24 39L41 52L67 32L97 49L132 39L152 48L170 36L210 55V69H0Z" fill="${ridge}"/>
+  <g fill="${ink}">
+    <g transform="translate(14 30) scale(.76)">${skyline}</g>
+    <g transform="translate(194 30) scale(.76)">${skyline}</g>
+  </g>
+  <ellipse cx="105" cy="95" rx="122" ry="42" fill="${ridge}" stroke="${edge}" stroke-width="2"/>
+  <ellipse cx="105" cy="94" rx="102" ry="34" fill="${ink}" stroke="${edge}" stroke-width="1.2"/>
+  <path d="M42 22L70 50" stroke="#adfffa" stroke-width="1.8" stroke-dasharray="4 3"/>
+  <path d="M169 22L68 100" stroke="#ffbc41" stroke-width="2.2"/>
+  ${swallow(42, 22, false)}${swallow(169, 22, true)}`;
+}
+
+const wall = `<path d="M70 50V71L128 106V85Z" fill="#34ffff" fill-opacity=".43" stroke="#62fff0" stroke-width="2"/>
+  <path d="M70 50L128 85" stroke="#f0ffff" stroke-width="2"/>
+  <path d="M70 48V71M128 83V106" stroke="#84ffff" stroke-width="4"/>
+  <path d="M70 40L75 48L70 56L65 48ZM128 75L133 83L128 91L123 83Z" fill="#19b4cd" stroke="#e2ffff" stroke-width="2"/>`;
+
+function net(id: 'siege' | 'weave', x: number, y: number): string {
+  return `<g transform="translate(${x} ${y}) rotate(-7)">
+    <path d="M0-25L30 0L0 25L-30 0Z" stroke="#f9932b" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M0-25L30 0L0 25L-30 0Z" fill="url(#${id}-net)" stroke="#fff5ac" stroke-width="2"/>
+    <path d="M-11-7L-6-10L-4-18L-2-10L4-7L-2-5L-4 4L-6-5Z" fill="#fffad9"/>
+  </g>`;
+}
+
+function beacon(x: number, y: number): string {
+  return `<g transform="translate(${x} ${y})">
+    <circle cy="-11" r="24" fill="url(#beacon-glow)"/>
+    <path d="M-6-17H6L5-7H-5Z" fill="#ff8a27" stroke="#ffda6b"/>
+    <path d="M-9-17L0-23L9-17ZM-7-7H7L4-3L8 0H-8L-4-3Z" fill="#682240" stroke="#ffbc52" stroke-width="1.4"/>
+    <path d="M0-16L3-12L0-8L-3-12Z" fill="#fffed5"/>
+  </g>`;
+}
+
 function arena(night: boolean): string {
   const id = night ? 'chase' : 'hunt';
   const sky = night ? ['#151c54', '#564b94', '#b58ec1'] : ['#bc5878', '#ff9372', '#ffdc93'];
@@ -255,6 +313,27 @@ export const borrowArtwork = {
     <path d="M120 47L114 59M127 46L120 61M133 48L127 60" stroke="#ff8391" stroke-width="3" stroke-linecap="round"/>
     <g transform="translate(104 106) scale(.94)">${whiteFox}</g>
     ${passFire('intercept', 96, 32)}
+    ${shadow}`,
+  },
+  27: {
+    theme: '织网捕狼', accent: '#ffb99f',
+    scene: `${weaveSky(false)}
+    ${wall}
+    <path d="M198 74H178M189 80H179M181 86H159M191 91H168" stroke="#c596fe" stroke-width="2.7" stroke-linecap="round"/>
+    <g transform="translate(149 101) scale(-1.34 1.34)">${wolf}</g>
+    <g transform="translate(105 71) scale(1.12)">${net('weave', 0, 0)}</g>
+    ${shadow}`,
+  },
+  28: {
+    theme: '双兽袭灯', accent: '#a1caff',
+    scene: `${weaveSky(true)}
+    ${beacon(15, 70)}${beacon(84, 113)}${beacon(192, 62)}
+    <path d="M176 97L88 100" stroke="#ff758a" stroke-dasharray="6 3" stroke-width="2"/>
+    ${wall}
+    <path d="M122 44Q47 1 27 58" stroke="#ff9ca2" stroke-width="1.8" stroke-dasharray="4 3"/>
+    <g transform="translate(86 57) rotate(-15) scale(.82)">${whiteFox}</g>
+    <g transform="translate(169 100) scale(-1 1)">${wolf}</g>
+    ${net('siege', 111, 72)}
     ${shadow}`,
   },
 };

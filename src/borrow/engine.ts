@@ -1,5 +1,8 @@
 import type { BorrowLevel, Point, Kind } from './levels';
 import {
+  actWeave, initWeave, impactWeave, stepWeave, ageWeave, weaveTargets, weaveHint, type Weave,
+} from './weave';
+import {
   actRelay, createRelay, landRelay, relayHint, relayTargets, stepRelay, type Relay,
 } from './relay';
 import {
@@ -47,6 +50,7 @@ export interface Flight {
   light: boolean;
 }
 export interface Duel {
+  weave?: Weave;
   relay?: Relay;
   contest?: Contest;
   trick?: Trick;
@@ -94,7 +98,7 @@ export const inLight = (s: Duel, a: number) =>
 export const seconds = (s: Duel) => Math.max(1, Math.ceil(s.time));
 
 export function createDuel(level: BorrowLevel): Duel {
-  return {
+  const s: Duel = {
     level,
     relay: level.relay ? createRelay(level.relay) : undefined,
     contest: level.number === 23 ? createContest() : undefined,
@@ -125,12 +129,15 @@ export function createDuel(level: BorrowLevel): Duel {
       last: 0,
     })),
   };
+  if (level.weave) s.weave = initWeave(s);
+  return s;
 }
 
 // Work on a unit circle. Projecting both the slash and the hit discs into
 // the same ellipse keeps the preview exact on portrait and landscape screens.
 export function targets(s: Duel): Hunter[] {
   if (s.pin === null || s.flight) return [];
+  if (s.weave) return weaveTargets(s, s.weave);
   if (s.relay) return relayTargets(s, s.relay);
   if (s.contest) return contestTargets(s, s.contest);
   if (s.trick) return trickTargets(s, s.trick);
@@ -169,6 +176,7 @@ export function act(s: Duel, key: Command) {
     if (s.flight.t > 0.12) s.queued = key;
     return;
   }
+  if (s.weave) return actWeave(s, s.weave, key);
   if (s.contest) return actContest(s, s.contest, key);
   if (key === 'special') {
     if (s.trick) echo(s, s.trick);
@@ -201,7 +209,8 @@ function fly(s: Duel, f: Flight, dt: number) {
   if (s.trick) springMemory(s.trick, f, dt);
   // Resolve the frozen preview on impact, never against a later hunter position.
   if (before < flyTime * 0.51 && f.t >= flyTime * 0.51) {
-    if (s.relay) {
+    if (s.weave) impactWeave(s, s.weave, f);
+    else if (s.relay) {
       if (f.targets.length) {
         const wolf = f.targets[0];
         wolf.phase = 'stun';
@@ -223,7 +232,7 @@ function fly(s: Duel, f: Flight, dt: number) {
   s.flight = null;
   if (s.relay) landRelay(s, s.relay);
   else if (s.contest) landContest(s, s.contest, f);
-  else if (!s.foes.some((h) => h.hp)) {
+  else if (!s.weave && !s.foes.some((h) => h.hp)) {
     s.mode = 'win';
     effect(s, 'win');
     return;
@@ -300,6 +309,7 @@ function follow(s: Duel, h: Hunter, dt: number) {
 function step(s: Duel, dt: number) {
   for (const b of s.bursts) b.t += dt;
   if (s.bursts[0]?.t > 0.76) s.bursts = s.bursts.filter((b) => b.t <= 0.76);
+  if (s.weave) ageWeave(s.weave, dt, s.mode !== 'play' || s.weave.reset > 0);
   if (s.mode !== 'play') return;
   s.time += dt;
   if (s.contest) stepToss(s, s.contest, dt);
@@ -308,6 +318,7 @@ function step(s: Duel, dt: number) {
     return;
   }
   s.remaining -= dt;
+  if (s.weave) return stepWeave(s, s.weave, dt);
   if (s.relay) return stepRelay(s, s.relay, dt);
   if (s.contest) return stepContest(s, s.contest, dt);
   if (s.trick) return stepTrick(s, s.trick, dt);
@@ -328,6 +339,7 @@ export function advance(s: Duel, seconds: number) {
 }
 
 export function hint(s: Duel): string {
+  if (s.weave) return weaveHint(s, s.weave);
   if (s.relay) return relayHint(s, s.relay);
   if (s.contest) return contestHint(s, s.contest);
   if (s.trick) return trickHint(s, s.trick);

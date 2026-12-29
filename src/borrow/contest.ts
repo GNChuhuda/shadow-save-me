@@ -38,10 +38,12 @@ export interface Fire {
   wait: number;
   launchedFrom?: Point;
 }
-export interface Flock {
+export interface Birds {
   selected: 'white' | 'gold';
   other: number;
   otherDir: number;
+}
+export interface Flock extends Birds {
   player: number;
   wolf: number;
   carrying: boolean;
@@ -76,17 +78,17 @@ export function createContest(): Contest {
   };
 }
 
-export function contestSpeed(s: Duel, r: Flock) {
+export function contestSpeed(s: Duel, r: Birds) {
   return r.selected === 'gold' ? goldSpeed : s.level.speed;
 }
 
-export function advanceBirds(s: Duel, r: Flock, tick: number) {
+export function advanceBirds(s: Duel, r: Birds, tick: number) {
   s.clock += tick;
   s.angle = (s.angle + s.dir * contestSpeed(s, r) * tick) % tau;
   r.other = (r.other + r.otherDir * (r.selected === 'gold' ? s.level.speed : goldSpeed) * tick) % tau;
 }
 
-export function swapBirds(s: Duel, r: Flock) {
+export function swapBirds(s: Duel, r: Birds) {
   [s.angle, r.other] = [r.other, s.angle];
   [s.dir, r.otherDir] = [r.otherDir, s.dir];
   r.selected = r.selected === 'gold' ? 'white' : 'gold';

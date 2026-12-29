@@ -428,13 +428,119 @@ function cloudBridge(c: C, a: Arena, roll: Roll) {
   }
 }
 
-// Polished inlaid stone instead of roof tiles. Use the actual track
-// ellipse for the rim so the luminous grooves sit under both birds.
-function relayDais(c: C, a: Arena) {
+// The cloths follow the slope of each cord above the workshop.
+function silks(c: C, w: number, h: number) {
+  c.save();
+  c.scale(w / 1000, h / 600);
+  path(c, '#642c4b', 'M-8 50Q142 158 334 98', 3);
+  path(c, '#ffdbb1', 'M-8 48Q142 156 334 96', 1.5);
+  fill(c, '#642c4b', 331, 86, 6, 107);
+  fill(c, '#a8425c', 331, 104, 3, 89);
+  path(c, '#ffdda4', 'M327 98H341M327 102H341', 1.8);
+  path(c, '#97284f', 'M334 76L340 85L334 94L328 85Z');
+  path(c, '#ffe2af', 'M334 80L337 85L334 90L331 85Z');
+  for (let i = 0; i < 6; i++) {
+    const t = .06 + .124 * i;
+    const x = -8 + 362 * t + 61 * t * t;
+    const y = 50 + 260 * t - 244 * t * t;
+    const length = [143, 104, 121, 84, 95, 68][i];
+    const pink = i % 2 === 0;
+    c.save();
+    c.translate(x, y);
+    c.transform(1, (260 - 488 * t) / (362 + 122 * t), -.12, 1, 0, 0);
+    c.scale(.94, length / 100);
+    const silk = 'M0-2H36Q30 36 38 100L21 95L2 100Q-3 47 0-2Z';
+    path(c, pink ? gradient(c, 0, 99, '#9f3155', '#fc735c') : gradient(c, 0, 99, '#372b66', '#934b95'), silk);
+    path(c, '#ffd4a7', 'M0 2H36M2 87L21 82L37 87M2 91L21 86L37 91', 1.4);
+    path(c, '#ffe8bb', 'M17 27L29 50L17 73L5 50Z', 1.6);
+    path(c, '#ffcd93', 'M17 41L23 50L17 59L11 50Z');
+    path(c, '#ffecba27', 'M4 0H15Q10 39 14 96L6 98Z');
+    c.restore();
+  }
+  c.restore();
+}
+
+function weaveSky(c: C, a: Arena, roll: Roll) {
+  const { w, h, x } = a;
+  const night = a.level === 28;
+  const mist = night ? '#9194e2' : '#ffdfac';
+  const sky = night ? ['#070e33', '#293d88', '#5f89d0'] : ['#95538a', '#f39595', '#ffbf8e'];
+  const water = night ? ['#394981', '#171836', '#10112d'] : ['#cd6974', '#79375d', '#291b40'];
+  fill(c, gradient(c, 0, .32 * h, ...sky, mist), 0, 0, w, h);
+  fill(c, gradient(c, .32 * h, h, mist, ...water), 0, .32 * h, w, h);
+  const r = Math.min(h * .066, w * .074);
+  const y = h * .156;
+  if (night) {
+    for (let i = 0; i < 160; i++) {
+      const px = roll() * w;
+      const py = roll() * .227 * h;
+      const size = (.2 + roll() * .93) * a.z;
+      oval(c, '#e1f3ffbe', px, py, size);
+      if (i % 11 === 0) {
+        oval(c, '#b2c8fb90', px, py, .54 * size, 5 * size);
+        oval(c, '#b2c8fb90', px, py, 3 * size, .54 * size);
+      }
+    }
+    glow(c, '#82dbff', x, y, 3.7 * r);
+    oval(c, '#d6faff37', x, y, 1.58 * r, 1.58 * r, 1);
+    oval(c, '#d2eaff66', x, y, 1.26 * r, 1.26 * r, 1);
+    oval(c, '#edfbff', x, y, r);
+    oval(c, gradient(c, y - r, y + r, '#101338', '#384383'), x + .058 * r, y - .04 * r, .968 * r);
+    glow(c, '#ffffffcd', x - .68 * r, y + .68 * r, r * .6);
+  } else {
+    glow(c, '#ffce75', x, y, 3.6 * r);
+    oval(c, gradient(c, y - r, y + r, '#fffbe2', '#ffe19f'), x, y, r * 1.14);
+    for (let i = 0; i < 17; i++) {
+      cloud(c, roll() * w, roll() * h * .23, w * (.08 + .28 * roll()), h * .014, '#ffebbe64');
+    }
+  }
+  c.save();
+  c.scale(w / 1000, h / 600);
+  path(c, night ? '#405c9e' : '#e28783',
+    'M0 69L62 119L92 106L131 140L254 84L257 104L308 146L354 126L427 158L624 148L704 93L765 145L835 100L881 122L1000 70V204H0Z');
+  path(c, night ? '#273568' : '#ad5173',
+    'M0 112L76 134L131 105L208 165L249 135L281 144L300 124L415 185L667 165L765 111L802 141L919 94L955 128L1000 101V204H0Z');
+  fill(c, gradient(c, 125, 196, mist + '00', mist), 0, 125, 1000, 82);
+  c.restore();
+  const scale = Math.min(h / 600, w / 786);
+  for (const side of [-1, 1]) {
+    c.save();
+    c.translate(x + side * w / 2, 0);
+    c.scale(-side, 1);
+    if (night) {
+      // The city wall recedes behind towers of different heights.
+      fill(c, '#171e49', 0, .312 * h, .42 * w, .104 * h);
+      for (let i = 0; i < 26; i++) {
+        const px = i * .016 * w;
+        fill(c, '#171e49', px, .3 * h, .009 * w, .016 * h);
+        fill(c, '#efae8c', px, .34 * h, .003 * w, .008 * h);
+      }
+      pagoda(c, .26 * w, .316 * h, scale * .84, side < 0 ? 3 : 2, true);
+      pagoda(c, .111 * w, .316 * h, scale * 1.18, side < 0 ? 4 : 5, true);
+    } else {
+      pagoda(c, .16 * w, .392 * h, scale * 1.31, 2, false);
+      silks(c, w, h);
+    }
+    for (let i = 0; i < 14; i++) {
+      cloud(c, .19 * w * roll(), h * ((night ? .409 : .367) + i * .05),
+        w * (.31 + .39 * roll()), h * (.058 + .057 * roll()), (i < 2 ? mist : water[i < 6 ? 0 : i < 9 ? 1 : 2]) + 'cc');
+    }
+    c.restore();
+  }
+}
+
+const daisPalette = {
+  25: { vein: '#ffdb8b', rim: '#a75b52', glaze: ['#754164', '#463058', '#252143'] },
+  26: { vein: '#92f8ed', rim: '#287088', glaze: ['#215170', '#222f5d', '#1c2046'] },
+  27: { vein: '#ffb99f', rim: '#a14466', glaze: ['#663c68', '#3e305a', '#262044'] },
+  28: { vein: '#a1bdea', rim: '#485898', glaze: ['#293968', '#1c2651', '#151635'] },
+};
+
+// Use the actual track ellipse so the luminous grooves sit under both birds.
+function dais(c: C, a: Arena, level: keyof typeof daisPalette) {
   const { x, y, rx, ry, z } = a;
-  const moon = a.level === 26;
-  const vein = moon ? '#92f8ed' : '#ffdb8b';
-  const rim = moon ? '#287088' : '#a75b52';
+  const { vein, rim, glaze } = daisPalette[level];
+  const moon = level === 26;
   const depth = Math.min(15 * z, ry * .1);
   for (const [d, color] of [[1, '#16142c'], [.8, rim], [.73, '#191534'], [.29, rim]] as const) {
     oval(c, color, x, y + d * depth, 1.151 * rx, 1.151 * ry);
@@ -442,12 +548,30 @@ function relayDais(c: C, a: Arena) {
   c.save();
   c.translate(x, y);
   c.scale(rx / 200, ry / 200);
-  const glaze = moon ? ['#215170', '#222f5d', '#1c2046'] : ['#754164', '#463058', '#252143'];
   oval(c, gradient(c, -200, 213, ...glaze), 0, 0, 230);
   oval(c, '#11172dcc', 0, 0, 213, 213, 32);
   oval(c, vein, 0, 0, 230, 230, 1.7);
   oval(c, vein + 'b6', 0, 0, 201, 201, 1.5);
   oval(c, vein + '47', 0, 0, 191, 191, 1.2);
+  if (level === 27 || level === 28) {
+    const night = level === 28;
+    // The taut woven border contrasts with the subdued embroidery underfoot.
+    for (let i = 0; i < 32; i++) {
+      path(c, vein + '94', night ? 'M-21-213H-10V-224H9V-215H-2V-219M9-213H21' :
+        'M-21-223L0-209L21-223M-21-209L0-223L21-209', 1.4);
+      path(c, vein, night ? 'M-3-208L0-212L3-208Z' : 'M-3-216L0-219L3-216L0-213Z');
+      c.rotate(tau / 32);
+    }
+    for (let i = 0; i < 8; i++) {
+      const motif = night ? 'M0-17Q-18-138 46-153L64-168L52-136Q21-121 0-17Z' :
+        'M0-12Q-3-63-51-121L0-170L51-121Q3-63 0-12Z';
+      path(c, vein + '09', motif);
+      path(c, vein + '18', motif, 1);
+      c.rotate(tau / 8);
+    }
+    c.restore();
+    return;
+  }
   for (let i = 0; i < 24; i++) {
     path(c, vein + '22', 'M0-207L17-217L0-226L-17-217Z');
     path(c, vein + 'a9', moon ? 'M-26-211Q-8-211-5-224L0-218L5-224Q8-211 26-211' : 'M-26-211L0-224L26-211', 1.35);
@@ -470,9 +594,10 @@ export function paintScenery(c: C, a: Arena) {
   const roll = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   c.save();
   c.lineJoin = c.lineCap = 'round';
-  if (a.level === 25 || a.level === 26) {
-    cloudBridge(c, a, roll);
-    relayDais(c, a);
+  if (a.level === 25 || a.level === 26 || a.level === 27 || a.level === 28) {
+    if (a.level === 27 || a.level === 28) weaveSky(c, a, roll);
+    else cloudBridge(c, a, roll);
+    dais(c, a, a.level);
     c.restore();
     return;
   }
@@ -571,7 +696,72 @@ function relayLight(c: C, a: Arena, t: number) {
   c.restore();
 }
 
+let kite: Path2D | undefined;
+let kitePanels: Path2D | undefined;
+function weaveLight(c: C, a: Arena, t: number) {
+  const { w, h, x, y, rx, ry } = a;
+  const night = a.level === 28;
+  c.save();
+  c.beginPath();
+  c.ellipse(x, y, rx * 1.16, ry * 1.16, 0, 0, tau);
+  c.rect(0, 0, w, h);
+  c.clip('evenodd');
+  // Keep all moving streaks clear of the two lines players control.
+  if (night) {
+    for (let i = 0; i < 3; i++) {
+      const f = (t * .16 + i * .33) % 1;
+      if (f > .36) continue;
+      const px = w * (.36 + i * .31 - .63 * f);
+      const py = h * (.056 + .48 * f);
+      c.globalAlpha = sin(PI * f / .36) * .78;
+      const tail = c.createLinearGradient(px, py, px + .123 * w, py - .094 * h);
+      tail.addColorStop(0, '#eef8ff');
+      tail.addColorStop(1, '#7bbdff00');
+      c.beginPath();
+      c.moveTo(px, py);
+      c.lineTo(px + .123 * w, py - .094 * h);
+      c.strokeStyle = tail;
+      c.lineWidth = a.z * 1.5;
+      c.stroke();
+      glow(c, '#a9e4ffcc', px, py, 10 * a.z);
+      oval(c, '#fff', px, py, 1.5 * a.z);
+    }
+    c.globalAlpha = 1;
+  } else {
+    kite ??= new Path2D('M0-20L18-5L0 16L-18-5Z');
+    kitePanels ??= new Path2D('M0-17L16-5H0V13L-15-5H0Z');
+    for (const side of [-1, 1]) {
+      const phase = t * .85 + side;
+      const size = Math.min(h / 600, w / 745) * (side > 0 ? 1 : .68);
+      c.save();
+      c.translate(x + w * (side * .13 + .013 * sin(phase)), h * (.119 + .024 * cos(phase)));
+      c.scale(size * side, size);
+      c.rotate(.25 + .16 * sin(phase));
+      const sway = sin(phase * 2) * 6;
+      c.beginPath();
+      c.moveTo(0, 6);
+      c.quadraticCurveTo(-19, 19, sway, 29);
+      c.quadraticCurveTo(2 * sway + 19, 39, sway - 7, 51);
+      c.strokeStyle = '#b53350';
+      c.lineWidth = 2.8;
+      c.stroke();
+      c.fillStyle = '#fff3ce';
+      c.fill(kite);
+      c.fillStyle = '#a73353';
+      c.fill(kitePanels);
+      c.restore();
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    const u = (i * .371 + t * (.009 + .002 * i)) % 1;
+    cloud(c, (u * 1.52 - .26) * w, h * (.189 + .039 * i),
+      w * (.24 + .045 * i), h * (.016 + i * .006), night ? '#abd3ff46' : '#ffeed477');
+  }
+  c.restore();
+}
+
 export function paintLight(c: C, a: Arena, t: number) {
+  if (a.level === 27 || a.level === 28) return weaveLight(c, a, t);
   if (a.level === 25 || a.level === 26) return relayLight(c, a, t);
   const { h, w, x, y, rx, ry, z } = a;
   const night = a.level === 22 || a.level === 24;

@@ -367,9 +367,13 @@ function stageCards(
       ? (collected ? '已收集星星' : '尚未收集星星')
       : level.number === 23
         ? (collected ? '已零封紫狼' : '零封紫狼可摘星')
-        : level.relay
-          ? (collected ? '已完美接力' : '接力无失误且零封对手可摘星')
-          : (collected ? '已无伤通关' : '无伤通关可摘星');
+        : level.number === 27
+          ? (collected ? '已一网双擒' : '末波一网双擒可摘星')
+          : level.number === 28
+            ? (collected ? '已守住三灯' : '三灯全亮可摘星')
+            : level.relay
+              ? (collected ? '已完美接力' : '接力无失误且零封对手可摘星')
+              : (collected ? '已无伤通关' : '无伤通关可摘星');
     return `<button class="level-card feature-option" data-level-id="${level.id}" data-motion="${motion ?? ''}"${color}>
       <span class="level-heading">
         <span class="level-number">${level.number}</span>

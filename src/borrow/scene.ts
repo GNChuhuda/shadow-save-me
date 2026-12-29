@@ -16,6 +16,9 @@ import { anchor, bird, hunter, sprite } from './props';
 import { contestCollects, contestSpeed } from './contest';
 import { fieldFire, carriedFire } from './firelight';
 import { guardMark, relayField, relayFlame, relayShadow } from './relayLight';
+import { beaconAsh, beaconLight, beaconShadow } from './beacons';
+import { weaveField, weaveNet } from './weaveLight';
+import { armored, gapTarget } from './weave';
 import { wardLighting, wardDebris, whiteFox } from './shrine';
 import { echoLife, ghostPosition, inDark, wardAt, type Trick } from './deception';
 import {
@@ -40,12 +43,12 @@ function drawHunter(c: C, a: Arena, s: Duel, h: Hunter, hot: boolean, t: number)
     z = a.z;
   const wolf = h.kind === 'wolf',
     tone = wolf ? '#dfb0ff' : '#ff9c82';
-  const guard = !!s.relay && !wolf;
-  const shielded = s.trick
+  const guard = !!(s.relay || s.weave) && !wolf;
+  const shielded = s.weave ? armored(s.weave,h) : s.trick
     ? s.trick.lamps.some((l) => l.broken === null)
     : shield(h) && !s.light && !s.flight?.light;
   c.save();
-  if (h.phase === 'dash') {
+  if (h.phase === 'dash' && !s.weave) {
     for (let i = 1; i < 7; i++) {
       const tail = mix(p, map(a, h.from), i / 8);
       oval(c, tail, 19 * z, 7 * z, tone + '6b');
@@ -54,19 +57,25 @@ function drawHunter(c: C, a: Arena, s: Duel, h: Hunter, hot: boolean, t: number)
   const rim = hot ? mint : shielded ? '#e6d4ff' : tone;
   if (hot || h.phase === 'aim') glow(c, p, radius * a.rx, hot ? '#66ffd586' : tone + '70');
   if (!hot) c.setLineDash([4 * z, 5 * z]);
-  if (!guard && !(s.relay && !s.relay.stolen))
+  if (!s.weave && !guard && !(s.relay && !s.relay.stolen))
     oval(c, p, radius * a.rx, radius * a.ry, rim + (hot ? '42' : '20'), rim, hot ? 3 * z : 1.65 * z);
   c.setLineDash([]);
   c.translate(...p);
-  const focus = guard || h.phase === 'dash' || h.phase === 'aim'
+  if (guard && s.weave?.leap) c.translate(0, -Math.sin(s.weave.leap * Math.PI / 0.46) * z * 32);
+  const winding = h.phase === 'stun' && s.weave?.wall;
+  const focus = winding ? gapTarget(winding, h.last) : s.weave || guard || h.phase === 'dash' || h.phase === 'aim'
     ? h.lock
     : (s.relay ?? s.contest)?.goal ?? (wolf ? circle(s.angle) : avatar(s));
   const face = focus[0] < h.p[0] ? -1 : 1;
   c.scale(z * face, z);
-  if (guard) whiteFox(c, t, h.phase, false);
+  if (s.weave) c.scale(1.07,1.07);
+  if (guard) {
+    const stalking = s.weave && h.phase === 'dash' && !s.weave.leap;
+    whiteFox(c, t, s.weave?.feint ? 'feint' : stalking ? 'stalk' : h.phase, false);
+  }
   else if (s.trick) whiteFox(c, t, s.trick.feint ? 'feint' : h.phase, shielded);
-  else hunter(c, h.kind, t, h.phase, shielded);
-  if (hot) {
+  else hunter(c, h.kind, t, winding && h.timer < 0 ? 'stalk' : h.phase, shielded);
+  if (hot && !s.weave) {
     const y = -50 - 3 * Math.sin(t * 7);
     line(c, [-6, y], [0, y + 6], '#153245', 6);
     line(c, [0, y + 6], [6, y], '#153245', 6);
@@ -76,7 +85,7 @@ function drawHunter(c: C, a: Arena, s: Duel, h: Hunter, hot: boolean, t: number)
   c.restore();
 }
 function swallow(c: C, a: Arena, s: Duel, t: number, trail: boolean, alternate = false) {
-  const race = s.contest ?? s.relay;
+  const race = s.contest ?? s.relay ?? s.weave;
   const angle = alternate && race ? race.other : s.angle;
   const dir = alternate && race ? race.otherDir : s.dir;
   const sunbird = race && (race.selected === 'gold') !== alternate;
@@ -91,7 +100,7 @@ function swallow(c: C, a: Arena, s: Duel, t: number, trail: boolean, alternate =
   c.save();
   if (alternate) {
     c.globalAlpha = s.relay?.pass ? 0.66 : 0.84;
-    if (s.pin !== null && !s.relay?.pass) {
+    if (s.pin !== null && !s.relay?.pass && (!s.weave || (trail && s.weave.wall))) {
       c.setLineDash([4 * z, 7 * z]);
       line(c, map(a, avatar(s)), p, sunbird ? '#ffe299cc' : '#d7faffaa', 2.1 * z);
       c.setLineDash([]);
@@ -149,7 +158,7 @@ function thread(c: C, a: Arena, s: Duel, t: number, hot: boolean) {
           ? mint
           : s.light
             ? '#9bdfff'
-            : (s.contest ?? s.relay)?.selected === 'white'
+            : (s.contest ?? s.relay ?? s.weave)?.selected === 'white'
               ? '#e0ecff'
               : gold;
   glow(c, p, 35 * z, light + '79');
@@ -326,14 +335,21 @@ export function createCanvas(canvas: HTMLCanvasElement, level: Arena['level']) {
       paintLight(c, a, t);
       if (s.trick) wardLighting(c, a, s.trick.lamps, t, reduced);
       lightZone(c, a, s, t);
-      for (const h of s.foes) if (h.hp) cast(c, a, s, map(a, h.p), 46, t);
-      if (!s.flight) cast(c, a, s, map(a, s.relay?.pass ? relayShadow(s, s.relay.pass) : avatar(s)), 30, t);
+      const w = s.weave;
+      if (w?.defend) beaconLight(c, a, w.lights, t, reduced);
+      const shadow = (p: Point, size: number) => {
+        if (w?.defend) beaconShadow(c, a, w.lights, p, size, t);
+        else cast(c, a, s, map(a, p), size, t);
+      };
+      for (const h of s.foes) if (h.hp) shadow(h.p, 46);
+      if (!s.flight) shadow(s.relay?.pass ? relayShadow(s, s.relay.pass) : avatar(s), 30);
+      if (w) weaveField(c, a, s, w, t, trail, reduced);
       const pass = s.relay && relayField(c, a, s, s.relay, t, trail);
-      if (s.contest || s.relay) {
+      if (s.contest || s.relay || w) {
         if (s.contest) fieldFire(c, a, s, s.contest, t, trail);
         swallow(c, a, s, t, trail, true);
       }
-      if (!s.relay) {
+      if (!s.relay && !w) {
         for (const h of s.foes) telegraph(c, a, h, t, s.trick?.feint, !!s.trick);
       }
       swallow(c, a, s, t, trail);
@@ -341,12 +357,14 @@ export function createCanvas(canvas: HTMLCanvasElement, level: Arena['level']) {
       if (s.trick) illusion(c, a, s, s.trick, t, trail);
       for (const h of s.foes.filter((h) => h.hp > 0).sort((l, r) => l.p[1] - r.p[1]))
         drawHunter(c, a, s, h, ready.includes(h), t);
+      if (w) weaveNet(c, a, s, w, t, ready.length > 0, reduced);
       rebound(c, a, s, t, reduced);
       if (s.contest) carriedFire(c, a, s, s.contest, t, reduced);
       bursts(c, a, s, reduced);
       if (pass) guardMark(c, a, pass, t);
       if (s.relay) relayFlame(c, a, s, s.relay, t, reduced);
       if (s.trick) wardDebris(c, a, s.trick.lamps, t, reduced);
+      if (w?.defend) beaconAsh(c, a, w.lights, t, reduced);
     },
   };
 }

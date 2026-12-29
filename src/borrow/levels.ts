@@ -4,12 +4,13 @@ type Receiver = readonly [angle: number, direction: 1 | -1];
 
 export interface BorrowLevel {
   readonly id: string;
-  readonly number: 21 | 22 | 23 | 24 | 25 | 26;
+  readonly number: 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28;
   readonly name: string;
   readonly description: string;
   readonly speed: number;
   readonly pack: readonly { kind: Kind; hp: number; delay: number; at: Point }[];
   readonly light?: { start: number; speed: number; width: number };
+  readonly weave?: { readonly gold: number; readonly defend: boolean };
   readonly relay?: {
     readonly gold: number;
     readonly wolfSpeed: number;
@@ -80,6 +81,30 @@ export const borrowLevels: readonly BorrowLevel[] = [
     pack: [
       { kind: 'wolf', hp: 3, at: [0.16, 0.3], delay: 0.65 },
       { kind: 'fox', hp: 3, at: [-0.33, -0.48], delay: 0 },
+    ],
+  },
+  {
+    id: 'hunt27',
+    number: 27,
+    name: '织影',
+    description: '白燕织墙，逼紫狼绕行。换金乌，在两线交点张网，截住三波紫狼。',
+    speed: 1.04,
+    weave: { gold: -3.04, defend: false },
+    pack: [
+      { kind: 'wolf', hp: 2, at: [-0.85, 0.06], delay: 0.85 },
+      { kind: 'wolf', hp: 2, at: [0.82, -0.34], delay: 1.16 },
+    ],
+  },
+  {
+    id: 'hunt28',
+    number: 28,
+    name: '弃影',
+    description: '白狐越墙诱你收网，紫狼趁隙冲灯。撑过三波，至少保住两盏灯。',
+    speed: 1.09,
+    weave: { gold: -3.22, defend: true },
+    pack: [
+      { kind: 'wolf', hp: 2, at: [-0.82, 0.26], delay: 2.35 },
+      { kind: 'fox', hp: 2, at: [-0.8, -0.45], delay: 0.92 },
     ],
   },
 ];
