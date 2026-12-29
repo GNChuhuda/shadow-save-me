@@ -14,6 +14,8 @@ import {
 import { changePhase, finaleField, finaleOverlay, finalStroke, skyBoss } from './finaleLight';
 import { finishing } from './finale';
 import { huntImpact } from './huntLight';
+import { bossMarks } from './bossMarks';
+import type { BossWarning } from './bossWarnings';
 import { finaleEnding } from './finaleEnding';
 import { paintLight, paintScenery, type Arena } from './scenery';
 import { anchor, bird, hunter, sprite } from './props';
@@ -343,7 +345,7 @@ export function createCanvas(canvas: HTMLCanvasElement, level: Arena['level']) {
   resize();
   return {
     resize,
-    draw(s: Duel, t: number, trail: boolean, reduced: boolean) {
+    draw(s: Duel, t: number, trail: boolean, reduced: boolean, warnings: BossWarning[]) {
       if (!a) return;
       if (reduced) t = 0;
       const ready = targets(s);
@@ -405,6 +407,7 @@ export function createCanvas(canvas: HTMLCanvasElement, level: Arena['level']) {
           huntImpact(c, a, s, f, reduced);
         }
         c.restore();
+        if (f.phase) bossMarks(c, a, s, f, reduced, warnings);
         changePhase(c, a, f, reduced);
         finalStroke(c, a, s, f, reduced);
         if (f.phase === 3 && f.ending) finaleEnding(c, a, t, f.ending, reduced);

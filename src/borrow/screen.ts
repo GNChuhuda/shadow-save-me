@@ -1,6 +1,7 @@
 import './borrow.css';
 import { bossMeter, chapterStats, updateBossMeter } from './finaleHud';
-import { huntHistory, huntHud, huntTip, mountHuntHud } from './huntHud';
+import { damageHistory, damageHud, damageTip, mountDamageHud } from './damageHud';
+import { bossWarnings, type BossWarning } from './bossWarnings';
 import {
   busy,
   cutPoint,
@@ -91,13 +92,13 @@ function weaveHelp(defend: boolean) {
   `;
 }
 
-function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean) {
+function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean, page = s.finale!.phase) {
   const f = s.finale!,
     won = s.mode === 'win',
     result = kind === 'result',
     help = kind === 'help';
   const title = help
-    ? titles[f.phase] + '玩法'
+    ? titles[page] + '玩法'
     : !result
       ? '已暂停'
       : won
@@ -106,9 +107,7 @@ function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean)
           : '借刃破阵'
         : s.life
           ? '灯火尽灭'
-          : f.phase
-            ? '小影被捕'
-            : '生命耗尽';
+          : '生命耗尽';
   const detail = [
     [
       '白线横切狼的路线时织墙。墙只能拦狼，红线倒数三秒后才会斩下。',
@@ -116,31 +115,36 @@ function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean)
       '狐狼同来时，织墙后先换金乌再折返。菱形罩住它们时收网，撤墙后影斩仍会落下。',
     ],
     [
-      '小影钉在原地，等红爪锁定。白燕织墙脱身，让三秒后的斩击打中落地的爪。',
-      '紫色虚爪会重新锁定。羽箭瞄准的是飞鸟，看落点决定是否折返。',
-      '三次破甲后进入下一阶段。每段都能重试。',
+      '钉住小影等红爪锁定，织墙飞出红圈。让三秒后的影斩击中落地的巨爪，破甲三次。',
+      '紫色虚爪只会重新锁定。飞羽瞄准白燕，鸟旁亮起红色叹号时折返。',
     ],
     [
-      '白燕击中携火狼，金乌自动接应。看白狐的红爪落点，折返改道。',
-      '携火飞到暗灯旁点亮。青灯封住袭灯狼，金灯驱走白狐，赤灯阻止吞火。',
-      '红环收拢时，空中的火会被吞掉。白燕也能击退扑向亮灯的狼。',
+      '白燕拔钉击中携火狼，金乌接火。红爪挡路时折返，接住后飞到暗灯旁点亮。',
+      '青灯封狼，金灯驱狐，赤灯阻止吞火。狼扑灭灯台只影响点灯进度。',
     ],
     [
-      '白燕织墙。三秒后分身在圆心对面重演你的动作。避开紫色镜斩，留下黑墙。',
-      '换金乌，让金线穿过黑墙。折返留下虚影，把核心引入菱形，再收网。',
-      '换白燕，让白线穿过被困的核心，拔钉终结。小心分身复制的网。',
+      '织墙三秒后，分身在对面斩下并留下黑墙。换金乌让金线穿墙，折返诱核心入网。',
+      '收网缚住核心后，换白燕让白线穿过它，再拔钉。缚住期间暗月倒数暂停。',
     ],
-  ][f.phase];
+  ][page];
+  const rules = [
+    '紫狼冲出右门、红线斩中小影、巨眼倒数归零，各扣 1 点。每波首次倒数 9 秒，之后每次 4.6 秒。灯灭不扣血，全灭则失败。',
+    '巨爪抓到小影、红线斩中小影（含两端）、飞羽击中白燕，各扣 1 点。',
+    '灵火落地、被白狐截走或被无相吞掉，各扣 1 点。夺火限时 12 秒，接火后点灯限时 9 秒。超时扣 1 点，之后每 6 秒再扣 1 点。',
+    '镜斩命中、落入紫网、核心反震或暗月侵蚀各扣 1 点。黑墙在场时别用白线穿过未缚核心。暗月首次倒数 13.5 秒，之后每次 9 秒。',
+  ];
+  const tabs =
+    help && f.phase
+      ? '<nav class="br-stages" aria-label="查看各阶段玩法">' +
+        [1, 2, 3]
+          .map((n) => `<button data-b="stage-${n}" aria-pressed="${n === page}">第 ${n} 阶段</button>`)
+          .join('') +
+        '</nav>'
+      : '';
   const summary = f.phase
     ? '第 ' + f.phase + ' 阶段 · ' + titles[f.phase]
     : '第 ' + f.wave + ' 波 · 余灯 ' + f.lights.filter((l) => l.out === null).length;
   const starGoal = f.phase ? '从头连续无伤通关' : '末波一斩双破';
-  const tips = [
-    f.phase ? '' : huntTip(s, f),
-    '红爪锁定后尽快织墙',
-    '先点青灯可以保住其余灯',
-    '折返诱核心，再借黑墙收网',
-  ];
   const primary = (key: string, text: string) =>
     '<button data-b="' + key + '" class="br-main">' + text + '</button>';
   const retry =
@@ -153,11 +157,12 @@ function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean)
     '</small><h2 id="br-title">' +
     title +
     '</h2>' +
+    tabs +
     (help
       ? detail.map((v, i) => '<p>' + icon((['pin', 'turn', 'hit'] as const)[i]) + v + '</p>').join('') +
-        (f.phase
-          ? ''
-          : '<p class="br-hunt-rules">紫狼冲出右门、红线斩中小影、巨眼倒数归零，各扣 1 点。每波首次倒数 9 秒，之后每次 4.6 秒。灯灭不扣血，全灭则失败。</p>') +
+        '<p class="br-hunt-rules">' +
+        rules[page] +
+        '</p>' +
         '<p>' +
         icon('star') +
         starGoal +
@@ -168,9 +173,9 @@ function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean)
           ' 秒　·　' +
           (won ? (star ? '★ ' : '☆ ') + starGoal : summary) +
           '</p>' +
-          (won ? (f.phase ? chapterStats() : '') : '<p>' + tips[f.phase] + '</p>')
+          (won ? (f.phase ? chapterStats() : '') : '<p>' + damageTip(s, f) + '</p>')
         : '<p>' + summary + '　·　' + Math.floor(s.time) + ' 秒</p>') +
-    (!f.phase && !help ? huntHistory(f) : '') +
+    (help ? '' : damageHistory(f)) +
     '<div>' +
     (result
       ? '<button data-b="levels">选关</button>' +
@@ -181,9 +186,8 @@ function finaleDialog(s: Duel, kind: 'pause' | 'help' | 'result', star: boolean)
             ? '<button data-b="guide">看演示 · 31 秒</button>'
             : ''
           : '<button data-b="reset">从头重来</button>' +
-            (f.phase > 1
-              ? '<button data-b="checkpoint">本段重试</button>'
-              : '<button data-b="help">玩法</button>')) +
+            (f.phase > 1 ? '<button data-b="checkpoint">本段重试</button>' : '') +
+            '<button data-b="help">玩法</button>') +
         primary('close', s.mode === 'ready' ? '知道了' : '继续')) +
     '</div>'
   );
@@ -193,7 +197,7 @@ function markup(l: BorrowLevel) {
   const race = l.number === 23 || !!l.relay;
   const trick = l.number === 24;
   const special = race || trick || !!l.weave || l.number >= 29;
-  const left = l.number === 29 ? '生命' : l.weave ? '波次' : race ? '左台' : '小影';
+  const left = l.number >= 29 ? '生命' : l.weave ? '波次' : race ? '左台' : '小影';
   const right =
     l.number >= 29
       ? '<div><b>波次</b><span>' + marks(3) + '</span></div>'
@@ -217,7 +221,8 @@ function markup(l: BorrowLevel) {
  <section class="br-frame">
  <canvas aria-label="${l.description}"></canvas>
  <div class="br-dial"><b>${left}</b><span>${marks(3)}</span></div>
- ${l.number === 30 ? bossMeter() : l.number === 29 ? huntHud() : ''}
+ ${l.number === 30 ? bossMeter() : ''}
+ ${l.number >= 29 ? damageHud(l.number === 30) : ''}
  <div class="br-foes">${right}</div>
  ${l.relay ? '<div class="br-pass-meter" hidden><span>接火</span><i></i></div>' : ''}
  </section>
@@ -254,7 +259,7 @@ export function mountBorrow(
   const controller = new AbortController(),
     options = { signal: controller.signal };
   const life = [...shell.querySelectorAll<HTMLElement>('.br-dial span,.br-foes span')];
-  const updateHuntHud = level.number === 29 ? mountHuntHud(frame) : null;
+  const updateDamage = level.number >= 29 ? mountDamageHud(frame) : null;
   const needle = btn('pin'),
     needlePath = needle.querySelector('path')!;
   needlePath.setAttribute('d', icons.play);
@@ -262,6 +267,7 @@ export function mountBorrow(
     clock = find('.br-clock'),
     value = find('.br-clock span');
   let arena = createDuel(level);
+  let warnings: BossWarning[] = [];
   let trail = loadTrailEnabled(),
     timer = 0,
     raf = 0,
@@ -292,13 +298,15 @@ export function mountBorrow(
     const wall = weave?.wall;
     const f = s.finale;
     const guide = f?.phase === 0 ? huntGuide(s, f) : undefined;
+    warnings = f?.phase ? bossWarnings(s, f) : [];
+    const priority = warnings.find((w) => w.hint && w.tone === 'danger') ?? warnings.find((w) => w.hint);
     const resetting = !!s.relay?.reset || !!weave?.reset || !!(f && playing && busy(f));
     const canEnd = f?.phase === 3 && (finishing(s, f) || goldReady(s, f));
     const lighting = f?.phase === 2 && s.relay?.carrying;
     const canLight = !!(f && lighting && nearSeal(s, f) >= 0);
     if (f) {
       if (f.phase) updateBossMeter(root, f.phase, progressLeft(f));
-      else updateHuntHud?.(s, f);
+      updateDamage?.(s, f, warnings);
       const right = find('.br-foes b'),
         label = ['波次', '影甲', '暗灯', '核心'][f.phase];
       if (right.textContent !== label) right.textContent = label;
@@ -306,7 +314,10 @@ export function mountBorrow(
         'br-switch',
         guide
           ? guide.action === 'turn'
-          : playing && trail && /折返 · 在交点|折返躲避|错过 · 试试折返/.test(hint(s, trail))
+          : playing &&
+              (priority?.mark === 'bird' ||
+                priority?.mark === 'landing' ||
+                (trail && /折返 · 在交点/.test(hint(s, trail))))
       );
     }
     if (meter) {
@@ -327,7 +338,7 @@ export function mountBorrow(
     // Catching the fox alone would remove the wall in front of a charging wolf.
     const expose =
       defend && weave?.wave !== 2 && caught.length === 1 && caught[0].kind === 'fox' && s.foes[0].hp > 0;
-    const warning = !!risky || expose;
+    const warning = !!risky || expose || warnings.some((w) => w.riskyRelease);
     if (weave) {
       const learning = weave.wave === (weave.defend ? 1 : 2);
       btn('turn').classList.toggle('br-switch', (trail || learning) && turnCue(s, weave));
@@ -472,10 +483,13 @@ export function mountBorrow(
       el.setAttribute('aria-label', label);
       [...el.children].forEach((mark, index) => mark.classList.toggle('empty', index >= n));
     }
-    const msg = guide?.msg ?? hint(s, trail);
+    const msg = priority?.hint ?? guide?.msg ?? hint(s, trail);
     if (note.textContent !== msg) note.textContent = msg;
-    note.classList.toggle('br-good', guide ? !!guide.action : hit && !warning);
-    note.classList.toggle('br-danger', warning || !!guide?.danger);
+    note.classList.toggle(
+      'br-good',
+      guide ? !!guide.action : hit && !warning && priority?.tone !== 'danger'
+    );
+    note.classList.toggle('br-danger', warning || !!guide?.danger || priority?.tone === 'danger');
     clock.classList.toggle('lit', starred());
     const time = (finished() ? seconds(s) : Math.floor(s.time)) + ' 秒';
     if (value.textContent !== time) value.textContent = time;
@@ -489,7 +503,7 @@ export function mountBorrow(
       btn(id).setAttribute('aria-pressed', String(on));
   }
   function paint() {
-    scene.draw(arena, dt, trail, reduced.matches);
+    scene.draw(arena, dt, trail, reduced.matches, warnings);
   }
   function pause(kind: 'pause' | 'help' | 'result') {
     previous = 0;
@@ -656,6 +670,12 @@ export function mountBorrow(
       sound.play('undo');
       sync();
       paint();
+      return;
+    }
+    if (dialog.open && arena.finale?.phase && /^stage-[123]$/.test(key)) {
+      const page = Number(key.slice(-1)) as 1 | 2 | 3;
+      find('.br-dialog').innerHTML = finaleDialog(arena, 'help', starred(), page);
+      find(`dialog [data-b="${key}"]`).focus({ preventScroll: true });
       return;
     }
     if (key === 'guide' && dialog.open && arena.finale?.phase === 0) {

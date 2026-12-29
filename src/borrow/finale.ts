@@ -22,9 +22,26 @@ export type Stage = 0 | 1 | 2 | 3;
 export type Chord = { a: Point; b: Point };
 export type Seam = Chord & { left: number };
 export type Blade = Seam & { black?: boolean };
-export type HuntDamage = { kind: 'wolf' | 'slash' | 'eye'; at: number; p: Point; wave: number };
+export type DamageKind =
+  | 'wolf'
+  | 'slash'
+  | 'eye'
+  | 'claw'
+  | 'feather'
+  | 'devoured'
+  | 'block'
+  | 'fall'
+  | 'stealTimeout'
+  | 'lightTimeout'
+  | 'mirrorSlash'
+  | 'mirrorNet'
+  | 'recoil'
+  | 'eclipse';
+export type Wound = { kind: DamageKind; phase: Stage; at: number; p: Point; wave: number };
 export const delay = 3;
-const slashRadius = 0.145;
+export const slashRadius = 0.145;
+export const clawRadius = 0.31;
+export const featherRadius = 0.38;
 export const titles = ['借刃', '万影围猎', '吞火之夜', '三步后的我'];
 export const sockets = [Math.PI, -1.07, 1.07];
 export const opening = 1.25;
@@ -44,7 +61,7 @@ export interface Finale extends Birds {
   ending: number;
   rest: number;
   blades: Blade[];
-  wounds: HuntDamage[];
+  wounds: Wound[];
   wall?: Seam;
   net?: { p: Point; left: number };
   lure?: { p: Point; left: number };
@@ -60,6 +77,7 @@ export interface Finale extends Birds {
   repeat: number;
   raid: number;
   raidTarget: number;
+  lampLostAt?: number;
   hunger: number;
   round: number;
   core: Point;
@@ -165,6 +183,7 @@ function enter(s: Duel, f: Finale) {
     f.hunger = 6.7;
     f.raid = 11.4;
     f.raidTarget = -1;
+    f.lampLostAt = undefined;
     f.round = 0;
     nextEmber(s, f);
   } else {
@@ -184,6 +203,7 @@ export function retryStage(s: Duel) {
   if (!f || f.phase < 2) return;
   s.mode = 'ready';
   s.life = 3;
+  f.wounds = [];
   s.bursts = [];
   s.sounds = [];
   f.clean = false;
@@ -208,13 +228,13 @@ export function body(s: Duel) {
     ? mix(s.flight.from, s.flight.to, ease(clamp(s.flight.t / flyTime)))
     : circle(s.pin ?? s.angle);
 }
-export function hurt(s: Duel, f: Finale, p: Point, msg: string, cause?: HuntDamage['kind']) {
+export function hurt(s: Duel, f: Finale, p: Point, msg: string, cause: DamageKind) {
   if (s.mode !== 'play' || s.invincible > 0 || busy(f)) return;
   f.clean = false;
   s.invincible = 1.12;
   s.life--;
-  // A kill can replace the notice on this same frame. Keep confirmed hits across waves.
-  if (!f.phase && cause) f.wounds.push({ kind: cause, at: s.time, p, wave: f.wave });
+  // Only record a confirmed loss of life. A kill or phase change can replace the notice immediately.
+  f.wounds.push({ kind: cause, phase: f.phase, at: s.time, p, wave: f.wave });
   effect(s, 'hurt', p);
   say(s, msg, 1.08);
   if (!s.life) {
@@ -277,6 +297,13 @@ function bait(s: Duel, f: Finale) {
   f.lure = { p, left: f.phase === 3 ? 3.1 : 2.25 };
   effect(s, 'shine', p);
 }
+export function recoilRisk(s: Duel, f: Finale) {
+  if (f.phase !== 3 || f.bound || !f.echo.wall || f.selected !== 'white' || s.pin === null) return false;
+  const from = circle(s.pin),
+    to = circle(s.angle);
+  return dist(from, to) >= 0.25 && project(from, to, f.core).distance < 0.14;
+}
+
 function release(s: Duel, f: Finale, from: Point, to: Point) {
   const white = f.selected === 'white',
     cut = cutPoint(s, f);
@@ -295,8 +322,8 @@ function release(s: Duel, f: Finale, from: Point, to: Point) {
       f.echo.wall = undefined;
       effect(s, 'hit', cut);
     } else if (white) {
-      if (!f.bound && project(from, to, f.core).distance < 0.14 && f.echo.wall) {
-        hurt(s, f, f.core, '核心反震 · 先借黑墙收网');
+      if (recoilRisk(s, f)) {
+        hurt(s, f, f.core, '核心反震 · 先借黑墙收网', 'recoil');
       }
       f.wall = { ...chord, left: 3 };
     } else if (!cut) {
@@ -501,6 +528,13 @@ function hunt(s: Duel, f: Finale, dt: number) {
 export function clawTime(f: Finale) {
   return f.early >= 2 ? 2.55 : 2.28;
 }
+export function featherRisk(s: Duel, f: Finale) {
+  return (
+    f.attack === 'feather' &&
+    !!f.target &&
+    dist(f.target, circle(s.angle + s.dir * contestSpeed(s, f) * f.timer)) < featherRadius
+  );
+}
 const hold = 1.78;
 function pursue(s: Duel, f: Finale, dt: number) {
   f.timer -= dt;
@@ -546,10 +580,11 @@ function pursue(s: Duel, f: Finale, dt: number) {
     f.strike = 0.01;
     f.timer = hold;
     effect(s, 'break', f.target!);
-    if (dist(f.target!, body(s)) < 0.31) hurt(s, f, body(s), '巨爪命中 · 锁定后织墙脱身');
+    if (dist(f.target!, body(s)) < clawRadius) hurt(s, f, body(s), '巨爪命中 · 锁定后织墙脱身', 'claw');
   } else {
     effect(s, 'steal', f.target!);
-    if (dist(f.target!, circle(s.angle)) < 0.38) hurt(s, f, circle(s.angle), '飞羽击落飞鸟 · 看准落点');
+    if (dist(f.target!, circle(s.angle)) < featherRadius)
+      hurt(s, f, circle(s.angle), '飞羽命中白燕 · 留意紫圈', 'feather');
     f.attack = null;
     f.timer = 1.28;
   }
@@ -656,6 +691,7 @@ function sealsStep(s: Duel, f: Finale, dt: number) {
       raider.p = mix(raider.from, raider.lock, clamp(1 - f.raid / 3.65));
       if (f.raid <= 0) {
         f.lights[f.raidTarget].out = 10;
+        f.lampLostAt = s.time;
         if (f.raidTarget === 2) f.hunger = 6.7;
         effect(s, 'break', raider.lock);
         say(s, '狼袭熄灯 · 点青灯可封狼', 1.2);
@@ -669,8 +705,8 @@ function sealsStep(s: Duel, f: Finale, dt: number) {
   f.timer -= dt;
   if (p) {
     stepPass(s, r, p, dt);
-    if (r.mistakes) {
-      const miss = p.result!;
+    if (r.mistakes && p.result && p.result.kind !== 'catch') {
+      const miss = p.result;
       hurt(
         s,
         f,
@@ -679,7 +715,8 @@ function sealsStep(s: Duel, f: Finale, dt: number) {
           ? '无相吞火 · 避开红环'
           : miss.kind === 'block'
             ? '白狐截火 · 折返改落点'
-            : '丢失灵火 · 留意接火点'
+            : '丢失灵火 · 留意接火点',
+        p.result.kind
       );
       f.rest = 1.04;
     } else if (r.carrying) {
@@ -688,7 +725,13 @@ function sealsStep(s: Duel, f: Finale, dt: number) {
     }
   } else {
     if (f.timer <= 0) {
-      hurt(s, f, body(s), r.carrying ? '灯火将熄 · 尽快点灯' : '紫狼反扑 · 尽快接火');
+      hurt(
+        s,
+        f,
+        body(s),
+        r.carrying ? '点灯超时 · 飞到暗灯旁点亮' : '夺火超时 · 白燕瞄准紫狼',
+        r.carrying ? 'lightTimeout' : 'stealTimeout'
+      );
       f.timer = 6;
     }
     const tick = dt * (r.carrying && nearSeal(s, f) >= 0 ? 0.54 : relayTargets(s, r).length ? 0.44 : 1);
@@ -716,7 +759,7 @@ function stepMirror(s: Duel, f: Finale, dt: number) {
   f.timer -= dt;
   if (f.timer <= 0) {
     f.timer = 9;
-    hurt(s, f, body(s), '暗月侵蚀 · 尽快缚住核心');
+    hurt(s, f, body(s), '暗月侵蚀 · 尽快缚住核心', 'eclipse');
   }
 }
 
@@ -883,7 +926,7 @@ export function huntGuide(s: Duel, f: Finale): HuntGuide {
 
 export function finaleHint(s: Duel, f: Finale, trail: boolean): string {
   if (f.phase === 0) return huntGuide(s, f).msg;
-  if (s.mode === 'loss') return '小影被捕';
+  if (s.mode === 'loss') return '生命耗尽';
   if (s.mode === 'win' || f.ending) return '天亮了';
   if (f.transition) return f.phase === 1 ? '影甲尽碎 · 三灯待燃' : '三灯封印 · 对影而战';
   if (s.mode === 'ready' || f.intro < 1) {
@@ -929,11 +972,7 @@ export function finaleHint(s: Duel, f: Finale, trail: boolean): string {
   const blade = f.blades.find((b) => b.left > 0);
   if (f.attack === 'feint') return '虚爪 · 等它重新锁定';
   if (f.attack === 'feather')
-    return trail &&
-      f.target &&
-      dist(f.target, circle(s.angle + s.dir * contestSpeed(s, f) * f.timer)) < 0.38
-      ? '飞羽预判 · 折返躲避'
-      : '羽箭锁定飞鸟 · 留意紫圈';
+    return trail && featherRisk(s, f) ? '飞羽预判 · 折返躲避' : '羽箭锁定飞鸟 · 留意紫圈';
   if (blade && f.attack === 'claw') return '离开红线 · 让巨爪吃下影斩';
   if (s.pin === null) return '钉住小影 · 引爪锁定';
   if (f.attack === 'claw') return f.strike ? '巨爪已落 · 等下一次' : '红爪锁定 · 织墙脱身';

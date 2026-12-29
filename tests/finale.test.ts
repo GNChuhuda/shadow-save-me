@@ -13,14 +13,18 @@ import {
   body,
   cutPoint,
   eyeRemaining,
+  featherRisk,
   finishing,
   finaleStar,
   goldReady,
   huntGuide,
   progressLeft,
+  recoilRisk,
   retryStage,
 } from '../src/borrow/finale';
 import { opposite } from '../src/borrow/mirror';
+import { bossWarnings } from '../src/borrow/bossWarnings';
+import { damageHistory, damageTip } from '../src/borrow/damageHud';
 import { borrowLevels } from '../src/borrow/levels';
 
 type Input = [number, Command];
@@ -253,6 +257,44 @@ describe('30 蚀日', () => {
     expect(s.finale!.phase).toBe(3);
     expect(progressLeft(s.finale!)).toBe(0);
     expect(finaleStar(s, s.finale!)).toBe(true);
+    expect(s.finale!.wounds).toEqual([]);
+  });
+  it('巨爪打小影，飞羽打飞鸟，分别记录受击位置', () => {
+    const s = start();
+    const p = body(s);
+    advance(s, 8.35);
+    expect(featherRisk(s, s.finale!)).toBe(true);
+    expect(bossWarnings(s, s.finale!)).toMatchObject([{ mark: 'bird', tone: 'danger' }]);
+    advance(s, 1.15);
+    expect(s.life).toBe(1);
+    expect(s.finale!.wounds).toMatchObject([
+      { phase: 1, kind: 'claw', p },
+      { phase: 1, kind: 'feather' },
+    ]);
+    expect(dist(s.finale!.wounds[1].p, p)).toBeGreaterThan(1);
+    const dodge = play(start(), [[8.35, 'turn']], 8.35);
+    expect(featherRisk(dodge, dodge.finale!)).toBe(false);
+    expect(bossWarnings(dodge, dodge.finale!)).toMatchObject([{ tone: 'safe' }]);
+    advance(dodge, 1.15);
+    expect(dodge.finale!.wounds).toMatchObject([{ kind: 'claw' }]);
+  });
+  it('最后一斩破甲时也会误伤，跨阶段保留扣血记录，本段重试才清空', () => {
+    const s = play(start(), [...boss.slice(0, 7), [18.01, 'pin']], 35.2);
+    const f = s.finale!;
+    expect(f.phase).toBe(2);
+    expect(s.life).toBe(1);
+    expect(f.wounds).toMatchObject([
+      { phase: 1, kind: 'slash' },
+      { phase: 2, kind: 'stealTimeout' },
+    ]);
+    expect(f.wounds[0].at).toBeCloseTo(20.64, 1);
+    expect(f.wounds[1].at).toBeGreaterThan(34);
+    expect(damageHistory(f)).toMatch(/第 1 阶段.*红线斩中小影.*第 2 阶段.*夺火超时/);
+    expect(damageTip(s, f)).toContain('拔钉传火');
+    retryStage(s);
+    expect(damageHistory(f)).toBe('');
+    expect(s.life).toBe(3);
+    expect(f.wounds).toEqual([]);
   });
   it('只在巨爪落地后破甲，出爪前的影斩无效', () => {
     const early = play(start(), [[1.8, 'pin']], 5);
@@ -307,6 +349,32 @@ describe('30 蚀日', () => {
     const caught = play(checkpoint(2), [...alt, [18.62, 'turn']], 21.25);
     expect(caught.life).toBe(2);
     expect(caught.finale!.transition).toBe(0);
+    expect(caught.finale!.wounds).toMatchObject([{ phase: 2, kind: 'block' }]);
+  });
+  it('夺火与点灯各有期限，传火途中不显示超时预警', () => {
+    const s = checkpoint(2);
+    const warnings = () => bossWarnings(s, s.finale!);
+    expect(warnings()).toMatchObject([{ label: '夺火倒数', left: 12 }]);
+    advance(s, 1.9);
+    act(s, 'pin');
+    expect(warnings()).toMatchObject([{ label: '金乌接火', tone: 'safe' }]);
+    advance(s, 1.75);
+    expect(warnings()[0].label).toBe('点灯倒数');
+    expect(warnings()[0].left).toBeCloseTo(9, 0);
+    advance(s, 8.3);
+    expect(warnings()[0].tone).toBe('danger');
+    advance(s, 0.85);
+    expect(warnings()[0].left).toBeCloseTo(5.8, 0);
+    expect(s.life).toBe(2);
+  });
+  it('灵火落地和接火后未及时点灯是不同的伤害', () => {
+    const dropped = play(checkpoint(2), [[8.1, 'pin']], 12);
+    expect(dropped.finale!.wounds).toMatchObject([{ phase: 2, kind: 'fall' }]);
+    const held = play(checkpoint(2), [[1.9, 'pin']], 5);
+    expect(held.relay!.carrying).toBe(true);
+    expect(held.finale!.wounds).toEqual([]);
+    advance(held, 10);
+    expect(held.finale!.wounds).toMatchObject([{ phase: 2, kind: 'lightTimeout' }]);
   });
   it('不封青灯，突袭的紫狼可以熄灭已点亮的灯', () => {
     const s = play(start(), boss.slice(0, 10), 38);
@@ -315,6 +383,21 @@ describe('30 蚀日', () => {
     advance(s, 3.1);
     expect(s.finale!.lights[1].out).not.toBeNull();
     expect(s.finale!.raidTarget).toBe(-1);
+    expect(s.life).toBe(3);
+    expect(s.finale!.wounds).toEqual([]);
+  });
+  it('在拔钉前区分白狐守点、可以接火和红环会吞火，赤灯点亮后不再误报', () => {
+    const s = checkpoint(2);
+    const f = s.finale!;
+    advance(s, 1.48);
+    expect(bossWarnings(s, f).some((w) => w.label === '白狐守落点')).toBe(true);
+    advance(s, 0.42);
+    expect(bossWarnings(s, f).some((w) => w.riskyRelease)).toBe(false);
+    f.hunger = 1.1;
+    expect(bossWarnings(s, f).some((w) => w.riskyRelease)).toBe(true);
+    f.lights[2].out = null;
+    expect(bossWarnings(s, f).some((w) => w.riskyRelease)).toBe(false);
+    expect(f.wounds).toEqual([]);
   });
   it('吞火只影响正在空中飞行的灵火，赤灯亮起后不再吞火', () => {
     const s = play(
@@ -327,10 +410,13 @@ describe('30 蚀日', () => {
     );
     const f = s.finale!;
     f.hunger = 0.05;
+    expect(bossWarnings(s, f)).toMatchObject([{ mark: 'fire', tone: 'danger' }]);
     advance(s, 0.1);
     expect(s.relay!.pass?.result?.kind).toBe('devoured');
+    expect(f.wounds).toEqual([]);
     advance(s, 0.7);
     expect(s.life).toBe(2);
+    expect(f.wounds).toMatchObject([{ phase: 2, kind: 'devoured' }]);
     const lit = play(
       checkpoint(2),
       [
@@ -343,6 +429,55 @@ describe('30 蚀日', () => {
     lit.finale!.hunger = 0.05;
     advance(lit, 1.5);
     expect(lit.relay!.carrying).toBe(true);
+  });
+  it('提前预警飞行中的镜斩，折返后解除警告，继续显示暗月倒数', () => {
+    const s = play(checkpoint(3), [[4.97, 'pin']], 6.9);
+    const f = s.finale!;
+    expect(bossWarnings(s, f)).toMatchObject([{ mark: 'body', tone: 'danger' }, { label: '暗月侵蚀' }]);
+    advance(s, 0.2);
+    act(s, 'turn');
+    expect(bossWarnings(s, f).some((w) => w.mark === 'body')).toBe(false);
+    advance(s, 1.2);
+    expect(f.wounds).toEqual([]);
+  });
+  it('分身镜斩命中后，保护期内的暗月侵蚀不再记伤', () => {
+    const s = play(checkpoint(3), [[4.97, 'pin']], 7.94);
+    const f = s.finale!;
+    f.timer = 0.12;
+    advance(s, 0.3);
+    expect(f.timer).toBeGreaterThan(8);
+    expect(s.life).toBe(2);
+    expect(f.wounds).toMatchObject([{ phase: 3, kind: 'mirrorSlash' }]);
+    expect(f.wounds[0].at).toBeCloseTo(7.97, 1);
+  });
+  it('分身复制的捕获网和白燕提前击中核心的反震分别记伤', () => {
+    const net = play(
+      checkpoint(3),
+      [
+        [2.7, 'pin'],
+        [4.95, 'special'],
+        [5.85, 'pin'],
+      ],
+      9
+    );
+    for (let t = 0; t < 45; t++) {
+      expect(bossWarnings(net, net.finale!).some((w) => w.mark === 'body')).toBe(true);
+      advance(net, 1 / 50);
+    }
+    advance(net, 0.5);
+    expect(net.finale!.wounds).toMatchObject([{ phase: 3, kind: 'mirrorNet' }]);
+    const recoil = play(
+      checkpoint(3),
+      [
+        [0.2, 'pin'],
+        [0.95, 'pin'],
+      ],
+      3.5
+    );
+    expect(recoilRisk(recoil, recoil.finale!)).toBe(true);
+    expect(recoil.finale!.wounds).toEqual([]);
+    act(recoil, 'pin');
+    expect(recoil.finale!.wounds).toMatchObject([{ phase: 3, kind: 'recoil' }]);
   });
   it('分身重演三秒前的折返、换鸟、钉住和飞行位置，复制的墙绕圆心旋转半周', () => {
     const s = checkpoint(3),
@@ -390,6 +525,7 @@ describe('30 蚀日', () => {
     act(s, 'special');
     advance(s, 2.55);
     expect(f.echo.net!.p).toEqual(opposite(net.p));
+    expect(bossWarnings(s, f).some((w) => w.label === '暗月侵蚀')).toBe(false);
     expect(s.life).toBe(3);
     expect(finishing(s, f)).toBe(true);
     act(s, 'pin');
@@ -413,5 +549,8 @@ describe('30 蚀日', () => {
     act(s, 'pin');
     advance(s, 40);
     expect(s.mode).toBe('loss');
+    expect(f.wounds.map((w) => w.kind)).toEqual(['eclipse', 'eclipse', 'eclipse']);
+    expect(f.wounds[0].at - t).toBeCloseTo(13.5, 1);
+    expect(f.wounds[2].at - f.wounds[1].at).toBeCloseTo(9, 1);
   });
 });

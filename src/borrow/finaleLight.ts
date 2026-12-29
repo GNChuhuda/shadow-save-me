@@ -3,7 +3,7 @@ import { beaconLight } from './beacons';
 import { eclipseArt } from './eclipseArt';
 import { circle, clamp, mix, tau, type Duel } from './engine';
 import {
-  titles, body, clawTime, cutPoint, delay, finishing, goldReady, finaleTargets, type Finale,
+  titles, body, clawTime, clawRadius, featherRadius, cutPoint, delay, finishing, goldReady, finaleTargets, type Finale,
 } from './finale';
 import { huntField, huntOverlay } from './huntLight';
 import type { Point } from './levels';
@@ -48,7 +48,8 @@ function warning(c: C, a: Arena, f: Finale, t: number) {
   const sky: Point = [a.x, a.h * 0.2];
   line(c, sky, p, tone + 'aa', z * 2);
   if (!feint) c.setLineDash([]);
-  oval(c, p, a.rx * (feather ? 0.38 : 0.31), a.ry * (feather ? 0.38 : 0.31), tone + '35', tone, 2 * z);
+  const radius = feather ? featherRadius : clawRadius;
+  oval(c, p, a.rx * radius, a.ry * radius, tone + '35', tone, 2 * z);
   glow(c, p, 50 * z, tone + '8c');
   c.setLineDash([]);
   const q = mix(sky, p, 1 - u ** 2);

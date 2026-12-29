@@ -1,4 +1,4 @@
-import { body, hurt, delay, type Chord, type Finale, type Seam } from './finale';
+import { body, hurt, delay, slashRadius, type Chord, type Finale, type Seam } from './finale';
 import { effect, type Duel } from './engine';
 import { project } from './contest';
 import { inNet } from './weave';
@@ -24,6 +24,7 @@ export interface EchoHistory {
   wall?: Seam;
   net?: { p: Point; left: number };
 }
+export const mirrorNetDuration = 1.3;
 export const opposite = (p: Point): Point => [-p[0], -p[1]];
 export function mirror(): EchoHistory {
   return { samples: [], actions: [] };
@@ -56,10 +57,11 @@ export function replayShadow(s: Duel, f: Finale, dt: number) {
     if (event.kind === 'wall') {
       e.wall = { a, b, left: 6.5 };
       f.blades.push({ a, b, black: true, left: 0 });
-      if (project(a, b, body(s)).distance < 0.145) hurt(s, f, body(s), '镜斩命中 · 避开紫线');
+      if (project(a, b, body(s)).distance < slashRadius)
+        hurt(s, f, body(s), '镜斩命中 · 避开紫线', 'mirrorSlash');
     } else if (event.center) {
-      e.net = { p: opposite(event.center), left: 1.3 };
+      e.net = { p: opposite(event.center), left: mirrorNetDuration };
     }
   }
-  if (e.net && inNet(body(s), e.net.p)) hurt(s, f, body(s), '避开分身的捕获网');
+  if (e.net && inNet(body(s), e.net.p)) hurt(s, f, body(s), '避开分身的捕获网', 'mirrorNet');
 }
