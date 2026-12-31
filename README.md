@@ -8,11 +8,11 @@
 
 第四章「影市」中，引灯人与影子共用五张双面牌。从下一轮打出另一面开始，逐步学习存影、续影、隔轮出牌，最后对阵会随胜负换相的夜市之主。
 
-主线 40 关、星盘番外和「影团团」分别记录进度或最高分。星盘沿用原来的存档，时间剧场、借影和影市分别记录通关和摘星。第一关的行为基准仍是 `three_steps_behind_me_level1_v2.html`。
+主线 40 关、星盘番外、「缝光」和「影团团」分别记录进度或最高分。星盘沿用原来的存档，时间剧场、借影和影市分别记录通关和摘星。第一关的行为基准仍是 `three_steps_behind_me_level1_v2.html`。
 
 ## 在线游玩
 
-[主菜单](https://gnchuhuda.github.io/shadow-save-me/) · [第一章](https://gnchuhuda.github.io/shadow-save-me/?level=1) · [小游戏](https://gnchuhuda.github.io/shadow-save-me/?mini=orbit)
+[主菜单](https://gnchuhuda.github.io/shadow-save-me/) · [第一章](https://gnchuhuda.github.io/shadow-save-me/?level=1) · [缝光](https://gnchuhuda.github.io/shadow-save-me/?mini=thread) · [影团团](https://gnchuhuda.github.io/shadow-save-me/?mini=drops) · [星盘](https://gnchuhuda.github.io/shadow-save-me/?mini=orbit)
 
 - **时间剧场**　[11 借肩](https://gnchuhuda.github.io/shadow-save-me/?level=11) · [12 乘风](https://gnchuhuda.github.io/shadow-save-me/?level=12) · [13 双轨](https://gnchuhuda.github.io/shadow-save-me/?level=13) · [14 回传](https://gnchuhuda.github.io/shadow-save-me/?level=14) · [15 引雷](https://gnchuhuda.github.io/shadow-save-me/?level=15)
 - **进阶演出**　[16 踏潮](https://gnchuhuda.github.io/shadow-save-me/?level=16) · [17 折光](https://gnchuhuda.github.io/shadow-save-me/?level=17) · [18 织桥](https://gnchuhuda.github.io/shadow-save-me/?level=18) · [19 逆流](https://gnchuhuda.github.io/shadow-save-me/?level=19) · [20 合奏](https://gnchuhuda.github.io/shadow-save-me/?level=20)
@@ -79,6 +79,7 @@ src/
 │  ├─ backdrop.ts          # 钟楼城市和风车夜景
 │  ├─ scaffold.ts          # 平台和建筑
 │  └─ theater.css          # 桌面和触屏布局
+├─ thread/                 # 缝光跟游、围莲、双环和湖面绘制
 ├─ drops/                  # 影团团物理、绘制和触控操作
 ├─ market/                 # 第四章 · 影市
 │  ├─ levels.ts / engine.ts # 双面牌、留影、判印、胜负和提示
@@ -168,7 +169,8 @@ tests/
 ├─ levelSelect.test.ts     # 关卡排列、旧存档与摘星统计
 ├─ controls.test.ts        # 手机长按按钮防误触
 ├─ music.test.ts           # 按关卡切换配乐、循环与静音
-├─ drops.test.ts           # 影团团镜像、计时与计分
+├─ thread.test.ts          # 缝光延迟、结莲、双环与计分
+├─ drops.test.ts           # 影团团镜像、回声、滚动与计分
 ├─ marketLate.test.ts      # 33–40 关穷举与摘星路线
 ├─ market.test.ts          # 影市穷举、判印预览与最短回合
 ├─ borrow.test.ts          # 实时交锋、回弹命中与破盾判定
@@ -324,9 +326,21 @@ tests/
 
 数字键 1–5 选牌，↑ ↓ 选面，空格出牌，Z 悔牌，I 提示，P 牌谱，R 重来，H 玩法。提示只预选下一手，不会自动出牌。通关记录保留最少轮数，摘星单独保存。
 
+## 小游戏 · 缝光
+
+[直接游玩](https://gnchuhuda.github.io/shadow-save-me/?mini=thread)　拖动金鱼，或用方向键、WASD 游动。紫色影鱼沿着 1.6 秒前的水痕跟游。两鱼间的实线扫过金萤就能得分并补充流光，虚线标出影鱼将要游过的路线。2.6 秒内连续捕萤可以提高倍率，最高 6 倍。
+
+- **围莲**　沿着粉莲绕一圈，在水痕消失前回到自己的轨迹上。成功获得 350 分乘以当前倍率，补 6 点流光，清除所有墨刺。
+- **双鱼归位**　先从紫环游过，再游到金环停住。影鱼经过紫环时，若金鱼还在金环里，就能获得 600 分乘以当前倍率，补 8 点流光。光环存在 10 秒，错过可以继续游。
+- **收线**　红刺亮满一圈后，实线碰到它会损失 3 点流光并中断连捕。停下等影鱼靠近可以收短实线，太短时也无法捕萤。
+
+每 25 秒提升一段难度，到第六段后可以继续挑战，直到流光耗尽。按 P 暂停，切到后台会自动暂停。最高分在本机独立保存。
+
 ## 小游戏 · 影团团
 
-[直接投放](https://gnchuhuda.github.io/shadow-save-me/?mini=drops)　拖动瞄准、松手投放，或用左右键和空格。影子在 0.65 秒后从镜像位置投下同级团子。同级碰撞升阶，两个最高阶团子相碰消除。金边和紫边合成得 1.5 倍分，1.3 秒内连续合成的连击倍率最高 8 倍。在金色区域内让本体和影子合成，得 3 倍分和一颗星，金色区域随即换边。攒满三颗后，点「清场」或按 S 消除最高的三个团子。越过虚线后有 2.5 秒补救。按 P 暂停，切换到后台也会暂停。本地最高分独立保存。
+[直接投放](https://gnchuhuda.github.io/shadow-save-me/?mini=drops)　拖动瞄准，停稳松手直投，横向甩出则带着旋转落地。键盘用左右键瞄准，空格直投，A / D 左右甩投。默认 0.65 秒后，紫影从镜像位置反向投出同级团子。第一投后可点「回声」或按 E 让下一颗紫影重放上一颗金团的起点、等级和甩速。回声用掉后，再完成两次普通投放即可恢复。
+
+同级碰撞升阶，两个最高阶团子相碰消除。金边和紫边合成得 1.5 倍分，1.3 秒内连续合成的连击倍率最高 8 倍。在金色区域内让本体和影子合成，得 3 倍分和一颗星，金色区域随即换边。攒满三颗后，点「清场」或按 S 消除最高的三个团子。越过虚线后有 2.5 秒补救。按 P 暂停，切换到后台也会暂停。本地最高分独立保存。
 
 ## 小游戏 · 星轨与影弦
 

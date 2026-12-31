@@ -52,7 +52,7 @@
   width: min(
     100%,
     490px,
-    calc((100svh - 219px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.6716)
+    calc((100svh - 241px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.6716)
   );
   min-width: min(286px, 100%);
   display: grid;
@@ -226,8 +226,41 @@
   white-space: nowrap;
   pointer-events: none;
 }
+.dd-dock {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+}
+.dd-recall {
+  min-height: 44px;
+  min-width: 70px;
+  padding: 4px 9px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  border-radius: 15px;
+  background: linear-gradient(#745cba, #44397f);
+  border-color: #c1adff;
+  font-size: 13px;
+}
+.dd-recall:disabled {
+  opacity: 0.75;
+  background: #35294c;
+}
+.dd-recall[aria-pressed='true'] {
+  background: linear-gradient(#f1dcff, #cda4ff);
+  color: #341957;
+  box-shadow: 0 0 14px #dfb9ff88;
+}
+.dd-recall canvas {
+  width: 26px;
+  height: 26px;
+}
 .dd-message {
-  font-size: 14px;
+  flex: 1;
+  font-size: clamp(12px, 3vw, 14px);
   font-weight: 700;
   line-height: 22px;
   text-align: center;
@@ -308,7 +341,7 @@
     min-width: 0;
     width: min(
       100%,
-      calc((100svh - 183px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.6716)
+      calc((100svh - 199px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.6716)
     );
   }
   .dd header {
@@ -359,7 +392,8 @@
   .dd-hud {
     grid-row: 3;
   }
-  .dd-message {
+  .dd-dock {
+    grid-column: 1;
     grid-row: 4;
     font-size: 12px;
   }

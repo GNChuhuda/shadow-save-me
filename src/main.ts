@@ -8,6 +8,7 @@ import { bridgeAxis, getTurn } from './core/rules';
 import { findShortestSolution } from './core/solver';
 import type { Direction, GameState } from './core/types';
 import { getLevel, levels } from './levels';
+import { mountThread } from './thread/screen';
 import { mountDrops } from './drops/screen';
 import { marketLevels } from './market/levels';
 import { mountMarket } from './market/screen';
@@ -83,6 +84,11 @@ function openMenu(): void {
   void showMenuScene();
 }
 
+function openThread(): void {
+  leaveLevel();
+  removeGameControls = mountThread(root, sound, openMiniGames);
+}
+
 function openDrops(): void {
   leaveLevel();
   removeGameControls = mountDrops(root, sound, openMiniGames);
@@ -90,7 +96,7 @@ function openDrops(): void {
 
 function openMiniGames(): void {
   leaveLevel();
-  showMiniGames(root, { onBack: openMenu, onSelect: startLevel, onDrops: openDrops }, loadProgress());
+  showMiniGames(root, { onBack: openMenu, onSelect: startLevel, onDrops: openDrops, onThread: openThread }, loadProgress());
 }
 
 function openLevelSelect(focusId?: string): void {
@@ -422,6 +428,7 @@ const entrance = mini === null
   ? campaign.find(level => String(level.number) === (oldRail ? '13' : requested))
   : orbitLevels.find((_, index) => String(index + 1) === mini);
 if (entrance) startLevel(entrance.id);
+else if (mini === 'thread') openThread();
 else if (mini === 'drops') openDrops();
 else if (mini !== null) openMiniGames();
 else openMenu();

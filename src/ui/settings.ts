@@ -29,6 +29,15 @@ function write(key: string, value: string): void {
   }
 }
 
+export function loadThreadBest(): number {
+  const n = Number(read('thread-best'));
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+}
+
+export function saveThreadBest(score: number): void {
+  if (Number.isSafeInteger(score) && score > loadThreadBest()) write('thread-best', String(score));
+}
+
 export function loadDropsBest(): number {
   const n = Number(read('drops-best'));
   return Number.isSafeInteger(n) && n > 0 ? n : 0;

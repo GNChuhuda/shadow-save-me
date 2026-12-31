@@ -123,9 +123,9 @@ export function stamp(
   c.restore();
 }
 
-export function badge(canvas: HTMLCanvasElement, level: number) {
+export function badge(canvas: HTMLCanvasElement, level: number, shadow = false) {
   canvas.width = canvas.height = 96;
-  stamp(canvas.getContext('2d')!, level, false, 48, 48, 48);
+  stamp(canvas.getContext('2d')!, level, shadow, 48, 48, 48);
 }
 
 export interface Flash {
@@ -133,7 +133,28 @@ export interface Flash {
   time: number;
 }
 export const HEAD = 36;
-function ribbon(c: Brush, x: number, r: number, color: string) {
+function ribbon(c: Brush, x: number, r: number, color: string, vx = 0) {
+  if (vx !== 0) {
+    c.beginPath();
+    c.moveTo(x, 0);
+    c.setLineDash([4, 6]);
+    let v = vx,
+      y = 0,
+      vy = 95;
+    for (let step = 0; step < 110; step++) {
+      v *= 0.998;
+      x += v / 120;
+      vy += 1650 / 120;
+      y += vy / 120;
+      if (x < r || x > WIDTH - r || y > HEIGHT - r) break;
+      c.lineTo(x, y);
+    }
+    c.strokeStyle = color;
+    c.lineWidth = 2;
+    c.stroke();
+    c.setLineDash([]);
+    return;
+  }
   const g = c.createLinearGradient(x, 0, x, HEIGHT);
   g.addColorStop(0, color + '40');
   g.addColorStop(1, color + '04');
@@ -148,7 +169,15 @@ function ribbon(c: Brush, x: number, r: number, color: string) {
   c.stroke();
   c.setLineDash([]);
 }
-export function draw(c: Brush, game: DropGame, aim: number, flashes: Flash[], quiet: boolean) {
+export function draw(
+  c: Brush,
+  game: DropGame,
+  aim: number,
+  flashes: Flash[],
+  quiet: boolean,
+  flick = 0,
+  recall = false
+) {
   c.setTransform(c.canvas.width / WIDTH, 0, 0, c.canvas.height / (HEIGHT + HEAD), 0, 0);
   c.clearRect(0, 0, WIDTH, HEIGHT + HEAD);
   c.save();
@@ -163,14 +192,14 @@ export function draw(c: Brush, game: DropGame, aim: number, flashes: Flash[], qu
     sparkle(c, x, y, i % 4 ? 1.4 : 3.3, i % 2 ? '#c7deff' : '#ffcf9d');
   }
   c.globalAlpha = 1;
-  const x = game.clampX(aim),
-    rx = WIDTH - x;
+  const { x, shadowX: rx, shadowLevel, shadowVx, vx } = game.getPreview(aim, flick, recall);
+  const sr = RADII[shadowLevel];
   const r = RADII[game.current];
   const shadow = game.pending;
   if (game.ready) {
-    ribbon(c, rx, r, '#cb94ff');
-    ribbon(c, x, r, '#ffde8d');
-    stamp(c, game.current, true, rx, 0, r);
+    ribbon(c, rx, sr, recall ? '#edafff' : '#cb94ff', shadowVx);
+    ribbon(c, x, r, '#ffde8d', vx);
+    stamp(c, shadowLevel, true, rx, 0, sr);
     if (Math.abs(rx - x) < r * 1.8) {
       c.strokeStyle = '#dcc7ff';
       c.lineWidth = 2;
@@ -181,7 +210,7 @@ export function draw(c: Brush, game: DropGame, aim: number, flashes: Flash[], qu
     stamp(c, game.current, false, x, 0, r);
   } else if (shadow) {
     const radius = RADII[shadow.level];
-    ribbon(c, shadow.x, radius, '#cb94ff');
+    ribbon(c, shadow.x, radius, '#cb94ff', shadow.vx);
     stamp(c, shadow.level, true, shadow.x, 0, radius);
     c.strokeStyle = '#d7aaff';
     c.lineWidth = 2.5;
@@ -208,10 +237,10 @@ export function draw(c: Brush, game: DropGame, aim: number, flashes: Flash[], qu
     c.textAlign = 'center';
     c.fillStyle = '#f6eaff';
     c.font = 'bold 18px system-ui';
-    c.fillText('左右拖动，松手投下', 180, 192);
+    c.fillText('轻点直投，横甩滚动', 180, 192);
     c.font = '14px system-ui';
     c.fillStyle = '#cec5ee';
-    c.fillText('紫影在另一侧跟投，同级碰撞就合成', 180, 219);
+    c.fillText('紫影镜像跟投 · 同级碰撞就合成', 180, 219);
     stamp(c, 0, false, 115, 273, 18, -0.22);
     stamp(c, 0, true, 159, 273, 18, 0.22);
     stroke(c, 'M188 273H207M201 267L207 273 201 279', '#f4d699', 2);
@@ -219,7 +248,18 @@ export function draw(c: Brush, game: DropGame, aim: number, flashes: Flash[], qu
   }
   for (const b of game.balls) {
     const scale = b.age < 0.22 && !quiet ? 1 + 0.13 * Math.sin((b.age / 0.22) * Math.PI) : 1;
-    stamp(c, b.level, b.shadow, b.x, b.y, b.r * scale, Math.sin(b.angle * 0.5) * 0.42);
+    if (!quiet && Math.abs(b.vx) > 42) {
+      c.save();
+      c.globalAlpha = Math.min(0.42, Math.abs(b.vx) / 480);
+      stroke(
+        c,
+        `M${b.x} ${b.y} l${-b.vx * 0.16} ${-b.vy * 0.075}`,
+        b.shadow ? '#b994ff' : '#ffdfa6',
+        b.r * 0.72
+      );
+      c.restore();
+    }
+    stamp(c, b.level, b.shadow, b.x, b.y, b.r * scale, quiet ? 0 : b.angle);
   }
   for (const { event: e, time } of flashes) {
     const u = Math.min(1, (game.time - time) / 0.86);

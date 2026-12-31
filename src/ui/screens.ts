@@ -8,10 +8,11 @@ import { theaterLevels, type TheaterLevel } from '../theater/levels';
 import { concertArtwork } from './concertArtwork';
 import { borrowArtwork, borrowEmblem } from './borrowArtwork';
 import { dropsArtwork } from './dropsArtwork';
+import { threadArtwork } from './threadArtwork';
 import { marketArtwork, marketEmblem } from './marketArtwork';
 import { getMechanisms, mechanismKey } from './mechanisms';
 import { routeBadges } from './routes';
-import { loadDropsBest, type LevelProgress } from './settings';
+import { loadDropsBest, loadThreadBest, type LevelProgress } from './settings';
 
 export interface MenuCallbacks {
   readonly onStart: () => void;
@@ -496,9 +497,20 @@ export function showLevelSelect(
   }
 }
 
+function arcadeCard(id: 'thread' | 'drops', title: string, tagline: string, score: number, artwork: string) {
+  return `<button class="arcade-game" id="start-${id}" type="button">
+    <span class="arcade-label">无尽挑战</span>
+    <strong>${title}</strong>
+    <span class="arcade-tagline">${tagline}</span>
+    <span class="arcade-record">最高分 <b>${score.toLocaleString('zh-CN')}</b></span>
+    <span class="arcade-start">开始游戏 <span aria-hidden="true">↗</span></span>
+    ${artwork}
+  </button>`;
+}
+
 export function showMiniGames(
   root: HTMLElement,
-  callbacks: LevelSelectCallbacks & { readonly onDrops?: () => void },
+  callbacks: LevelSelectCallbacks & { readonly onDrops?: () => void; readonly onThread?: () => void },
   progress: Readonly<Record<string, LevelProgress>>,
 ): void {
   root.innerHTML = `
@@ -508,14 +520,10 @@ export function showMiniGames(
         <h1>小游戏</h1>
       </div>
       <div class="select-panel">
-        ${callbacks.onDrops ? `<button id="start-drops" type="button">
-          <span class="drops-label">无尽挑战</span>
-          <strong>影团团</strong>
-          <span class="drops-tagline">镜像落子 · 连锁合成</span>
-          <span class="drops-record">最高分 <b>${loadDropsBest().toLocaleString('zh-CN')}</b></span>
-          <span class="drops-start">开始游戏 <span aria-hidden="true">↗</span></span>
-          ${dropsArtwork}
-        </button>` : ''}
+        <div class="arcade-games">
+          ${callbacks.onThread ? arcadeCard('thread', '缝光', '影线捕萤 · 回头打结', loadThreadBest(), threadArtwork) : ''}
+          ${callbacks.onDrops ? arcadeCard('drops', '影团团', '镜像与回声 · 连锁合成', loadDropsBest(), dropsArtwork) : ''}
+        </div>
         <div class="topline orbit-group">
           <h2 id="orbit-title">${starEmblem}星轨与影弦</h2>
           ${progressSummary(orbitLevels, progress, '番外')}
@@ -541,6 +549,7 @@ export function showMiniGames(
       </div>
     </main>
   `;
+  if (callbacks.onThread) root.querySelector('#start-thread')?.addEventListener('click', callbacks.onThread);
   if (callbacks.onDrops) root.querySelector('#start-drops')?.addEventListener('click', callbacks.onDrops);
   bindLevelCards(root, callbacks);
 }

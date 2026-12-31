@@ -14,7 +14,7 @@ import {
 
 function piece(id: number, level: number, x: number, shadow = false): Ball {
   const r = RADII[level];
-  return { x, y: HEIGHT - r, id, level, r, vx: 0, vy: 0, age: 1, angle: 0, shadow };
+  return { x, y: HEIGHT - r, id, level, r, vx: 0, vy: 0, age: 1, angle: 0, omega: 0, shadow };
 }
 
 function tower() {
@@ -48,6 +48,101 @@ describe('影团团', () => {
     g.step(COOLDOWN - DELAY);
     expect(g.ready).toBe(true);
     expect(g.warning).toBe(0);
+  });
+
+  it('直投带自旋，触地后滚动减速直至停止，正中直投仍可合影', () => {
+    const g = new DropGame(10);
+    g.drop(30);
+    const a = g.balls[0];
+    g.step(DELAY);
+    expect(a.x).toBe(30);
+    expect(a.angle).toBeGreaterThan(0);
+    expect(g.balls[1].omega).toBeLessThan(0);
+    g.step(0.5);
+    expect(a.vx).toBeGreaterThan(0);
+    expect(a.omega * a.r).toBeCloseTo(a.vx);
+    g.step(3);
+    expect(a.x).toBeGreaterThan(45);
+    expect(g.balls[1].x).toBeCloseTo(WIDTH - a.x);
+    const stopped = { ...a };
+    g.step(1);
+    expect(a).toMatchObject({ x: stopped.x, angle: stopped.angle, vx: 0, omega: 0 });
+    const center = new DropGame(10);
+    center.drop(WIDTH / 2);
+    center.step(2);
+    expect(center.balls).toHaveLength(1);
+    expect(center.score).toBe(15);
+  });
+
+  it('甩投预览和镜像完全一致，回声锁定上次本体的起点、方向和等级', () => {
+    const g = new DropGame(1);
+    expect(g.canRecall).toBe(false);
+    const first = g.getPreview(-50, 1.5, true);
+    expect(first.recall).toBe(false);
+    expect(first.vx).toBe(g.getPreview(-50, 1).vx);
+    expect(first.vx).toBeGreaterThan(0);
+    expect(first.shadowVx).toBe(-first.vx);
+    expect(g.previous).toBeNull();
+    g.drop(-50, 1);
+    g.step(DELAY);
+    expect(g.balls[0].x).toBeGreaterThan(first.x);
+    expect(g.balls[1]).toMatchObject({ x: first.shadowX, vx: first.shadowVx });
+    g.step(COOLDOWN - DELAY);
+    const next = g.getPreview(200, -0.5, true);
+    expect(next).toMatchObject({
+      shadowX: first.x,
+      shadowLevel: first.level,
+      shadowVx: first.vx,
+      recall: true,
+    });
+    expect(next.level).not.toBe(first.level);
+    expect(g.recharge).toBe(0);
+    g.drop(200, -0.5, true);
+    expect(g.pending).toMatchObject({ x: first.x, level: first.level, vx: first.vx });
+    expect(g.drop(300)).toBe(false);
+    expect(g.recharge).toBe(2);
+    expect(g.previous).toEqual({ x: 200, level: next.level, vx: next.vx });
+    g.step(DELAY);
+    expect(g.balls.at(-1)).toMatchObject({ x: first.x, level: first.level, vx: first.vx, shadow: true });
+    for (let i = 1; i >= 0; i--) {
+      g.step(1);
+      expect(g.getPreview(120, 0, true)).toMatchObject({ recall: false, shadowX: WIDTH - 120 });
+      g.drop(120, 0, true);
+      expect(g.recharge).toBe(i);
+    }
+    g.step(1);
+    expect(g.canRecall).toBe(true);
+    expect(g.getPreview(100, 0, true).shadowX).toBe(120);
+  });
+
+  it('斜向接触时旋转会传给另一颗球', () => {
+    const g = new DropGame(8);
+    const a = { ...piece(1, 0, 100), y: 220, vx: 100, omega: 8 };
+    const b = { ...piece(2, 1, 129), y: 220 };
+    g.balls.push(a, b);
+    g.step(1 / 120);
+    expect(a.omega).toBeLessThan(7);
+    expect(b.omega).toBeLessThan(0);
+    expect(b.vx).toBeGreaterThan(0);
+    expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeCloseTo(a.r + b.r);
+  });
+
+  it('多层堆叠静止后，挤压不会让它们原地自旋', () => {
+    const g = new DropGame(1);
+    for (let n = 0; n < 26; n++) {
+      g.drop((n * 173) % WIDTH, Math.sin(n * 3), n % 3 === 1);
+      g.step(1.3);
+    }
+    g.step(8);
+    expect(g.over).toBe(false);
+    const poses = g.balls.map((b) => ({ ...b }));
+    g.step(1);
+    expect(g.balls.length).toBe(poses.length);
+    g.balls.forEach((b, i) => {
+      expect(b.angle).toBeCloseTo(poses[i].angle, 2);
+      expect(b.x).toBeCloseTo(poses[i].x, 1);
+      expect(b.y).toBeCloseTo(poses[i].y, 1);
+    });
   });
 
   it('十次投放包含全部起手等级，固定种子和输入不受刷新率影响', () => {

@@ -1,0 +1,323 @@
+.pond {
+  --cream: #ffecbc;
+  --aqua: #93f9dc;
+  isolation: isolate;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  font-variant-numeric: tabular-nums;
+  color: #dff5ec;
+  background:
+    radial-gradient(ellipse at 20% 18%, #154752 0, transparent 53%),
+    radial-gradient(ellipse at 95% 85%, #322e5a, transparent 53%), #061526;
+  padding: max(9px, env(safe-area-inset-top)) max(11px, env(safe-area-inset-right))
+    max(9px, env(safe-area-inset-bottom)) max(11px, env(safe-area-inset-left));
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  overflow: clip;
+}
+.pond:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 35% 15%, #fbeba66e 1px, transparent 1.8px),
+    radial-gradient(circle at 15% 70%, #b5ffea52 1px, transparent 1.4px);
+  background-size:
+    153px 129px,
+    231px 258px;
+}
+.pond-game {
+  display: grid;
+  gap: 9px;
+  width: min(
+    100%,
+    516px,
+    calc((100svh - 224px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.70588)
+  );
+  min-width: 0;
+}
+.pond header,
+.pond-hud,
+.pond-meter,
+.pond footer,
+.pond nav {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.pond header {
+  justify-content: space-between;
+}
+.pond h1 {
+  margin: 0 auto 0 5px;
+  font:
+    700 27px/1.1 'STSong',
+    'SimSun',
+    serif;
+  color: var(--cream);
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+}
+.pond h1:after {
+  content: '✦';
+  font-size: 15px;
+  color: var(--aqua);
+  vertical-align: 5px;
+}
+.pond button {
+  display: grid;
+  place-items: center;
+  border: 1px solid #8ecaba62;
+  background: linear-gradient(#184052, #082238);
+  color: #ebfffa;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 5px 9px;
+  border-radius: 50%;
+}
+.pond button:hover {
+  border-color: var(--aqua);
+}
+.pond button[aria-pressed='false'] {
+  color: #98a6b8;
+  position: relative;
+}
+.pond button[aria-pressed='false']:before {
+  content: '';
+  position: absolute;
+  width: 25px;
+  height: 2px;
+  background: #d49574;
+  transform: rotate(-45deg);
+}
+.pond button svg {
+  width: 21px;
+  height: 21px;
+}
+.pond-hud {
+  justify-content: space-between;
+  padding: 0 6px;
+}
+.pond-hud span,
+.pond-meter span {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  color: #b3dad8;
+  display: block;
+  white-space: nowrap;
+}
+.pond-hud b {
+  color: var(--cream);
+  font:
+    700 clamp(22px, 3.35svh, 31px)/1.05 Georgia,
+    serif;
+}
+.pond-hud > div:nth-child(2) b {
+  color: #e2f2f4;
+}
+.pond-streak {
+  position: relative;
+  min-width: 70px;
+  padding-bottom: 3px;
+}
+.pond-streak em {
+  font: bold 15px Georgia;
+  color: var(--aqua);
+  margin-left: 10px;
+}
+.pond-streak i,
+.pond-meter i {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-origin: left;
+  border-radius: 20px;
+}
+.pond-streak i {
+  top: auto;
+  height: 2px;
+  background: var(--aqua);
+}
+.pond-meter {
+  padding: 0 6px;
+  gap: 12px;
+}
+.pond-meter > div {
+  position: relative;
+  height: 6px;
+  background: #719bb129;
+  border-radius: 10px;
+  flex: 1;
+}
+.pond-meter i {
+  background: linear-gradient(90deg, #60e1db, #ffdf8c);
+  box-shadow: 0 0 11px #5cf3ea6b;
+}
+.pond-meter strong {
+  min-width: 22px;
+  color: var(--cream);
+  font-size: 15px;
+  text-align: center;
+}
+.pond-meter .low i {
+  background: #ff8185;
+}
+.pond-meter .low + strong {
+  color: #ff9798;
+}
+.pond-lake {
+  isolation: isolate;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 360/510;
+  border-radius: 29px;
+  margin: 1px 0;
+  box-shadow:
+    0 0 0 2px #152733,
+    0 0 0 3px #d9b879c9,
+    0 10px 38px #020a1e77;
+}
+.pond-lake:after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 4px;
+  border-radius: 26px;
+  box-shadow: inset 0 0 32px #04112779;
+  border: 1px solid #f8e0a631;
+}
+.pond canvas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  touch-action: none;
+  cursor: crosshair;
+}
+.pond footer {
+  font-size: 14px;
+  min-height: 32px;
+  justify-content: space-between;
+  padding: 2px 5px 0;
+}
+.pond-tip {
+  color: #e1f8ed;
+  font-weight: 550;
+}
+.pond-lotus {
+  color: #ffc7e4;
+  font-size: 17px;
+  white-space: nowrap;
+}
+.pond-lotus b {
+  font: 700 17px Georgia;
+}
+.pond dialog {
+  width: min(370px, 94vw);
+  padding: 22px;
+  max-height: 92svh;
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  border: 1px solid #e8c88c9e;
+  border-radius: 24px;
+  box-shadow: 0 14px 52px #010c1db0;
+  background: linear-gradient(155deg, #153d4a, #0d2039);
+  color: #ddf7f0;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.pond dialog::backdrop {
+  background: #010b20a9;
+  backdrop-filter: blur(5px);
+}
+.pond h2,
+.pond dialog b {
+  color: var(--cream);
+}
+.pond h2 {
+  font:
+    700 24px 'STSong',
+    'SimSun',
+    serif;
+  margin: 0 0 15px;
+}
+.pond dialog strong {
+  font-size: 27px;
+  color: var(--aqua);
+}
+.pond dialog p {
+  margin: 10px 0;
+}
+.pond nav {
+  margin-top: 15px;
+}
+.pond nav button {
+  border-radius: 14px;
+  font-size: 15px;
+  flex: 1;
+}
+.pond nav button:last-child {
+  background: linear-gradient(#ffe8b2, #eab46e);
+  color: #322235;
+}
+@media (max-height: 710px) {
+  .pond-game {
+    gap: 6px;
+    width: min(
+      100%,
+      calc((100svh - 188px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.70588)
+    );
+  }
+  .pond h1 {
+    font-size: 21px;
+    letter-spacing: 0.05em;
+  }
+  .pond h1:after {
+    display: none;
+  }
+  .pond header {
+    gap: 4px;
+  }
+  .pond footer {
+    font-size: 12px;
+  }
+  .pond dialog {
+    padding: 15px;
+  }
+}
+@media (orientation: landscape) and (max-height: 710px) {
+  .pond-game {
+    width: auto;
+    grid-template-columns: min(47vw, 330px) min(44vw, calc((100svh - 28px) * 0.70588));
+    column-gap: 24px;
+    row-gap: 14px;
+    grid-template-rows: 1fr auto auto auto auto 1fr;
+  }
+  .pond-lake {
+    grid-column: 2;
+    grid-row: 1/7;
+  }
+  .pond header {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .pond-hud {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .pond-meter {
+    grid-column: 1;
+    grid-row: 4;
+  }
+  .pond footer {
+    grid-column: 1;
+    grid-row: 5;
+  }
+}

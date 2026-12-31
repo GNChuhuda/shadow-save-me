@@ -7,23 +7,32 @@ import { showLevelSelect, showMainMenu, showMiniGames } from '../src/ui/screens'
 
 const ids = (html: string) => [...html.matchAll(/data-level-id="([^"]+)"/g)].map(match => match[1]);
 
-it('影团团单独展示本地最高分，保留两关星盘番外和通关进度', () => {
-  const getItem = vi.fn((key: string) => key === 'shadow-save-me:drops-best' ? '12345' : null);
+it('缝光排在影团团前，独立计分，保留两关星盘番外和通关进度', () => {
+  const scores = new Map([['shadow-save-me:thread-best', '6789'], ['shadow-save-me:drops-best', '12345']]);
+  const getItem = vi.fn((key: string) => scores.get(key) ?? null);
   vi.stubGlobal('localStorage', { getItem });
   try {
+    const onThread = vi.fn();
     const onDrops = vi.fn();
+    const threadListener = vi.fn();
     const addEventListener = vi.fn();
     const root = {
       innerHTML: '',
-      querySelector: (id: string) => id === '#start-drops' ? { addEventListener } : null,
+      querySelector: (id: string) => id === '#start-thread' ? { addEventListener: threadListener }
+        : id === '#start-drops' ? { addEventListener } : null,
       querySelectorAll: () => [],
     } as unknown as HTMLElement;
-    showMiniGames(root, { onBack: vi.fn(), onSelect: vi.fn(), onDrops }, {
+    showMiniGames(root, { onBack: vi.fn(), onSelect: vi.fn(), onDrops, onThread }, {
       level11: { completed: true, bestTurns: 4 },
     });
+    expect(threadListener).toHaveBeenCalledWith('click', onThread);
     expect(addEventListener).toHaveBeenCalledWith('click', onDrops);
-    expect(root.innerHTML).toContain('镜像落子 · 连锁合成');
-    expect(root.innerHTML).toContain('最高分 <b>12,345</b>');
+    const [thread, drops] = root.innerHTML.split('id="start-drops"');
+    expect(thread).toContain('id="start-thread"');
+    expect(thread).toContain('影线捕萤 · 回头打结');
+    expect(thread).toContain('最高分 <b>6,789</b>');
+    expect(drops).toContain('镜像与回声 · 连锁合成');
+    expect(drops).toContain('最高分 <b>12,345</b>');
     expect(root.innerHTML).toContain('番外 1 / 2');
     expect(ids(root.innerHTML)).toEqual(['level11', 'level12']);
   } finally {

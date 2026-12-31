@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { level05 } from '../src/levels/level05';
 import { routeBadges } from '../src/ui/routes';
 import {
-  loadDropsBest, saveDropsBest, loadAssistOverride, loadLettersEnabled, loadMusicMuted, loadMuted, loadProgress, loadTrailEnabled, recordWin,
+  loadThreadBest, saveThreadBest, loadDropsBest, saveDropsBest, loadAssistOverride, loadLettersEnabled, loadMusicMuted, loadMuted, loadProgress, loadTrailEnabled, recordWin,
   saveAssistOverride, saveLettersEnabled, saveMusicMuted, saveMuted, saveTrailEnabled,
 } from '../src/ui/settings';
 
@@ -20,6 +20,17 @@ function saveFile(scores: object) {
   });
   return () => JSON.parse(data.get('shadow-save-me:progress')!);
 }
+
+it('缝光的纪录与影团团、主线分开保存', () => {
+  const data = saveFile({});
+  saveDropsBest(660);
+  saveThreadBest(340);
+  saveThreadBest(NaN);
+  saveThreadBest(310);
+  expect(loadThreadBest()).toBe(340);
+  expect(loadDropsBest()).toBe(660);
+  expect(data()).toEqual({});
+});
 
 it('影团团只保存更高的合法分数，不影响主线存档', () => {
   const read = saveFile({ market40: { completed: true } });
